@@ -1666,12 +1666,21 @@ def _equipment_context(draft: dict[str, Any], game_data) -> dict:
     except Exception:
         pass
 
+    ruleset = _ruleset_of(draft)
+    classes = [game_data.classes[cid] for cid in _class_ids(draft)
+               if cid in game_data.classes]
     return {
         "gold": draft.get("gold", 0),
         "gold_locked": draft.get("gold_locked", False),
         "magic_acquisition": False,
         "enchant_choices": [],
-        "shop": shop_categories(game_data, _ruleset_of(draft)),
+        "shop": shop_categories(
+            game_data, ruleset, include_magic=False,
+            allowed_weapons=allowed_weapon_ids(classes, game_data, ruleset),
+            allowed_armor=allowed_armor_ids(classes, game_data),
+            allow_shields=shields_allowed(classes),
+        ),
+        "shop_allow_add": False,
         "remove_modes": REMOVE_MODES,
         "ammo_load_options": load_options,
         "move_targets": _move_targets,

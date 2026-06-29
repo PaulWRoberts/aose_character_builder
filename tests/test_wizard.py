@@ -21,6 +21,7 @@ def client(tmp_path):
         characters_dir=characters_dir,
         drafts_dir=drafts_dir,
         examples_dir=examples_dir,
+        settings_path=tmp_path / "settings.json",  # isolated; no user settings bleed-through
     )
     return TestClient(app, follow_redirects=False)
 
@@ -396,3 +397,40 @@ def test_bootstrap_skipped_when_characters_present(tmp_path):
     )
     assert (characters_dir / "existing.json").exists()
     assert not (characters_dir / "sample.json").exists()
+
+
+def test_wizard_shop_hides_magic_and_is_buy_only(client, tmp_path):
+    draft_id = _start_draft(client)
+    _advance_to_equipment(client, tmp_path, draft_id)
+    client.post(f"/wizard/{draft_id}/equipment/roll-gold")
+    r = client.get(f"/wizard/{draft_id}/equipment")
+    assert r.status_code == 200
+    # Magic items are gone from the wizard shop.
+    assert "Potion of Clairaudience" not in r.text
+    # Buy-only: no free "add" action targets the wizard equipment endpoint.
+    assert f"/wizard/{draft_id}/equipment/add" not in r.text
+    # Buy is still present.
+    assert f"/wizard/{draft_id}/equipment/buy" in r.text
+
+
+def test_wizard_shop_flags_not_usable_for_class(client, tmp_path):
+    draft_id = _start_draft(client)
+    # Magic-user: no armour, daggers only -> plate mail must be "Not usable".
+    _override_abilities(tmp_path, draft_id, {
+        "STR": 10, "INT": 10, "WIS": 10, "DEX": 10, "CON": 10, "CHA": 10
+    })
+    client.post(f"/wizard/{draft_id}/abilities", data={})
+    client.post(f"/wizard/{draft_id}/race", data={"race_id": "human"})
+    client.post(f"/wizard/{draft_id}/class", data={"class_id": "magic_user"})
+    client.post(f"/wizard/{draft_id}/adjust", data={})
+    client.post(f"/wizard/{draft_id}/hp/roll")
+    client.post(f"/wizard/{draft_id}/hp")
+    # Magic-user must pick 1 starting spell before class_setup is complete.
+    client.post(f"/wizard/{draft_id}/spells",
+                data={"spell_magic_user": "magic_user_charm_person"})
+    client.post(f"/wizard/{draft_id}/identity",
+                data={"name": "Magus", "alignment": "neutral"})
+    client.post(f"/wizard/{draft_id}/equipment/roll-gold")
+    r = client.get(f"/wizard/{draft_id}/equipment")
+    assert r.status_code == 200
+    assert "Not usable" in r.text
