@@ -31,6 +31,7 @@ class ShopItem(BaseModel):
     cost_gp: float
     weight_cn: int = 0
     magic: bool = False
+    class_allowed: bool = True
     bundle_count: int = 1
     detail: DetailCard | None = None
 
@@ -142,17 +143,26 @@ def _category_label(cid: str) -> str:
     return cid.replace("_", " ").title()
 
 
-def shop_categories(data: GameData, ruleset: RuleSet | None = None) -> list[ShopCategory]:
+def shop_categories(data: GameData, ruleset: RuleSet | None = None,
+                    include_magic: bool = True,
+                    allowed_weapons: "set[str] | str" = "all",
+                    allowed_armor: "set[str] | str" = "all",
+                    allow_shields: bool = True) -> list[ShopCategory]:
     """Group every item in ``data.items`` by its ``category`` field, sorted
     alphabetically.  Within a category, items are sorted by cost then name so
     the cheap stuff is at the top.  When ``ruleset`` is given, items from a
-    disabled source are omitted."""
+    disabled source are omitted.  ``include_magic=False`` drops magic items
+    entirely (the wizard's buy-with-starting-gold shop).  The allowance args
+    mirror :func:`class_allows`; each emitted ``ShopItem`` carries the
+    resulting ``class_allowed`` flag (non-equippable gear is always True)."""
     by_cat: dict[str, list[Item]] = {}
     for item in data.items.values():
+        is_magic = getattr(item, "item_type", None) == "magic" or getattr(
+            item, "magic", False
+        )
+        if not include_magic and is_magic:
+            continue
         if ruleset is not None:
-            is_magic = getattr(item, "item_type", None) == "magic" or getattr(
-                item, "magic", False
-            )
             category = "magic_items" if is_magic else "equipment"
             if not content_enabled(item.source, category, ruleset):
                 continue
@@ -169,6 +179,8 @@ def shop_categories(data: GameData, ruleset: RuleSet | None = None) -> list[Shop
                     id=i.id, name=i.name, category=i.category,
                     cost_gp=i.cost_gp, weight_cn=i.weight_cn,
                     magic=i.magic, bundle_count=_bundle_count(i),
+                    class_allowed=class_allows(
+                        i, allowed_weapons, allowed_armor, allow_shields),
                     detail=item_card(i),
                 )
                 for i in items

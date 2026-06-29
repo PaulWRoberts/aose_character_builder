@@ -55,3 +55,68 @@ def test_inventory_row_cannot_refund_partial_stack():
     view = inventory_view(["torch"] * 5, [], {}, [], _fake_data())
     torch_row = next(r for r in view.carried if r.id == "torch")
     assert torch_row.can_refund is False   # 5 < 6
+
+
+def _fake_data_with_gear_and_arms():
+    """Gear + one weapon + one armour, for class-allowance / magic filtering tests."""
+    from aose.models import Weapon, Armor
+    return GameData(items={
+        "torch": AdventuringGear(
+            id="torch", name="Torch", category="adventuring_gear",
+            item_type="gear", cost_gp=1, bundle_count=6,
+        ),
+        "dagger": Weapon(
+            id="dagger", name="Dagger", category="weapons",
+            item_type="weapon", cost_gp=3,
+        ),
+        "plate_mail": Armor(
+            id="plate_mail", name="Plate Mail", category="armour",
+            item_type="armor", cost_gp=60, ac_descending=3,
+        ),
+    })
+
+
+def test_shop_categories_include_magic_default_true_keeps_magic():
+    from aose.models import AdventuringGear as _AG
+    data = GameData(items={
+        "torch": _AG(id="torch", name="Torch", category="adventuring_gear",
+                     item_type="gear", cost_gp=1),
+        "ring": _AG(id="ring", name="Ring of X", category="magic_items",
+                    item_type="gear", cost_gp=0, magic=True),
+    })
+    ids = {i.id for c in shop_categories(data) for i in c.items}
+    assert "ring" in ids
+
+
+def test_shop_categories_include_magic_false_drops_magic():
+    from aose.models import AdventuringGear as _AG
+    data = GameData(items={
+        "torch": _AG(id="torch", name="Torch", category="adventuring_gear",
+                     item_type="gear", cost_gp=1),
+        "ring": _AG(id="ring", name="Ring of X", category="magic_items",
+                    item_type="gear", cost_gp=0, magic=True),
+    })
+    ids = {i.id for c in shop_categories(data, include_magic=False) for i in c.items}
+    assert "torch" in ids
+    assert "ring" not in ids
+
+
+def test_shop_item_class_allowed_defaults_true():
+    cats = shop_categories(_fake_data_with_gear_and_arms())
+    items = {i.id: i for c in cats for i in c.items}
+    assert items["plate_mail"].class_allowed is True  # no allowance args -> all allowed
+    assert items["torch"].class_allowed is True
+
+
+def test_shop_item_class_allowed_flags_disallowed_arms():
+    data = _fake_data_with_gear_and_arms()
+    cats = shop_categories(
+        data,
+        allowed_weapons={"dagger"},   # base weapon id set
+        allowed_armor=set(),          # no armour allowed (e.g. magic-user)
+        allow_shields=False,
+    )
+    items = {i.id: i for c in cats for i in c.items}
+    assert items["plate_mail"].class_allowed is False
+    assert items["dagger"].class_allowed is True
+    assert items["torch"].class_allowed is True   # non-equippable gear always True
