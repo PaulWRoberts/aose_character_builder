@@ -180,6 +180,8 @@ async def character_sheet(request: Request, character_id: str):
     game_data = request.app.state.game_data
     sheet = build_sheet(spec, game_data)
     from aose.engine import storage as _storage
+    classes = [game_data.classes[e.class_id] for e in spec.classes
+               if e.class_id in game_data.classes]
     return templates.TemplateResponse(
         request, "sheet.html", {
             "sheet": sheet,
@@ -189,7 +191,13 @@ async def character_sheet(request: Request, character_id: str):
             "gold_locked": True,
             "magic_acquisition": True,
             "enchant_choices": _enchant_choices(game_data, spec.ruleset),
-            "shop": shop_categories(game_data, spec.ruleset),
+            "shop": shop_categories(
+                game_data, spec.ruleset,
+                allowed_weapons=allowed_weapon_ids(classes, game_data, spec.ruleset),
+                allowed_armor=allowed_armor_ids(classes, game_data),
+                allow_shields=shields_allowed(classes),
+            ),
+            "shop_allow_add": True,
             "remove_modes": REMOVE_MODES,
             "target_url_prefix": f"/character/{character_id}/equipment",
             "ammo_load_options": sheet.ammo_load_options,

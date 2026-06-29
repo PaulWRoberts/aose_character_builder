@@ -371,3 +371,11 @@ def test_shop_rows_have_property_expander(client):
     # The expander renders the item's properties via detail_card.
     start = body.index('data-detail-for="shop-weapons-sword"')
     assert "Damage" in body[start:start + 400]
+
+
+def test_sheet_shop_keeps_magic_and_add(client):
+    # Live sheet shop still lists magic items and offers the free "add" action.
+    r = client.get("/character/thorin")
+    assert r.status_code == 200
+    assert "Potion of Clairaudience" in r.text
+    assert "/equipment/add" in r.text
