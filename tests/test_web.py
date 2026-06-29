@@ -379,3 +379,37 @@ def test_sheet_shop_keeps_magic_and_add(client):
     assert r.status_code == 200
     assert "Potion of Clairaudience" in r.text
     assert "/equipment/add" in r.text
+
+
+def test_sheet_shop_flags_not_usable_for_class(tmp_path):
+    """The live-sheet shop must render the 'Not usable' indicator for arms the
+    character's class can't wield — guards the sheet route's allowance wiring."""
+    from pathlib import Path
+    from fastapi.testclient import TestClient
+    from aose.characters import save_character
+    from aose.models import CharacterSpec, ClassEntry
+    from aose.web.app import create_app
+
+    characters_dir = tmp_path / "characters"
+    examples_dir = tmp_path / "examples"
+    examples_dir.mkdir()
+    app = create_app(
+        data_dir=Path(__file__).parent.parent / "data",
+        characters_dir=characters_dir, drafts_dir=tmp_path / "drafts",
+        examples_dir=examples_dir, settings_path=tmp_path / "settings.json",
+    )
+    # Magic-user: no armour, daggers only — plate mail etc. must be "Not usable".
+    spec = CharacterSpec(
+        name="Mage",
+        abilities={"STR": 9, "INT": 16, "WIS": 9, "DEX": 12, "CON": 10, "CHA": 9},
+        race_id="human",
+        classes=[ClassEntry(class_id="magic_user", level=1, hp_rolls=[4],
+                            spellbook=["magic_user_magic_missile"])],
+        alignment="neutral",
+    )
+    save_character("mage", spec, characters_dir)
+
+    client = TestClient(app, follow_redirects=False)
+    r = client.get("/character/mage")
+    assert r.status_code == 200
+    assert "Not usable" in r.text
