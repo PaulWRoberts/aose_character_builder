@@ -6,6 +6,7 @@
      - gold                int
      - shop                list[ShopCategory]
      - magic_acquisition   bool
+     - shop_allow_add      bool   (optional, default True; False = Buy-only, no free "add")
    Sheet-only (optional, all keyed on `coins_url_prefix is defined`):
      - coins_url_prefix    str   (POST target prefix for coin/source/possessions routes)
      - enchant_choices     list  (Enchant tab add form)
@@ -61,11 +62,16 @@
                             {% if item.cost_gp > gold %}disabled{% endif %}>Buy</button>
                 </form>
                 {% endif %}
+                {% if shop_allow_add | default(True) %}
                 <form method="post" action="{{ target_url_prefix }}/add" class="inline-form">
                     <input type="hidden" name="item_id" value="{{ item.id }}">
                     <button class="btn link" type="submit"
                             title="Add to inventory without spending gold">add</button>
                 </form>
+                {% endif %}
+                {% if not item.class_allowed %}
+                <span class="muted small" title="Your class cannot use this item">Not usable</span>
+                {% endif %}
             </td>
         </tr>
         {% if item.detail %}
