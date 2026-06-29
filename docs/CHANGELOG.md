@@ -8,6 +8,7 @@ For the living architecture (how the subsystems fit together *now*), see
 
 | Date | Feature | Branch | Spec/Plan slug |
 |---|---|---|---|
+| 2026-06-29 | Wizard shop is buy-only and hides magic items; both shop drawers flag class-unusable items as Not usable | wizard-buy-only-shop | 2026-06-29-wizard-buy-only-shop-and-not-usable-indicator |
 | 2026-06-29 | Unified spells UX — one list per caster type (arcane/divine), source-labelled rows; class spells, scrolls, and spell-backed innate abilities share a single `SpellRow`; common `spell_row`/`spell_modal` macros; `spellbook_view` removed | unify-spells-ux | specs/2026-06-29-unify-spells-ux-design.md · plans/2026-06-29-unify-spells-ux.md |
 | 2026-06-29 | Fix: Strict Mode no longer locks pick-only feature-choice groups (e.g. Combat Talents) — the wizard `class_setup` step rendered the group header but no selectable options under Strict (the default), leaving the draft un-completable. Strict now locks only rolled groups | unify-spells-ux | — |
 | 2026-06-27 | Stackable actions + storage fixes: instance-keyed contents, world-aware containers (`_container_owner`; cross-world moves land in the owning world), single stackable-aware add/merge path (`storage.add_item`), `storage.consume_item`, one `_instance_row` feeding all contents, and a unified `stack_actions` macro (qty box → move/sell/drop/consume) for items/ammo/coins/gems | feat/stackable-actions-and-storage-fixes | 2026-06-27-stackable-actions-and-storage-fixes |

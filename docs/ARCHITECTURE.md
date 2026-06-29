@@ -765,6 +765,11 @@ Illusionist/Magic-user/Thief). New languages: `hephaestan`, `language_of_wolves`
   All owned-item management (equip/stash/move/sell) is in the inventory box, not the
   drawer. The wizard equipment step renders the inventory box above the drawer and a
   "Next: Review" continue button below (only the Shop tab is available in the wizard).
+  The wizard shop is **buy-only** (`shop_allow_add=False` context flag suppresses the
+  free "add" button) and **hides magic items** (`include_magic=False` passed to
+  `shop_categories`). Both the wizard and live-sheet shop surface a `class_allowed`
+  "Not usable" indicator on equippable items the character's class cannot use (gated
+  by `shop_allow_add` in the shared `_equipment_ui.html` template).
 - **Print sheet** — `sheet_print.html` mirrors the live sheet; conditional AC/
   attack/save lines and situational `vs:*` bonuses appear as footnotes.
 - **`build_sheet(spec, data) -> CharacterSheet`** (`aose/sheet/view.py`) assembles
@@ -791,6 +796,10 @@ Illusionist/Magic-user/Thief). New languages: `hephaestan`, `language_of_wolves`
   `shop_categories`) is rendered via `detail_card` in a `row-detail` expander row
   toggled by `inventory.js` (same pattern as drawer inventory rows). Buy/add
   controls are unaffected — the toggle ignores clicks inside forms/buttons.
+  `shop_categories` accepts `include_magic`, `allowed_weapons`, `allowed_armor`, and
+  `allow_shields`; each `ShopItem` carries a `class_allowed` flag (via `class_allows()`)
+  that the template uses to show a muted "Not usable" indicator for equippable items
+  the class cannot use.
 - **Wizard card detail surfaces** — race/class cards open a shared zine
   `#wizard-detail` overlay (`wizard.html`) whose body is built by `aose/web/book.py`
   (`class_entry`/`race_entry`/`spell_entry`) and rendered by the `book_entry` macro
