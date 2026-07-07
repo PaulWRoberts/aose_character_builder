@@ -8,6 +8,7 @@ For the living architecture (how the subsystems fit together *now*), see
 
 | Date | Feature | Branch | Spec/Plan slug |
 |---|---|---|---|
+| 2026-07-06 | Data: Add 10 magic-user spells from Carcass Crawler Issue 4 (Burning Hands, Feather Fall, Shocking Grasp, Unseen Servant, Pyrotechnics, Ray of Enfeeblement, Stinking Cloud, Blink, Slow, Tongues) | main | — |
 | 2026-06-29 | Wizard shop is buy-only and hides magic items; both shop drawers flag class-unusable items as Not usable | wizard-buy-only-shop | 2026-06-29-wizard-buy-only-shop-and-not-usable-indicator |
 | 2026-06-29 | Unified spells UX — one list per caster type (arcane/divine), source-labelled rows; class spells, scrolls, and spell-backed innate abilities share a single `SpellRow`; common `spell_row`/`spell_modal` macros; `spellbook_view` removed | unify-spells-ux | specs/2026-06-29-unify-spells-ux-design.md · plans/2026-06-29-unify-spells-ux.md |
 | 2026-06-29 | Fix: Strict Mode no longer locks pick-only feature-choice groups (e.g. Combat Talents) — the wizard `class_setup` step rendered the group header but no selectable options under Strict (the default), leaving the draft un-completable. Strict now locks only rolled groups | unify-spells-ux | — |

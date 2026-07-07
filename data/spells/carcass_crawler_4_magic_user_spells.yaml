@@ -1,0 +1,146 @@
+- id: magic_user_burning_hands
+  name: Burning Hands
+  level: 1
+  spell_lists: [magic_user]
+  source: carcass_crawler_4
+  range: 5'
+  duration: Instant
+  description: |-
+    A fan of searing flame shoots from the caster's fingertips, targeting creatures and objects in front of the caster.
+
+    Damage: Creatures caught in the flames suffer 1 damage per level of the caster.
+
+    Flammable materials: Are ignited. This includes flammable materials carried or worn by creatures.
+
+    On fire: A creature in contact with burning material (e.g. their clothing) suffers 1 damage per subsequent round, for up to 3 rounds.
+
+    Extinguishing: Burning creatures can spend a round to extinguish the fire.
+- id: magic_user_feather_fall
+  name: Feather Fall
+  level: 1
+  spell_lists: [magic_user]
+  source: carcass_crawler_4
+  range: 60'
+  duration: 1 round per level
+  description: |-
+    Creatures and objects selected by the caster are protected from falling damage.
+
+    Subjects: Must all be within a 10' cube and weigh at most 2,000 coins per level of the caster. (A typical human weighs around 1,500 coins.)
+
+    Rate of falling: While the spell duration lasts, subjects fall at 10' per round and suffer no damage upon landing.
+
+    Instant casting: Feather fall can be cast as an instant utterance when the caster or another target within range starts falling. In combat, it does not need to be declared and does not count as the caster's action for the round (though it cannot be cast in the same round as another spell).
+- id: magic_user_shocking_grasp
+  name: Shocking Grasp
+  level: 1
+  spell_lists: [magic_user]
+  source: carcass_crawler_4
+  range: Creature or object touched
+  duration: Instant
+  description: |-
+    The caster imbues their hands with electricity to transfer a powerful shock to a creature via touch.
+
+    Damage: The shocking grasp deals 1d8 damage plus +1 per caster level. In combat, a melee attack roll is required.
+
+    Conductors: A caster can alternatively discharge the spell on an electrical conductor. Damage is divided between creatures touching the conductor.
+- id: magic_user_unseen_servant
+  name: Unseen Servant
+  level: 1
+  spell_lists: [magic_user]
+  source: carcass_crawler_4
+  range: 30'
+  duration: 6 turns +1 per level
+  description: |-
+    The caster summons an invisible force to perform mundane tasks such as fetching items, opening unstuck doors, moving chairs, and cleaning up.
+
+    Restrictions: The unseen servant cannot carry more than 200 coins of weight. It cannot fight or directly inflict harm to a creature.
+
+    Cancelling: The unseen servant is dispelled if it moves outside of the spell's radius.
+
+    Damage: The unseen servant cannot be directly attacked, but area effects (e.g. breath weapons) can harm it. It has 6hp.
+- id: magic_user_pyrotechnics
+  name: Pyrotechnics
+  level: 2
+  spell_lists: [magic_user]
+  source: carcass_crawler_4
+  range: 160'
+  duration: Special
+  description: |-
+    This spell manipulates an existing source of fire. It has two usages; using either immediately extinguishes the originating flame. Especially large fires are only partially extinguished by a pyrotechnics spell.
+
+    Fireworks: Dazzling coloured fireworks erupt from the flame. Onlookers within 120' must save versus spells or be blinded for 1d4+1 rounds.
+
+    Smoke: A writhing trail of smoke billows from the flame and fills a 30' radius area. This smoke obscures vision beyond 2' and lingers for 1 round per caster level.
+- id: magic_user_ray_of_enfeeblement
+  name: Ray of Enfeeblement
+  level: 2
+  spell_lists: [magic_user]
+  source: carcass_crawler_4
+  range: 30'
+  duration: 1 round per level
+  description: |-
+    A magical ray leaps from the caster's finger to drain a humanoid target of its physical strength. The target may save versus spells to resist. The effect differs on targets with a rated STR score and those without.
+
+    STR score: The target's STR is reduced by 5. Targets reduced to 0 STR cannot move or act.
+
+    No STR score: The target suffers penalties to their physical attacks: –2 to hit and –1 damage for every damage die rolled (to a minimum of 1 damage per die).
+- id: magic_user_stinking_cloud
+  name: Stinking Cloud
+  level: 2
+  spell_lists: [magic_user]
+  source: carcass_crawler_4
+  range: 30'
+  duration: 1 round per level
+  description: |-
+    The caster conjures a noxious 20' diameter cloud of foul-smelling gas. Living creatures within the cloud must save versus poison or retch helplessly for 1d4+1 rounds (unable to move or act).
+- id: magic_user_blink
+  name: Blink
+  level: 3
+  spell_lists: [magic_user]
+  source: carcass_crawler_4
+  range: The caster
+  duration: 1 round per level
+  description: |-
+    The caster randomly teleports a short distance each round, making it difficult for opponents to attack them.
+
+    Teleportation: At the end of their side's initiative each round, the caster teleports 5' in a random direction. Re-roll random directions that would place the caster within solid rock, etc.
+
+    Initiative: Creatures acting before the caster's side in a round's initiative sequence can target the caster normally with spells and attacks. Those acting after cannot target the caster.
+
+    Area effects: (e.g. dragon breath, fire ball) can affect the caster if they encompass both the caster's original location and the random teleport destination this round.
+- id: magic_user_slow
+  name: Slow
+  level: 3
+  spell_lists: [magic_user]
+  source: carcass_crawler_4
+  range: 240'
+  duration: 3 turns
+  description: |-
+    Up to 24 creatures in a 30' radius area must save versus spells or be enchanted to move and attack half as quickly as normal.
+
+    Movement: Subjects' maximum movement rates are halved.
+
+    Attacks: Subjects can only attack every other round.
+
+    Spells: The number of spells a subject can cast per round is not affected.
+
+    Magical devices: The use of devices such as wands is also not affected.
+
+    Counteracting haste: Slow counteracts the effects of a haste spell, and vice versa.
+- id: magic_user_tongues
+  name: Tongues
+  level: 3
+  spell_lists: [magic_user]
+  source: carcass_crawler_4
+  range: 60'
+  duration: 1 turn
+  description: |-
+    The caster is able to speak and understand any language within the spell's range.
+
+    Writing: The caster does not gain the ability to read or write other languages.
+
+    Reversed: Babble
+
+    Cancels the effect of tongues. All spoken language is garbled and unintelligible within the spell's range.
+  reversible: true
+  reverse_name: Babble

@@ -319,9 +319,10 @@ backstop. (Retainer gear is DM-controlled, so its enchanted view keeps the
   from books/scrolls, uncapped book; the memorise cap stays 2/3/4 in both. The
   dependent `read_magic_cantrip` rule hides the L1 read magic
   (`DEMOTED_READ_MAGIC_IDS`) and auto-grants a level-0 `read_magic_cantrip`
-  (beyond the cap) to dedicated arcane casters. Spells:
-  `data/spells/carcass_crawler_5_cantrips.yaml`. Source rules wired in
-  `SOURCE_RULES["carcass_crawler_5"]`.
+  (beyond the cap) to dedicated arcane casters. Cantrip spells:
+  `data/spells/carcass_crawler_5_cantrips.yaml`. Additional magic-user spells
+  from *Carcass Crawler* issue 4 are in `data/spells/carcass_crawler_4_magic_user_spells.yaml`.
+  Source rules wired in `SOURCE_RULES["carcass_crawler_5"]` and `["carcass_crawler_4"]`.
 - **Arcane reversed** is fixed at memorize time; **divine reversed** is a cast-
   time button only (not stored).
 - **Spell books & scrolls** — owned documents as a per-instance `SpellSource`
