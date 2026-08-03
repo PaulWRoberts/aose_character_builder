@@ -6,13 +6,16 @@ from starlette.middleware.sessions import SessionMiddleware
 from starlette.types import Scope
 
 from aose.data.loader import GameData
+from aose.paths import PROJECT_ROOT, state_dir
 
 from .auth.config import AuthConfig
 from .auth.middleware import WorkspaceAuthMiddleware
 from .auth.routes import router as auth_router
 from .auth.verify import build_verifier
 from .auth.whitelist import Whitelist
+from .ops_routes import router as ops_router
 from .routes import router
+from .security_headers import SecurityHeadersMiddleware
 from .settings_routes import router as settings_router
 from .wizard import router as wizard_router
 
@@ -32,12 +35,10 @@ class NoCacheStaticFiles(StaticFiles):
         response.headers["Cache-Control"] = "no-cache"
         return response
 
-PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
+# data/ and examples/ are read-only content that ships with the code, so they
+# stay anchored to the source tree. Everything mutable moves with AOSE_STATE_DIR.
 DEFAULT_DATA_DIR = PROJECT_ROOT / "data"
-DEFAULT_CHARACTERS_DIR = PROJECT_ROOT / "characters"
 DEFAULT_EXAMPLES_DIR = PROJECT_ROOT / "examples"
-DEFAULT_DRAFTS_DIR = PROJECT_ROOT / "drafts"
-DEFAULT_SETTINGS_PATH = PROJECT_ROOT / "settings.json"
 
 
 def _bootstrap_characters(characters_dir: Path, examples_dir: Path) -> None:
@@ -52,15 +53,24 @@ def _bootstrap_characters(characters_dir: Path, examples_dir: Path) -> None:
 
 
 def create_app(
-    data_dir: Path = DEFAULT_DATA_DIR,
-    characters_dir: Path = DEFAULT_CHARACTERS_DIR,
-    drafts_dir: Path = DEFAULT_DRAFTS_DIR,
-    examples_dir: Path = DEFAULT_EXAMPLES_DIR,
-    settings_path: Path = DEFAULT_SETTINGS_PATH,
+    data_dir: Path | None = None,
+    characters_dir: Path | None = None,
+    drafts_dir: Path | None = None,
+    examples_dir: Path | None = None,
+    settings_path: Path | None = None,
     seed_from_examples: bool = True,
     auth_config: "AuthConfig | None" = None,
     auth_verifier=None,
 ) -> FastAPI:
+    # None means "derive from the environment"; explicit arguments always win,
+    # which is what lets tests inject tmp_path.
+    state_root = state_dir()
+    data_dir = data_dir if data_dir is not None else DEFAULT_DATA_DIR
+    examples_dir = examples_dir if examples_dir is not None else DEFAULT_EXAMPLES_DIR
+    characters_dir = characters_dir if characters_dir is not None else state_root / "characters"
+    drafts_dir = drafts_dir if drafts_dir is not None else state_root / "drafts"
+    settings_path = settings_path if settings_path is not None else state_root / "settings.json"
+
     app = FastAPI(title="AOSE Character Builder")
     app.state.data_dir = data_dir
     app.state.characters_dir = characters_dir
@@ -69,7 +79,7 @@ def create_app(
     app.state.settings_path = settings_path
     app.state.game_data = GameData.load(data_dir)
     if auth_config is None:
-        auth_config = AuthConfig.from_env(PROJECT_ROOT)
+        auth_config = AuthConfig.from_env(state_root)
     app.state.auth_config = auth_config
 
     if auth_config is not None:
@@ -92,6 +102,10 @@ def create_app(
         )
         app.include_router(auth_router)
 
+    # Registered last => outermost, so it also stamps auth redirects and /static.
+    app.add_middleware(SecurityHeadersMiddleware)
+
+    app.include_router(ops_router)
     app.include_router(router)
     app.include_router(wizard_router)
     app.include_router(settings_router)
