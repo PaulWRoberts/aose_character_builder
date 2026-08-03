@@ -44,3 +44,7 @@ import/pdfs/
 whitelist.txt
 users/
 *service-account*.json
+
+# Deployment secrets and live state
+.env
+/deploy/data/

@@ -1,0 +1,8 @@
+# Paste into the Caddyfile that already serves Foundry VTT, then:
+#     sudo caddy reload --config /etc/caddy/Caddyfile
+# Caddy obtains and renews the certificate automatically once the DNS A record
+# for this name points at the instance and ports 80/443 are reachable.
+
+ose-creator.my-website.com {
+	reverse_proxy 127.0.0.1:8000
+}
