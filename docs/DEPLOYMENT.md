@@ -27,7 +27,7 @@ bind-mounted directory, `deploy/data/`.
   host-installed Caddy.
 - Ports 80 and 443 already open in the instance's security group (Foundry
   already needs these — no new ports are required).
-- DNS control for `my-website.com`, to add an `ose-creator` subdomain.
+- DNS control for `dungeoncrawl.quest`, to add an `ose-builder` subdomain.
 - A Google account to create a Google Cloud project.
 
 ## 3. Google Cloud Identity Platform setup
@@ -45,17 +45,30 @@ Nothing exists yet for this app, so start from scratch:
 4. Get the web app config: Identity Platform → **Providers** →
    **Application setup details**. Copy the `apiKey` and `authDomain` values
    shown there.
-5. Add the authorised domain: Identity Platform → **Settings** →
-   **Security** → **Authorised domains** → add `ose-creator.my-website.com`.
-   Without this, the Google sign-in popup is rejected by Firebase and login
-   fails silently — no error the user can act on.
-6. **No service-account key is required.** Token verification
-   (`aose/web/auth/verify.py`) checks the JWT signature against Google's
-   public certificates and validates it against the project ID; it never
-   calls an authenticated API. This must be confirmed with a real sign-in in
-   step 10 below — if it turns out to be wrong, the fix is mounting a
-   service-account JSON read-only and setting
-   `GOOGLE_APPLICATION_CREDENTIALS` in `docker-compose.yml`, not a redesign.
+5. Configure the OAuth consent screen: **APIs & Services** → **OAuth consent
+   screen**. User type **External**; fill in app name, support email and
+   developer email. The default `email`/`profile` scopes are non-sensitive, so
+   no Google verification review is needed. Leave it in **Testing** and only
+   accounts listed under "Test users" can sign in at all — a second gate to
+   maintain alongside `whitelist.txt`. **Publish** it and `whitelist.txt`
+   becomes the single invite gate, which is the intended design.
+6. Add the authorised domains: Identity Platform → **Settings** →
+   **Security** → **Authorised domains** → add `ose-builder.dungeoncrawl.quest`,
+   and `localhost` if you plan to test locally first. A GCIP-created project
+   starts with only `<project-id>.firebaseapp.com` and `<project-id>.web.app`
+   — unlike a Firebase-console project, `localhost` is **not** there by
+   default. The web SDK checks the page's domain against this list before
+   opening the popup, so a missing entry fails as
+   `auth/unauthorized-domain`, which `login.html` renders as the generic
+   "Sign-in was cancelled or failed" — no error the user can act on.
+7. **No service-account key is required**, and this is a property of how
+   `aose/web/auth/verify.py` is written rather than a lucky default. It
+   verifies the JWT against Google's public certificates using `google-auth`
+   and binds it to the project via the `aud`/`iss` claims; it never calls an
+   authenticated API. It deliberately does **not** use `firebase-admin`,
+   which resolves Application Default Credentials before it inspects a token
+   and therefore fails every sign-in on a keyless box. Confirmed end to end
+   against a real GCIP project on 2026-08-03.
 
 Map the values you collected to the `.env` variables you'll set in step 5:
 
@@ -114,12 +127,12 @@ app needs write access to it from the start.
 
 ## 6. DNS
 
-Create an `A` record for `ose-creator` pointing at the instance's elastic IP.
+Create an `A` record for `ose-builder` pointing at the instance's elastic IP.
 Verify it has propagated before continuing — Caddy's certificate request
 will fail otherwise:
 
 ```bash
-dig +short ose-creator.my-website.com
+dig +short ose-builder.dungeoncrawl.quest
 ```
 
 ## 7. Start the app
@@ -142,7 +155,7 @@ Foundry's Caddyfile already exists on the host and must not be replaced.
 Append the contents of `deploy/caddy-site.example` to it:
 
 ```
-ose-creator.my-website.com {
+ose-builder.dungeoncrawl.quest {
 	reverse_proxy 127.0.0.1:8000
 }
 ```
@@ -171,25 +184,36 @@ The file is read fresh on every request — no restart needed. A
 Google-authenticated user whose email isn't listed gets a 403. Blank lines
 and lines starting with `#` are ignored.
 
+A lone `*` on a line admits **any** Google account that signs in — the invite
+gate off. That is a local-development convenience only. With the consent
+screen published, it means open registration for anyone who finds the
+hostname, so the whitelist must contain real addresses before this is
+reachable at `ose-builder.dungeoncrawl.quest`.
+
 ## 10. Verify end to end
 
 This is where the two things that couldn't be checked from a development
 machine get confirmed for real:
 
-1. Visit `https://ose-creator.my-website.com`. Expect a redirect to
+1. Visit `https://ose-builder.dungeoncrawl.quest`. Expect a redirect to
    `/login`.
-2. Sign in with a whitelisted Google account. **This is the real test of the
-   no-service-account-key assumption from step 3** — if it fails with a
-   verification error rather than a whitelist rejection, see
-   Troubleshooting below.
+2. Sign in with a whitelisted Google account. If it fails, the uvicorn log
+   inside the container is where the reason is legible — every rejection
+   writes a `sign-in rejected:` line naming the cause (bad token, unverified
+   email, or not on the invite list). The browser deliberately only ever says
+   "sign-in failed".
+
+   ```bash
+   docker compose logs -f app | grep "sign-in rejected"
+   ```
 3. Confirm the character list loads with the seeded example characters —
    this confirms the per-user workspace was created under
    `deploy/data/users/<uid>/`.
 4. Confirm no-index headers are present:
 
    ```bash
-   curl -sI https://ose-creator.my-website.com/ | grep -i x-robots-tag
-   curl -s https://ose-creator.my-website.com/robots.txt
+   curl -sI https://ose-builder.dungeoncrawl.quest/ | grep -i x-robots-tag
+   curl -s https://ose-builder.dungeoncrawl.quest/robots.txt
    ```
 
    Expect `x-robots-tag: noindex, nofollow, noarchive, nosnippet` and a
@@ -240,14 +264,14 @@ docker compose up -d
   `Dockerfile` `CMD`, so this only breaks if that was overridden).
 - **"not invited" 403 after sign-in** — the email isn't in
   `deploy/data/whitelist.txt`, or a different Google account was used than
-  expected.
+  expected. The log line distinguishes this from an unverified email address,
+  which returns the same 403 for a completely different reason.
 - **Sign-in popup closes with no visible error** — the domain is missing
-  from GCIP's authorised domains list (step 3.5).
-- **Token verification error on sign-in** — the no-service-account-key
-  assumption from step 3.6 was wrong for this project configuration. Mount a
-  service-account JSON read-only in `docker-compose.yml` and set
-  `GOOGLE_APPLICATION_CREDENTIALS=/run/secrets/firebase-key.json` (or
-  similar), then redeploy.
+  from GCIP's authorised domains list (step 3.6), or the consent screen is
+  still in Testing mode and this account isn't a listed test user.
+- **`DefaultCredentialsError` in the log** — something has reintroduced
+  `firebase-admin` into the verification path. It cannot work without a
+  service-account key; see step 3.7 and `aose/web/auth/verify.py`.
 - **Permission errors writing characters/drafts** — `deploy/data` isn't
   owned by uid 1000 on the host; re-run the `chown` from step 5.
 - **Certificate not issued** — DNS isn't pointing at the instance yet, or

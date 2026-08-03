@@ -10,7 +10,15 @@ class Whitelist:
 
     Blank lines and ``#`` comments are ignored.  Read per-call so editing the
     file takes effect without a restart.  Missing file admits nobody.
+
+    A lone ``*`` on a line opens sign-up to any Google account that clears
+    token verification — the invite gate off, deliberately and visibly, in the
+    same file that turns it back on.  Never leave it in a public deployment:
+    the whitelist is the only thing standing between a published OAuth consent
+    screen and open registration.
     """
+
+    WILDCARD = "*"
 
     def __init__(self, path: Path) -> None:
         self._path = Path(path)
@@ -27,4 +35,5 @@ class Whitelist:
         return out
 
     def allows(self, email: str) -> bool:
-        return normalise_email(email) in self._entries()
+        entries = self._entries()
+        return self.WILDCARD in entries or normalise_email(email) in entries

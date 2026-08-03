@@ -821,7 +821,7 @@ change. Auth is enabled by setting `AOSE_AUTH=1`.
 
 - **`AuthConfig.from_env()`** (`aose/web/auth/`) returns `None` (auth off) or an
   `AuthConfig` instance (auth on). The `create_app()` factory accepts an optional
-  `auth_verifier` keyword for testing; production uses `FirebaseVerifier`.
+  `auth_verifier` keyword for testing; production uses `GoogleIdTokenVerifier`.
 - **`WorkspaceAuthMiddleware`** is the single integration point. It resolves
   `request.state.{characters_dir, drafts_dir, settings_path}` from
   `resolve_workspace(request)`. Auth-off: mirrors the global root dirs
@@ -836,20 +836,35 @@ change. Auth is enabled by setting `AOSE_AUTH=1`.
   `seed_user_workspace(uid)`.
 - **GCIP Google-only sign-in** — the `/login` page loads the Firebase JS SDK
   from CDN (the one exception to the server-rendered-only ethos) and triggers a
-  Google OAuth pop-up. The resulting ID token is POSTed to `/auth/verify`, which
-  calls `FirebaseVerifier` (wraps firebase-admin, lazy-imported to keep the
-  auth-off path import-free) → `Whitelist` check → sets a signed
+  Google OAuth pop-up. The resulting ID token is POSTed to `/login/session`,
+  which calls the verifier → `Whitelist` check → sets a signed
   `SessionMiddleware` cookie (itsdangerous).
-- **Whitelist** — `whitelist.txt` at the project root (gitignored). Read fresh
-  per request. Lines starting with `#` and blank lines are ignored. Every
-  Google-authenticated user whose email is not listed receives a 403. This is
-  the sole invite gate — no email is sent at any point, no SMTP/DNS dependency.
+- **Keyless token verification** — `GoogleIdTokenVerifier` checks the JWT
+  against Google's public certificates via `google-auth`, then rejects it
+  unless `aud` and `iss` both name this project. That binding is what does the
+  security work: the signing key is shared across every Google project, so a
+  valid signature alone says nothing about origin. **Not firebase-admin** —
+  its `auth.verify_id_token` resolves Application Default Credentials while
+  constructing its API client, before inspecting the token at all, so a
+  keyless container rejects every sign-in with `DefaultCredentialsError`
+  (valid and forged tokens fail identically). Verifying against public certs
+  needs no credentials, which is what keeps a service-account key off the
+  deployment entirely.
+- **Whitelist** — `whitelist.txt` under `state_dir()` (gitignored). Read fresh
+  per request, so edits need no restart. Lines starting with `#` and blank
+  lines are ignored. Every Google-authenticated user whose email is not listed
+  receives a 403. This is the sole invite gate — no email is sent at any point,
+  no SMTP/DNS dependency. A lone `*` line opens sign-up to any Google account:
+  the gate off, in the same file that turns it back on, and never appropriate
+  for a public hostname.
 - **`FakeVerifier` test seam** — inject via `create_app(auth_verifier=FakeVerifier({email: uid, ...}))`.
-  Tests never need firebase-admin installed; the real verifier is only imported
-  when `AOSE_AUTH=1` in production.
+  `google-auth` is imported lazily inside the decode helper, so tests never
+  need it installed and the auth-off path stays import-free.
 - **Firebase emulator for offline dev** — set
-  `FIREBASE_AUTH_EMULATOR_HOST=localhost:9099` and both the Firebase JS SDK
-  (frontend) and firebase-admin (backend verifier) route to the local emulator.
+  `FIREBASE_AUTH_EMULATOR_HOST=localhost:9099`; the Firebase JS SDK (frontend)
+  routes to the emulator and `build_verifier` selects `EmulatorTokenVerifier`,
+  which reads the payload directly because emulator tokens are unsigned. The
+  project `aud`/`iss` checks still apply.
 - **Export / import** — `GET /character/{id}/export` returns a JSON download of
   the full `CharacterSpec`. `POST /import` accepts a JSON file upload, validates
   it as a `CharacterSpec`, saves it under a new id, and redirects to the sheet.
