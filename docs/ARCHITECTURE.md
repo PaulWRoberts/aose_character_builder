@@ -858,6 +858,44 @@ change. Auth is enabled by setting `AOSE_AUTH=1`.
 
 ---
 
+## Deployment
+
+The app ships as a single Docker image and is deployed by building on the target
+host (`git pull && docker compose up -d --build`) — no registry, no CI.
+
+- **`aose/paths.py`** — `state_dir()` returns `AOSE_STATE_DIR` or, unset, the
+  project root. Every mutable path (`characters/`, `drafts/`, `settings.json`,
+  `users/`, `whitelist.txt`) hangs off it, so one volume mount persists all
+  state. `data/` and `examples/` stay anchored to the source tree: they are
+  read-only content that ships with the code.
+- **`create_app()` defaults are resolved at call time**, not as function default
+  arguments, because default arguments freeze at import and would capture the
+  environment too early. Explicit arguments still win, which is what lets tests
+  inject `tmp_path`.
+- **Image** (`Dockerfile`) — `python:3.12-slim`, single stage, editable install
+  so `PROJECT_ROOT` lands at `/app` and templates/static/data resolve normally.
+  Runs as uid 1000. `HEALTHCHECK` polls `/healthz`. WeasyPrint is deliberately
+  absent; server-side PDF stays dormant.
+- **uvicorn runs with `--proxy-headers`** so the app sees the real scheme behind
+  a TLS-terminating proxy; the port is published only on `127.0.0.1`.
+- **`docker-compose.yml`** — the app is the only default service. A `caddy`
+  service sits behind `profiles: ["proxy"]` for hosts with no proxy of their
+  own; on the production EC2 box the profile is never activated, so it cannot
+  contend for :80/:443 with the host Caddy that already serves Foundry VTT.
+- **`aose/web/ops_routes.py`** — `/healthz` and `/robots.txt`, both listed in
+  `_PUBLIC_PREFIXES` so they answer without a session.
+- **`aose/web/security_headers.py`** — `SecurityHeadersMiddleware` stamps
+  `X-Robots-Tag: noindex, nofollow, noarchive, nosnippet` on every response.
+  Registered last in `create_app`, so it is outermost and also covers auth
+  redirects and `/static`. Kept in the app rather than the proxy so the
+  guarantee travels to any host.
+- **`deploy/backup.sh`** — nightly tarball of the state dir, 14-day rotation,
+  optional S3 copy via `AOSE_BACKUP_S3`.
+
+The operator runbook is [`DEPLOYMENT.md`](DEPLOYMENT.md).
+
+---
+
 ## Companions & Holdings
 
 Animals and vehicles are first-class storage locations owned by a character,

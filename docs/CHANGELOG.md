@@ -8,6 +8,7 @@ For the living architecture (how the subsystems fit together *now*), see
 
 | Date | Feature | Branch | Spec/Plan slug |
 |---|---|---|---|
+| 2026-08-03 | Containerised deployment: `AOSE_STATE_DIR` single-volume state root, public `/healthz` + `/robots.txt`, `X-Robots-Tag` noindex middleware, Dockerfile + compose (app-only by default, opt-in `proxy` Caddy profile), backup script, and a full EC2/GCIP runbook | feat/containerised-deployment | specs/2026-08-03-containerised-deployment-design.md · plans/2026-08-03-containerised-deployment.md |
 | 2026-07-06 | Data: Add 10 magic-user spells from Carcass Crawler Issue 4 (Burning Hands, Feather Fall, Shocking Grasp, Unseen Servant, Pyrotechnics, Ray of Enfeeblement, Stinking Cloud, Blink, Slow, Tongues) | main | — |
 | 2026-06-29 | Wizard shop is buy-only and hides magic items; both shop drawers flag class-unusable items as Not usable | wizard-buy-only-shop | 2026-06-29-wizard-buy-only-shop-and-not-usable-indicator |
 | 2026-06-29 | Unified spells UX — one list per caster type (arcane/divine), source-labelled rows; class spells, scrolls, and spell-backed innate abilities share a single `SpellRow`; common `spell_row`/`spell_modal` macros; `spellbook_view` removed | unify-spells-ux | specs/2026-06-29-unify-spells-ux-design.md · plans/2026-06-29-unify-spells-ux.md |

@@ -54,6 +54,7 @@ quirk in pytest 9; ignore it.
 | `aose/web/` | FastAPI routes (`routes.py`, `wizard.py`, `settings_routes.py`) + Jinja templates |
 | `aose/web/auth/` | Auth package: `AuthConfig`, `WorkspaceAuthMiddleware`, `Whitelist`, verifier (Firebase+fake), workspace resolver, login/logout routes |
 | `data/` | YAML game data: `races/`, `classes/`, `equipment/` (weapons, armor, adventuring_gear, ...), `spells/`, `spell_lists.yaml`, `enchantments.yaml`, `sources.yaml`, `languages.yaml`, `secondary_skills.yaml` |
+| `deploy/` | Deployment assets: `Caddyfile` (bundled proxy profile), `caddy-site.example` (snippet for an existing host proxy), `backup.sh`, and the gitignored `data/` state volume |
 
 The engine import DAG is roughly `models → loader → magic → features →
 {armor_class, saves, attacks}`. Keep it acyclic. See `docs/ARCHITECTURE.md` for
@@ -106,6 +107,11 @@ back-navigation links (or a 🔒 when a roll has locked an earlier step).
 - `RuleSet.disabled_content`: `list[str]` — `"{source_id}:{category}"` keys for disabled
   content categories (`classes`, `equipment`, `magic_items`); Classic source never added
 - Per-user workspaces (auth-on): `users/<uid>/` at project root mirrors root `characters/`, `drafts/`, `settings.json`; keyed by GCIP uid; seeded with examples on first login. Auth off → global dirs unchanged.
+- `AOSE_STATE_DIR` (see `aose/paths.py`) relocates every mutable path —
+  `characters/`, `drafts/`, `settings.json`, `users/`, `whitelist.txt` — under a
+  single root. Unset it defaults to the project root, so local dev is unchanged;
+  the container sets it to `/data`. `data/` and `examples/` are read-only and
+  stay in the source tree. See [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md).
 
 ## Settings vs per-character ruleset
 
