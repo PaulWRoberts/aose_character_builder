@@ -26,7 +26,12 @@ def _make(tmp_path, whitelist=("alice@gmail.com",), tokens=None):
         "tok-mallory": VerifiedUser(uid="uid-mallory", email="mallory@evil.test", email_verified=True),
         "tok-bob": VerifiedUser(uid="uid-bob", email="bob@example.org", email_verified=True),
     }
-    app = create_app(data_dir=DATA_DIR, auth_config=cfg, auth_verifier=FakeVerifier(tokens))
+    app = create_app(
+        data_dir=DATA_DIR,
+        auth_config=cfg,
+        auth_verifier=FakeVerifier(tokens),
+        shares_path=tmp_path / "shares.json",
+    )
     return app, TestClient(app)
 
 

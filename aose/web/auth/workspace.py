@@ -53,3 +53,14 @@ def seed_user_workspace(user_base: Path, characters_dir: Path, examples_dir) -> 
     if examples_dir is not None and Path(examples_dir).exists():
         for example in Path(examples_dir).glob("*.json"):
             (characters_dir / example.name).write_bytes(example.read_bytes())
+
+
+def current_uid(request: Request) -> str | None:
+    """The signed-in user's uid, or ``None`` when auth is off.
+
+    ``None`` is the auth-off answer, not an error: local single-user mode has no
+    user identity, and identity-keyed features (sharing) are inert there.
+    """
+    if getattr(request.app.state, "auth_config", None) is None:
+        return None
+    return safe_uid(request.session["uid"])
