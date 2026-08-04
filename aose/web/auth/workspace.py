@@ -63,4 +63,5 @@ def current_uid(request: Request) -> str | None:
     """
     if getattr(request.app.state, "auth_config", None) is None:
         return None
-    return safe_uid(request.session["uid"])
+    uid = request.session.get("uid")
+    return safe_uid(uid) if uid else None
