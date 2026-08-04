@@ -6,7 +6,7 @@ from starlette.responses import RedirectResponse, Response
 
 from aose.web.auth.workspace import resolve_workspace
 
-_PUBLIC_PREFIXES = ("/login", "/logout", "/static", "/healthz", "/robots.txt")
+_PUBLIC_PREFIXES = ("/login", "/logout", "/static", "/healthz", "/robots.txt", "/share")
 
 
 def _is_public(path: str) -> bool:

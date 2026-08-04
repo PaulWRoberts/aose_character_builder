@@ -57,3 +57,128 @@ def test_print_render_shared_view_adds_a_banner_but_no_controls():
     assert "Read-only shared view" in html
     assert "<form" not in html
     assert "href=" not in html
+
+
+def _make(tmp_path, whitelist=("alice@gmail.com", "bob@example.org")):
+    """An auth-on app with a fake verifier, all state under tmp_path."""
+    (tmp_path / "whitelist.txt").write_text("\n".join(whitelist), encoding="utf-8")
+    cfg = AuthConfig(
+        session_secret="test-session-secret",
+        whitelist_path=tmp_path / "whitelist.txt",
+        users_root=tmp_path / "users",
+        firebase_project_id="demo", firebase_api_key="k",
+        firebase_auth_domain="demo.firebaseapp.com",
+        use_emulator=True, emulator_host="localhost:9099", cookie_secure=False,
+    )
+    tokens = {
+        "tok-alice": VerifiedUser(uid="uid-alice", email="alice@gmail.com", email_verified=True),
+        "tok-bob": VerifiedUser(uid="uid-bob", email="bob@example.org", email_verified=True),
+    }
+    app = create_app(
+        data_dir=DATA_DIR,
+        auth_config=cfg,
+        auth_verifier=FakeVerifier(tokens),
+        shares_path=tmp_path / "shares.json",
+        examples_dir=PROJECT_ROOT / "examples",
+    )
+    return app, TestClient(app)
+
+
+def _alice_with_a_character(tmp_path):
+    """Sign Alice in (which seeds her workspace from examples) and return a
+    client plus one of her character ids."""
+    app, client = _make(tmp_path)
+    client.post("/login/session", json={"idToken": "tok-alice"})
+    cids = sorted(p.stem for p in (tmp_path / "users/uid-alice/characters").glob("*.json"))
+    assert cids, "login should have seeded example characters"
+    return app, client, cids[0]
+
+
+def test_unknown_token_is_404(tmp_path):
+    _, client = _make(tmp_path)
+    assert client.get("/share/not-a-real-token").status_code == 404
+
+
+def test_share_link_needs_no_session(tmp_path):
+    """The whole point: a viewer with the link but no account can read it."""
+    from aose.characters import shares
+
+    app, _, cid = _alice_with_a_character(tmp_path)
+    token = shares.mint(app.state.shares_path, "uid-alice", cid)
+
+    anon = TestClient(app)  # no cookies, never signed in
+    resp = anon.get(f"/share/{token}")
+    assert resp.status_code == 200
+    assert "Read-only shared view" in resp.text
+
+
+def test_shared_page_offers_no_way_to_change_anything(tmp_path):
+    from aose.characters import shares
+
+    app, _, cid = _alice_with_a_character(tmp_path)
+    token = shares.mint(app.state.shares_path, "uid-alice", cid)
+    body = TestClient(app).get(f"/share/{token}").text
+
+    assert "<form" not in body
+    assert "action=" not in body
+    assert "href=" not in body
+
+
+def test_revoked_link_stops_working(tmp_path):
+    from aose.characters import shares
+
+    app, _, cid = _alice_with_a_character(tmp_path)
+    token = shares.mint(app.state.shares_path, "uid-alice", cid)
+    assert TestClient(app).get(f"/share/{token}").status_code == 200
+
+    shares.revoke(app.state.shares_path, "uid-alice", cid)
+    assert TestClient(app).get(f"/share/{token}").status_code == 404
+
+
+def test_link_to_a_deleted_character_404s_and_self_heals(tmp_path):
+    from aose.characters import shares
+
+    app, _, cid = _alice_with_a_character(tmp_path)
+    token = shares.mint(app.state.shares_path, "uid-alice", cid)
+    (tmp_path / f"users/uid-alice/characters/{cid}.json").unlink()
+
+    assert TestClient(app).get(f"/share/{token}").status_code == 404
+    assert shares.resolve(app.state.shares_path, token) is None
+
+
+def test_registry_uid_traversal_is_rejected(tmp_path):
+    """The registry is a file on disk — treat its contents as untrusted."""
+    import json
+
+    app, _, cid = _alice_with_a_character(tmp_path)
+    (tmp_path / "shares.json").write_text(
+        json.dumps({"shares": {"evil": {"uid": "../../..", "character_id": cid}}}),
+        encoding="utf-8",
+    )
+    assert TestClient(app).get("/share/evil").status_code == 404
+
+
+def test_registry_character_id_traversal_is_rejected(tmp_path):
+    import json
+
+    app, _, _cid = _alice_with_a_character(tmp_path)
+    (tmp_path / "shares.json").write_text(
+        json.dumps({"shares": {"evil": {"uid": "uid-alice", "character_id": "../../settings"}}}),
+        encoding="utf-8",
+    )
+    assert TestClient(app).get("/share/evil").status_code == 404
+
+
+def test_sharing_is_inert_when_auth_is_off(tmp_path):
+    app = create_app(
+        data_dir=DATA_DIR,
+        auth_config=None,
+        characters_dir=tmp_path / "characters",
+        drafts_dir=tmp_path / "drafts",
+        settings_path=tmp_path / "settings.json",
+        shares_path=tmp_path / "shares.json",
+        seed_from_examples=True,
+        examples_dir=PROJECT_ROOT / "examples",
+    )
+    client = TestClient(app)
+    assert client.get("/share/anything").status_code == 404

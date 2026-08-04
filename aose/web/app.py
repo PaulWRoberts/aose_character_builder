@@ -17,6 +17,7 @@ from .ops_routes import router as ops_router
 from .routes import router
 from .security_headers import SecurityHeadersMiddleware
 from .settings_routes import router as settings_router
+from .share_routes import router as share_router
 from .wizard import router as wizard_router
 
 
@@ -104,6 +105,8 @@ def create_app(
             same_site="lax",
         )
         app.include_router(auth_router)
+        # Sharing needs a stable uid to own a link, so it exists only with auth on.
+        app.include_router(share_router)
 
     # Registered last => outermost, so it also stamps auth redirects and /static.
     app.add_middleware(SecurityHeadersMiddleware)
