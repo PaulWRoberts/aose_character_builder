@@ -86,9 +86,14 @@ The registry. Pure functions over one JSON file; no FastAPI import.
 - `resolve(registry_path, token) -> ShareTarget | None` — `ShareTarget` is a
   frozen dataclass of `(uid, character_id)`.
 - `token_for(registry_path, uid, character_id) -> str | None` — powers the owner
-  UI and the index badge.
-- `drop_character(registry_path, uid, character_id) -> None` — called on
-  character delete. Same effect as `revoke`; named for the caller's intent.
+  UI on a single sheet.
+- `shared_character_ids(registry_path, uid) -> frozenset[str]` — one file read
+  for a whole index page, rather than one `token_for` call per character.
+- `drop_token(registry_path, token) -> None` — removes one entry by token rather
+  than by owner. Needed for the self-heal path, where all that is known is the
+  token that just failed to resolve.
+
+Character deletion reuses `revoke`; it needs no separate function.
 
 File location: `state_dir() / "shares.json"`, so it rides the existing
 `AOSE_STATE_DIR` volume and the nightly backup with no change to either.
