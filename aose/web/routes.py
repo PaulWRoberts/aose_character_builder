@@ -6,7 +6,9 @@ from fastapi import APIRouter, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from aose.web.templating import make_templates
 
+from aose.characters import shares
 from aose.characters.storage import InvalidCharacterId, delete_character, list_character_ids, load_character, save_character, slugify, unique_character_id
+from aose.web.auth.workspace import current_uid
 from aose.models import Ammunition, CharacterSpec, ItemInstance
 from aose.engine import currency as _currency, dice, hp, spells as spell_engine
 from aose.engine.currency import CurrencyError
@@ -220,6 +222,10 @@ async def character_delete(request: Request, character_id: str):
         delete_character(character_id, request.state.characters_dir)
     except InvalidCharacterId:
         raise HTTPException(status_code=404, detail=f"Character '{character_id}' not found")
+    uid = current_uid(request)
+    if uid is not None:
+        # Don't leave a live link pointing at a character that no longer exists.
+        shares.revoke(request.app.state.shares_path, uid, character_id)
     return RedirectResponse("/", status_code=303)
 
 

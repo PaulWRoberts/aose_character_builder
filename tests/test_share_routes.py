@@ -194,3 +194,85 @@ def test_sharing_is_inert_when_auth_is_off(tmp_path):
     )
     client = TestClient(app)
     assert client.get("/share/anything").status_code == 404
+
+
+def test_a_link_holder_cannot_reach_the_owners_character_routes(tmp_path):
+    """Holding a share link grants nothing beyond the shared page itself."""
+    from aose.characters import shares
+
+    app, _, cid = _alice_with_a_character(tmp_path)
+    shares.mint(app.state.shares_path, "uid-alice", cid)
+
+    anon = TestClient(app)
+    assert anon.get(f"/character/{cid}", follow_redirects=False).status_code == 303
+    assert anon.post(f"/character/{cid}/xp", data={"amount": "5000"},
+                     follow_redirects=False).status_code == 303
+
+
+def test_another_signed_in_user_cannot_read_or_write_the_owners_character(tmp_path):
+    """Bob is a legitimate user; cid resolves inside HIS workspace, not Alice's."""
+    from aose.characters import shares
+
+    app, _, cid = _alice_with_a_character(tmp_path)
+    shares.mint(app.state.shares_path, "uid-alice", cid)
+    alice_file = tmp_path / f"users/uid-alice/characters/{cid}.json"
+    before = alice_file.read_text(encoding="utf-8")
+
+    bob = TestClient(app)
+    bob.post("/login/session", json={"idToken": "tok-bob"})
+    bob.post(f"/character/{cid}/xp", data={"amount": "5000"})
+
+    assert alice_file.read_text(encoding="utf-8") == before
+
+
+def test_bob_cannot_revoke_alices_share(tmp_path):
+    from aose.characters import shares
+
+    app, _, cid = _alice_with_a_character(tmp_path)
+    token = shares.mint(app.state.shares_path, "uid-alice", cid)
+
+    bob = TestClient(app)
+    bob.post("/login/session", json={"idToken": "tok-bob"})
+    bob.post(f"/character/{cid}/share/disable")
+
+    assert shares.resolve(app.state.shares_path, token) is not None
+
+
+def test_deleting_a_character_revokes_its_share(tmp_path):
+    from aose.characters import shares
+
+    app, client, cid = _alice_with_a_character(tmp_path)
+    token = shares.mint(app.state.shares_path, "uid-alice", cid)
+
+    client.post(f"/character/{cid}/delete")
+
+    assert shares.resolve(app.state.shares_path, token) is None
+    assert TestClient(app).get(f"/share/{token}").status_code == 404
+
+
+def test_enable_then_view_then_disable_round_trip(tmp_path):
+    app, client, cid = _alice_with_a_character(tmp_path)
+
+    client.post(f"/character/{cid}/share/enable")
+    from aose.characters import shares
+    token = shares.token_for(app.state.shares_path, "uid-alice", cid)
+    assert token
+
+    assert TestClient(app).get(f"/share/{token}").status_code == 200
+    client.post(f"/character/{cid}/share/disable")
+    assert TestClient(app).get(f"/share/{token}").status_code == 404
+
+
+def test_enabling_twice_keeps_the_same_url(tmp_path):
+    from aose.characters import shares
+
+    app, client, cid = _alice_with_a_character(tmp_path)
+    client.post(f"/character/{cid}/share/enable")
+    first = shares.token_for(app.state.shares_path, "uid-alice", cid)
+    client.post(f"/character/{cid}/share/enable")
+    assert shares.token_for(app.state.shares_path, "uid-alice", cid) == first
+
+
+def test_enable_on_a_missing_character_is_404(tmp_path):
+    _, client, _cid = _alice_with_a_character(tmp_path)
+    assert client.post("/character/no-such-character/share/enable").status_code == 404
