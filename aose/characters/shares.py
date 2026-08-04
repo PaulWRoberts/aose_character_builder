@@ -31,8 +31,13 @@ class ShareTarget:
     character_id: str
 
 
-def _read(registry_path: Path) -> dict[str, dict[str, str]]:
+def _read(registry_path: Path) -> dict[str, object]:
     """Return the token map, or an empty one if unreadable.
+
+    Values are typed as ``object`` rather than ``dict[str, str]`` because the
+    file is untrusted JSON — an individual entry is not guaranteed to be a
+    dict. Callers must go through :func:`_matches` (or check ``isinstance``
+    themselves) before touching an entry's contents.
 
     Degrades to "nothing is shared" rather than raising: a corrupt registry
     must not take down an owner's own sheet.
@@ -48,7 +53,7 @@ def _read(registry_path: Path) -> dict[str, dict[str, str]]:
     return shares if isinstance(shares, dict) else {}
 
 
-def _write(registry_path: Path, shares: dict[str, dict[str, str]]) -> None:
+def _write(registry_path: Path, shares: dict[str, object]) -> None:
     """Write atomically. This is the one file every user's shares live in, so a
     crash mid-write must not lose or truncate everyone else's."""
     registry_path.parent.mkdir(parents=True, exist_ok=True)
@@ -57,8 +62,12 @@ def _write(registry_path: Path, shares: dict[str, dict[str, str]]) -> None:
     os.replace(tmp, registry_path)
 
 
-def _matches(entry: dict[str, str], uid: str, character_id: str) -> bool:
-    return entry.get("uid") == uid and entry.get("character_id") == character_id
+def _matches(entry: object, uid: str, character_id: str) -> bool:
+    return (
+        isinstance(entry, dict)
+        and entry.get("uid") == uid
+        and entry.get("character_id") == character_id
+    )
 
 
 def token_for(registry_path: Path, uid: str, character_id: str) -> str | None:

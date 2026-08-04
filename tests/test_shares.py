@@ -118,6 +118,26 @@ def test_malformed_entry_resolves_to_none(tmp_path):
     assert shares.resolve(reg, "tok") is None
 
 
+def test_non_dict_entry_does_not_crash_mint_revoke_or_token_for(tmp_path):
+    """A neighbour's corrupted entry must not 500 the share toggle for anyone else."""
+    reg = tmp_path / "shares.json"
+    reg.write_text(
+        json.dumps(
+            {
+                "shares": {
+                    "tok2": "not-a-dict",
+                    "tok1": {"uid": "uid-alice", "character_id": "grim"},
+                }
+            }
+        ),
+        encoding="utf-8",
+    )
+    assert shares.token_for(reg, "uid-alice", "grim") == "tok1"
+    assert shares.mint(reg, "uid-alice", "grim") == "tok1"
+    shares.revoke(reg, "uid-alice", "grim")
+    assert shares.token_for(reg, "uid-alice", "grim") is None
+
+
 def test_write_leaves_no_temp_file_behind(tmp_path):
     reg = tmp_path / "shares.json"
     shares.mint(reg, "uid-alice", "grim")
