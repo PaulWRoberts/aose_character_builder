@@ -317,3 +317,23 @@ def test_sheet_has_no_share_control_when_auth_is_off(tmp_path):
     cid = sorted(p.stem for p in (tmp_path / "characters").glob("*.json"))[0]
     body = client.get(f"/character/{cid}").text
     assert "/share/" not in body
+
+
+def test_index_badges_only_the_shared_character(tmp_path):
+    from aose.characters import shares
+
+    app, client, cid = _alice_with_a_character(tmp_path)
+    # examples/ ships a single character, so make a second one to prove the
+    # badge is scoped to the shared character rather than painted on every row.
+    chars = tmp_path / "users/uid-alice/characters"
+    (chars / "second.json").write_bytes((chars / f"{cid}.json").read_bytes())
+    shares.mint(app.state.shares_path, "uid-alice", cid)
+
+    body = client.get("/").text
+    assert len(list(chars.glob("*.json"))) == 2
+    assert body.count("char-shared") == 1
+
+
+def test_index_has_no_badges_when_nothing_is_shared(tmp_path):
+    _, client, _cid = _alice_with_a_character(tmp_path)
+    assert "char-shared" not in client.get("/").text

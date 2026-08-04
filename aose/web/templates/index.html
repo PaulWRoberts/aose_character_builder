@@ -12,6 +12,7 @@
         <li>
             <a href="/character/{{ c.id }}">{{ c.name }}</a>
             <span class="char-meta">{{ c.class_name }}{% if c.separate_race_class %} · {{ c.race_name }}{% endif %}</span>
+            {% if c.shared %}<span class="char-shared" title="A read-only share link is active">Shared</span>{% endif %}
             <a href="/character/{{ c.id }}/export" class="char-export">Export</a>
         </li>
         {% endfor %}

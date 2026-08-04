@@ -133,7 +133,7 @@ def _enchant_choices(game_data, ruleset=None):
     return out
 
 
-def _character_summaries(characters_dir: Path, game_data):
+def _character_summaries(characters_dir: Path, game_data, shared_ids=frozenset()):
     summaries = []
     for cid in list_character_ids(characters_dir):
         try:
@@ -152,6 +152,7 @@ def _character_summaries(characters_dir: Path, game_data):
             "class_name": class_name,
             "race_name": race.name if race else "",
             "separate_race_class": spec.ruleset.separate_race_class,
+            "shared": cid in shared_ids,
         })
     return summaries
 
@@ -160,8 +161,14 @@ def _character_summaries(characters_dir: Path, game_data):
 
 @router.get("/", response_class=HTMLResponse)
 async def index(request: Request):
+    uid = current_uid(request)
+    shared_ids = (
+        shares.shared_character_ids(request.app.state.shares_path, uid)
+        if uid is not None
+        else frozenset()
+    )
     characters = _character_summaries(
-        request.state.characters_dir, request.app.state.game_data
+        request.state.characters_dir, request.app.state.game_data, shared_ids
     )
     return templates.TemplateResponse(
         request, "index.html", {"characters": characters}

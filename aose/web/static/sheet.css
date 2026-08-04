@@ -923,3 +923,8 @@ input:focus-visible, select:focus-visible, textarea:focus-visible{
   width:22ch; font-family:var(--body,serif); font-size:12px;
   padding:4px 6px; border:1px solid var(--hair); background:transparent; color:var(--ink);
 }
+
+.char-shared{
+  font-size:11px; letter-spacing:.06em; text-transform:uppercase;
+  padding:1px 6px; border:1px solid var(--hair); color:var(--gray);
+}
