@@ -901,6 +901,14 @@ an account or a whitelist entry on the viewer's side.
   on the session.
 - Sharing is inert with auth off: no Share control renders, and `/share/<token>`
   is unreachable (the router registers only when `auth_config is not None`).
+- **UI surface.** The owner's sheet (`sheet.html`) shows a "Share read-only
+  link" button that posts to `.../share/enable`, or, once shared, the link
+  itself plus a "Stop sharing" button posting to `.../share/disable` — both
+  owner-only and gated on auth being on. The index marks any currently-shared
+  character with a small "Shared" badge, purely informational and scoped to
+  that owner's own list. The public view (`sheet_print.html` with
+  `shared_view=True`) adds a read-only banner as its one addition to that
+  template, so a viewer always knows they're looking at someone else's sheet.
 
 ---
 
