@@ -69,7 +69,12 @@ async def shared_sheet(request: Request, token: str):
         shares.drop_token(state.shares_path, token)
         return _gone()
     sheet = build_sheet(spec, state.game_data)
-    return HTMLResponse(render_print_sheet(sheet, auto_print=False, shared_view=True))
+    response = HTMLResponse(render_print_sheet(sheet, auto_print=False, shared_view=True))
+    # A shared sheet is a one-time look via a possession-is-permission link, not
+    # something an intermediate cache or a shared computer's browser should keep
+    # around after the viewer leaves.
+    response.headers["Cache-Control"] = "private, no-store"
+    return response
 
 
 @router.post("/character/{character_id}/share/enable")

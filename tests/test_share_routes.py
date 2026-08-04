@@ -158,6 +158,18 @@ def test_registry_uid_traversal_is_rejected(tmp_path):
     assert TestClient(app).get("/share/evil").status_code == 404
 
 
+def test_registry_entry_for_nonexistent_uid_is_404(tmp_path):
+    """A syntactically valid but nonexistent uid should degrade cleanly, not error."""
+    import json
+
+    app, _, cid = _alice_with_a_character(tmp_path)
+    (tmp_path / "shares.json").write_text(
+        json.dumps({"shares": {"evil": {"uid": "uid-ghost", "character_id": cid}}}),
+        encoding="utf-8",
+    )
+    assert TestClient(app).get("/share/evil").status_code == 404
+
+
 def test_registry_character_id_traversal_is_rejected(tmp_path):
     import json
 
