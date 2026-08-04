@@ -175,7 +175,7 @@ async def index(request: Request):
 async def character_sheet(request: Request, character_id: str):
     try:
         spec = load_character(character_id, request.state.characters_dir)
-    except FileNotFoundError:
+    except (FileNotFoundError, ValueError):
         raise HTTPException(status_code=404, detail=f"Character '{character_id}' not found")
     game_data = request.app.state.game_data
     sheet = build_sheet(spec, game_data)
@@ -219,7 +219,10 @@ async def character_sheet(request: Request, character_id: str):
 
 @router.post("/character/{character_id}/delete")
 async def character_delete(request: Request, character_id: str):
-    delete_character(character_id, request.state.characters_dir)
+    try:
+        delete_character(character_id, request.state.characters_dir)
+    except ValueError:
+        raise HTTPException(status_code=404, detail=f"Character '{character_id}' not found")
     return RedirectResponse("/", status_code=303)
 
 
@@ -234,7 +237,7 @@ async def character_print(request: Request, character_id: str):
     """
     try:
         spec = load_character(character_id, request.state.characters_dir)
-    except FileNotFoundError:
+    except (FileNotFoundError, ValueError):
         raise HTTPException(status_code=404, detail=f"Character '{character_id}' not found")
     sheet = build_sheet(spec, request.app.state.game_data)
     html = templates.get_template("sheet_print.html").render(
@@ -257,7 +260,7 @@ async def character_pdf(request: Request, character_id: str):
 
     try:
         spec = load_character(character_id, request.state.characters_dir)
-    except FileNotFoundError:
+    except (FileNotFoundError, ValueError):
         raise HTTPException(status_code=404, detail=f"Character '{character_id}' not found")
 
     if not is_available():
@@ -289,7 +292,7 @@ async def character_pdf(request: Request, character_id: str):
 def _load_spec_or_404(request: Request, character_id: str):
     try:
         return load_character(character_id, request.state.characters_dir)
-    except FileNotFoundError:
+    except (FileNotFoundError, ValueError):
         raise HTTPException(status_code=404, detail=f"Character '{character_id}' not found")
 
 
