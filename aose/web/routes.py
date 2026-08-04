@@ -67,6 +67,7 @@ from aose.engine.innate import (
 )
 from aose.models import Ability, Ammunition, Weapon
 from aose.sheet.view import build_sheet, spell_source_add_options
+from aose.web.print_render import render_print_sheet
 
 router = APIRouter()
 
@@ -107,12 +108,8 @@ def _set_gold(spec, amount: int) -> None:
                   if not (s.denom == "gp" and s.location == carried)]
     if amount > 0:
         spec.coins.append(_CoinStack(denom="gp", count=amount))
-STATIC_DIR = Path(__file__).parent / "static"
 
 templates = make_templates(str(TEMPLATES_DIR))
-
-# Read print CSS once at import time so routes don't hit the filesystem per request.
-_PRINT_CSS = (STATIC_DIR / "print.css").read_text(encoding="utf-8")
 
 
 def _enchant_choices(game_data, ruleset=None):
@@ -240,10 +237,7 @@ async def character_print(request: Request, character_id: str):
     except (FileNotFoundError, InvalidCharacterId):
         raise HTTPException(status_code=404, detail=f"Character '{character_id}' not found")
     sheet = build_sheet(spec, request.app.state.game_data)
-    html = templates.get_template("sheet_print.html").render(
-        sheet=sheet, print_css=_PRINT_CSS, auto_print=True
-    )
-    return HTMLResponse(content=html)
+    return HTMLResponse(content=render_print_sheet(sheet, auto_print=True))
 
 
 # ── Server-side PDF (WeasyPrint, needs GTK3 on Windows) ───────────────────
@@ -276,10 +270,7 @@ async def character_pdf(request: Request, character_id: str):
         )
 
     sheet = build_sheet(spec, request.app.state.game_data)
-    html = templates.get_template("sheet_print.html").render(
-        sheet=sheet, print_css=_PRINT_CSS, auto_print=False
-    )
-    pdf_bytes = render_pdf(html)
+    pdf_bytes = render_pdf(render_print_sheet(sheet, auto_print=False))
     return Response(
         content=pdf_bytes,
         media_type="application/pdf",

@@ -7,6 +7,12 @@
 </head>
 <body{% if auto_print %} onload="window.print()"{% endif %}>
 
+{% if shared_view %}
+<p style="margin:0 0 8px;padding:6px 10px;border:1px solid #999;font-size:12px;text-align:center;">
+    Read-only shared view — changes can only be made by the character's owner.
+</p>
+{% endif %}
+
 <header class="sheet-header">
     <h1>{{ sheet.name }}</h1>
     <p class="subtitle">
