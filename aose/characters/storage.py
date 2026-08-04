@@ -15,19 +15,29 @@ def slugify(name: str) -> str:
 _CHARACTER_ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,128}$")
 
 
+class InvalidCharacterId(ValueError):
+    """Raised by safe_character_id for a value that isn't a valid character id."""
+
+
 def safe_character_id(character_id: str) -> str:
-    """Return ``character_id`` if it is a path-safe token, else raise ``ValueError``.
+    """Return ``character_id`` if it is a path-safe token, else raise ``InvalidCharacterId``.
 
     Ids are normally slugs from :func:`slugify`, but they also arrive from URL
     path params and from the share registry — both untrusted. Validating here,
     at the one place paths are built, means no call site can forget.
+
+    ``InvalidCharacterId`` subclasses ``ValueError`` — the pydantic
+    ``ValidationError`` raised by a corrupted or stale character file is also
+    a ``ValueError`` in v2, so route handlers must catch this narrower type
+    rather than bare ``ValueError`` to avoid misreporting a broken file as
+    "not found".
 
     Lives here rather than beside ``safe_uid`` in ``aose/web/auth/identity.py``
     because ``aose/characters/`` must not import from ``aose/web/``, and
     character ids exist with auth off too.
     """
     if not _CHARACTER_ID_RE.match(character_id or ""):
-        raise ValueError(f"unsafe character id: {character_id!r}")
+        raise InvalidCharacterId(f"unsafe character id: {character_id!r}")
     return character_id
 
 

@@ -6,7 +6,7 @@ from fastapi import APIRouter, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from aose.web.templating import make_templates
 
-from aose.characters.storage import delete_character, list_character_ids, load_character, save_character, slugify, unique_character_id
+from aose.characters.storage import InvalidCharacterId, delete_character, list_character_ids, load_character, save_character, slugify, unique_character_id
 from aose.models import Ammunition, CharacterSpec, ItemInstance
 from aose.engine import currency as _currency, dice, hp, spells as spell_engine
 from aose.engine.currency import CurrencyError
@@ -175,7 +175,7 @@ async def index(request: Request):
 async def character_sheet(request: Request, character_id: str):
     try:
         spec = load_character(character_id, request.state.characters_dir)
-    except (FileNotFoundError, ValueError):
+    except (FileNotFoundError, InvalidCharacterId):
         raise HTTPException(status_code=404, detail=f"Character '{character_id}' not found")
     game_data = request.app.state.game_data
     sheet = build_sheet(spec, game_data)
@@ -221,7 +221,7 @@ async def character_sheet(request: Request, character_id: str):
 async def character_delete(request: Request, character_id: str):
     try:
         delete_character(character_id, request.state.characters_dir)
-    except ValueError:
+    except InvalidCharacterId:
         raise HTTPException(status_code=404, detail=f"Character '{character_id}' not found")
     return RedirectResponse("/", status_code=303)
 
@@ -237,7 +237,7 @@ async def character_print(request: Request, character_id: str):
     """
     try:
         spec = load_character(character_id, request.state.characters_dir)
-    except (FileNotFoundError, ValueError):
+    except (FileNotFoundError, InvalidCharacterId):
         raise HTTPException(status_code=404, detail=f"Character '{character_id}' not found")
     sheet = build_sheet(spec, request.app.state.game_data)
     html = templates.get_template("sheet_print.html").render(
@@ -260,7 +260,7 @@ async def character_pdf(request: Request, character_id: str):
 
     try:
         spec = load_character(character_id, request.state.characters_dir)
-    except (FileNotFoundError, ValueError):
+    except (FileNotFoundError, InvalidCharacterId):
         raise HTTPException(status_code=404, detail=f"Character '{character_id}' not found")
 
     if not is_available():
@@ -292,7 +292,7 @@ async def character_pdf(request: Request, character_id: str):
 def _load_spec_or_404(request: Request, character_id: str):
     try:
         return load_character(character_id, request.state.characters_dir)
-    except (FileNotFoundError, ValueError):
+    except (FileNotFoundError, InvalidCharacterId):
         raise HTTPException(status_code=404, detail=f"Character '{character_id}' not found")
 
 
