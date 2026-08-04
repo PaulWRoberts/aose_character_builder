@@ -183,7 +183,7 @@ Already covered and needs no new work: `SecurityHeadersMiddleware` stamps
   someone.
 - **Disable deletes the entry.** The old URL 404s immediately. Re-enabling mints
   a fresh token; the old one stays dead.
-- **Delete cleans up.** `character_delete` calls `drop_character`.
+- **Delete cleans up.** `character_delete` calls `shares.revoke`.
 - **Stale entries self-heal.** A share whose target file is missing resolves to a
   404 and drops itself, covering any path where delete and revoke diverge.
 

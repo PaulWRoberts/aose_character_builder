@@ -871,6 +871,37 @@ change. Auth is enabled by setting `AOSE_AUTH=1`.
   These routes work in both auth-on and auth-off modes and provide a self-serve
   backup / escape hatch.
 
+### Character sharing
+
+Read-only unlisted links let an owner hand out a view of one character without
+an account or a whitelist entry on the viewer's side.
+
+- **`shares.py`** (`aose/characters/`) is the registry: a `shares.json` under
+  `state_dir()` mapping `token → {uid, character_id}`. It is deliberately kept
+  outside `CharacterSpec` — a token living on the model would mean it rides
+  along in every export, handing a live share link to anyone who receives the
+  file.
+- **`GET /share/{token}`** (`aose/web/share_routes.py`) is the only route in the
+  app that reads outside the caller's own workspace. It is GET-only, resolves
+  the token to an owner's directory in a local variable, and renders
+  `sheet_print.html` — a template with zero `<form>` elements and zero `href`
+  attributes — so a viewer has no control to press and no way back into the
+  app. It never assigns to `request.state.characters_dir`, so nothing
+  downstream can mistake the owner's workspace for the caller's.
+- This upholds the same mutation invariant as everything else in this section:
+  **no mutating route takes an owner or uid parameter.** `share_enable` and
+  `share_disable` are ordinary owner-scoped POSTs that derive the uid from the
+  session via `current_uid(request)` and write through
+  `request.state.characters_dir`, exactly like every other route.
+- **Path safety** extends past `safe_uid`. `safe_character_id()`
+  (`aose/characters/storage.py`, beside `slugify`) validates every character id
+  used to build a storage path, including ids read back out of the share
+  registry — untrusted input once a token can be minted and stored. `safe_uid`
+  is applied there too, to the uid stored in a share entry, not only to the uid
+  on the session.
+- Sharing is inert with auth off: no Share control renders, and `/share/<token>`
+  is unreachable (the router registers only when `auth_config is not None`).
+
 ---
 
 ## Deployment
