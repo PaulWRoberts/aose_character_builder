@@ -178,6 +178,12 @@ async def character_sheet(request: Request, character_id: str):
         raise HTTPException(status_code=404, detail=f"Character '{character_id}' not found")
     game_data = request.app.state.game_data
     sheet = build_sheet(spec, game_data)
+    uid = current_uid(request)
+    share_token = (
+        shares.token_for(request.app.state.shares_path, uid, character_id)
+        if uid is not None
+        else None
+    )
     from aose.engine import storage as _storage
     classes = [game_data.classes[e.class_id] for e in spec.classes
                if e.class_id in game_data.classes]
@@ -185,6 +191,8 @@ async def character_sheet(request: Request, character_id: str):
         request, "sheet.html", {
             "sheet": sheet,
             "character_id": character_id,
+            "sharing_available": uid is not None,
+            "share_token": share_token,
             # Equipment partial context (sheet-side: no starting-gold reroll).
             "gold": _get_gold(spec),
             "gold_locked": True,

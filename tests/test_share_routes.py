@@ -281,3 +281,39 @@ def test_enabling_twice_keeps_the_same_url(tmp_path):
 def test_enable_on_a_missing_character_is_404(tmp_path):
     _, client, _cid = _alice_with_a_character(tmp_path)
     assert client.post("/character/no-such-character/share/enable").status_code == 404
+
+
+def test_sheet_offers_share_when_not_yet_shared(tmp_path):
+    _, client, cid = _alice_with_a_character(tmp_path)
+    body = client.get(f"/character/{cid}").text
+    assert f"/character/{cid}/share/enable" in body
+    assert f"/character/{cid}/share/disable" not in body
+
+
+def test_sheet_shows_the_link_and_stop_control_once_shared(tmp_path):
+    from aose.characters import shares
+
+    app, client, cid = _alice_with_a_character(tmp_path)
+    token = shares.mint(app.state.shares_path, "uid-alice", cid)
+
+    body = client.get(f"/character/{cid}").text
+    assert f"/share/{token}" in body
+    assert f"/character/{cid}/share/disable" in body
+    assert f"/character/{cid}/share/enable" not in body
+
+
+def test_sheet_has_no_share_control_when_auth_is_off(tmp_path):
+    app = create_app(
+        data_dir=DATA_DIR,
+        auth_config=None,
+        characters_dir=tmp_path / "characters",
+        drafts_dir=tmp_path / "drafts",
+        settings_path=tmp_path / "settings.json",
+        shares_path=tmp_path / "shares.json",
+        seed_from_examples=True,
+        examples_dir=PROJECT_ROOT / "examples",
+    )
+    client = TestClient(app)
+    cid = sorted(p.stem for p in (tmp_path / "characters").glob("*.json"))[0]
+    body = client.get(f"/character/{cid}").text
+    assert "/share/" not in body

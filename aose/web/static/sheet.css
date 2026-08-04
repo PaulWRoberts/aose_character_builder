@@ -915,3 +915,11 @@ input:focus-visible, select:focus-visible, textarea:focus-visible{
 .retainer-add-trigger:hover{ color:var(--ink); }
 .retainer-add-expanded{ display:flex; flex-wrap:wrap; gap:8px; align-items:center;
   padding:.4rem .5rem .5rem; }
+
+/* share control (sheet actions) */
+.share-control{ display:flex; align-items:center; gap:6px; }
+.share-control form{ display:inline; margin:0; }
+.share-url{
+  width:22ch; font-family:var(--body,serif); font-size:12px;
+  padding:4px 6px; border:1px solid var(--hair); background:transparent; color:var(--ink);
+}

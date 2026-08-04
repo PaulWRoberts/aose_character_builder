@@ -12,8 +12,40 @@
     <a href="/character/{{ character_id }}/print" target="_blank" class="button primary">Print / Save PDF</a>
     <a href="/character/{{ character_id }}/pdf" class="button">Download PDF</a>
     <a href="/" class="button">Back</a>
+    {% if sharing_available %}
+    <div class="share-control">
+        {% if share_token %}
+        <input type="text" readonly id="share-url" class="share-url"
+               data-path="/share/{{ share_token }}" aria-label="Read-only share link">
+        <button type="button" class="button" id="share-copy">Copy</button>
+        <form method="post" action="/character/{{ character_id }}/share/disable">
+            <button class="button" type="submit">Stop sharing</button>
+        </form>
+        {% else %}
+        <form method="post" action="/character/{{ character_id }}/share/enable">
+            <button class="button" type="submit">Share read-only link</button>
+        </form>
+        {% endif %}
+    </div>
+    {% endif %}
     <button class="button" style="margin-left:auto" data-modal="modal-delete">Delete</button>
 </div>
+
+{% if share_token %}
+<script>
+(function () {
+  var input = document.getElementById('share-url');
+  if (!input) return;
+  // Built client-side rather than server-side so the scheme and host always
+  // match how the viewer actually reached the app, proxy headers or not.
+  input.value = window.location.origin + input.dataset.path;
+  document.getElementById('share-copy').addEventListener('click', function () {
+    input.select();
+    if (navigator.clipboard) navigator.clipboard.writeText(input.value);
+  });
+})();
+</script>
+{% endif %}
 
 <article class="sheet">
 
