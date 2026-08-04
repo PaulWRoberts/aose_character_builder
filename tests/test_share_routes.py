@@ -196,6 +196,11 @@ def test_sharing_is_inert_when_auth_is_off(tmp_path):
     assert client.get("/share/anything").status_code == 404
 
 
+def test_deleting_a_never_shared_character_does_not_error(tmp_path):
+    app, client, cid = _alice_with_a_character(tmp_path)
+    assert client.post(f"/character/{cid}/delete", follow_redirects=False).status_code == 303
+
+
 def test_a_link_holder_cannot_reach_the_owners_character_routes(tmp_path):
     """Holding a share link grants nothing beyond the shared page itself."""
     from aose.characters import shares
