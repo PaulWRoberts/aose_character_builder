@@ -15,6 +15,8 @@ Confirmed in discussion:
   health, and award items, currency, and XP to individuals or the party.
 - Each player chooses whether to share **each character** with other players.
 - Start with one referee per campaign, with a way to hand over that role.
+- No existing hosted character data or public share links need preserving;
+  a fresh hosted store is acceptable.
 - Items, treasure, and XP are the central during-play workflow. Other features
   below are recommendations, not additional requirements attributed to the user.
 
@@ -298,11 +300,12 @@ and share rendering; search the whole codebase for direct storage access.
 
 Honor the project's **no migrations** convention: implementation may change
 storage shapes and update fixtures/examples directly. Do not silently erase or
-ignore existing hosted character files. A fresh database is a fresh hosted
-store; if legacy hosted state is detected, startup should report that existing
-data needs an explicit export/import decision before switching. Automatic
-migration tooling is outside this proposal. This cutover choice needs agreement
-before implementation if the current hosted instance holds data to preserve.
+delete existing files. The user confirmed that no hosted data needs preserving,
+so initialize a fresh hosted database, seed examples through the new repository,
+and do not import legacy hosted characters or retain their public share tokens.
+Legacy hosted JSON files are not read as a fallback or maintained as a second
+source of truth. No migration tooling, compatibility layer, or further storage
+cutover decision is needed. Local auth-off character files remain unaffected.
 
 Place the hosted database on the deployment's local state volume. Backups must
 snapshot it with SQLite's backup facility (or stop writes for the snapshot),
@@ -316,7 +319,7 @@ This is a project with several dependent pieces, not a field-and-template edit.
 The following is sequencing for later planning, not an implementation checklist:
 
 1. Repository/unit-of-work foundation and tests for existing hosted behavior;
-   explicit storage cutover decision and consistent backups.
+   fresh hosted database initialization and consistent backups.
 2. Campaign records, invitations/admission, assignment uniqueness, permissions,
    withdrawal/removal/archive, and accepted referee handover.
 3. Campaign sheet projection and peer visibility, followed by single-target HP.
@@ -377,6 +380,9 @@ does not describe campaigns as an already-landed feature.
 ## Decisions to review
 
 Confirmed: per-character owner-controlled sharing; one referee with handover.
+No hosted data needs preserving; use a fresh hosted database without migration
+or preservation of existing public share links. The builder review's deployment
+question is resolved.
 
 Most consequential proposed calls: hosted-only first release; notes private to
 owners; referee-approved membership; owners retain full existing editing rights;
