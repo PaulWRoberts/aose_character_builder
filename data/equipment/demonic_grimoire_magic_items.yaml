@@ -1,0 +1,971 @@
+# Demonic Grimoire magic items, from the supplied rules excerpt.
+# Charges track uses only; descriptions retain referee-managed effects.
+
+- id: cloak_flayed_skin
+  source: ose_demonic_grimoire
+  item_type: magic
+  name: Cloak of Flayed Skin
+  category: miscellaneous_magic_items
+  cost_gp: 0
+  magic: true
+  equippable: true
+  description: |-
+    A cloak made from stitched-together pieces of quivering human flesh. If the wearer is injured, chunks of the cloak tear off and graft over the wounds, healing them.
+
+    Healing: One usage of the cloak heals 1d6+1 hit points.
+
+    Restoring lost limbs: If the wearer loses a limb, one usage of the cloak restores it, but with obvious mutations (e.g. extra fingers, mismatched size).
+
+    Healing others: The wearer can also rip off chunks of the cloak to heal other living creatures, as above.
+
+    Number of usages: The cloak has enough skin for 2d10 usages.
+  charge_dice: 2d10
+- id: cloak_shadows
+  source: ose_demonic_grimoire
+  item_type: magic
+  name: Cloak of Shadows
+  category: miscellaneous_magic_items
+  cost_gp: 0
+  magic: true
+  equippable: true
+  description: |-
+    A night-black cloak made of tangible shadows and shifting smoke.
+
+    Near invisibility: While in an area of darkness, the wearer of the cloak is rendered almost invisible: there is only a 1-in-6 chance they are spotted.
+
+    Teleporting: Once per day, the wearer can teleport to a shadow visible within 360′ by flourishing the cloak over themselves. The shadow must be large enough that they can fit inside it.
+  max_charges: 1
+- id: crown_domination
+  source: ose_demonic_grimoire
+  item_type: magic
+  name: Crown of Domination
+  category: miscellaneous_magic_items
+  cost_gp: 0
+  magic: true
+  equippable: true
+  description: |-
+    A crown of black metal crafted in the form of flames. Allows the wearer to dominate the wills of others, eventually corrupting the wearer towards Chaos.
+
+    Usage: A charm may be placed upon a person within 60′. One target may be charmed per round. Each time the crown is used, the wearer must save versus spells or permanently lose 1 WIS (can only be restored by powerful magic—e.g. a wish). If their WIS reaches 0, the wearer becomes an NPC under the direct mental control of Infernus.
+
+    Resisting: The subject may save vs spells with a –2 penalty to resist being charmed.
+
+    Charmed individuals: Regard the character as their master and will come to their defence. The character may give charmed subjects telepathic commands, which they will obey. Subjects may resist commands that contradict their habits or alignment. Suicidal commands are always refused.
+
+    Duration: The charm lasts until dispelled or until the crown is removed.
+
+    Curse: Once a character uses the crown, they refuse to remove it and will use any powers at their disposal to keep it. The curse can be removed by magic (e.g. remove curse) or (at the referee’s option) by performing a special quest.
+- id: crown_pain
+  source: ose_demonic_grimoire
+  item_type: magic
+  name: Crown of Pain
+  category: miscellaneous_magic_items
+  cost_gp: 0
+  magic: true
+  equippable: true
+  description: |-
+    A twisted circlet of barbed wire. Grants the ability to cast a set of spells at the cost of the wearer’s hit points.
+
+    Cost: Using the crown to cast a spell causes it to constrict around the wearer’s head, inflicting damage depending on the power of the spell.
+
+    Spells: Cause light wounds (1d3 damage), hold person (2d3 damage), hold monster (4d3 damage), shackles of agony (5d3 damage, p27).
+- id: cubic_gate
+  source: ose_demonic_grimoire
+  item_type: magic
+  name: Cubic Gate
+  category: miscellaneous_magic_items
+  cost_gp: 0
+  magic: true
+  equippable: false
+  description: |-
+    A 3–4″ cube of bone, ivory, or stone engraved with hellish landscapes and scenes of torment. Pressing one of the cube’s faces opens a magical portal to a specific plane of existence.
+
+    Planes: One face of the cube opens a portal to the Material Plane. The other 5 faces are each keyed to a different Outer Plane, selected by the referee (e.g. rolling on the Random Hellish Plane table, p161).
+
+    Destination: The referee determines the destination of the portal within the plane. It may not be the same each time the cube is used.
+
+    Pressing a face once: Opens a two-way portal to the keyed plane. There is a 1-in-6 chance per turn that a denizen of that plane steps through.
+
+    Closing: Pressing the same face again closes the portal, as does opening a new portal with another face.
+
+    One only: The cube can only maintain a single portal at a time.
+
+    Pressing a face twice quickly: Instantly transports the character and all creatures within 5′ to the keyed plane, without opening a portal.
+
+    Random Hellish Plane
+    >
+    | d8 | Plane | d8 | Plane |
+    | --- | --- | --- | --- |
+    | 1 | Carcerus (p24) | 5 | Oblivex (p48) |
+    | 2 | Gargathuul (p36) | 6 | Ulobor (p60) |
+    | 3 | Malfflesia (p54) | 7 | Xarxus (p30) |
+    | 4 | Nethria (p42) | 8 | Zonth (p18) |
+- id: curse_doll
+  source: ose_demonic_grimoire
+  item_type: magic
+  name: Curse Doll
+  category: miscellaneous_magic_items
+  cost_gp: 0
+  magic: true
+  equippable: false
+  description: |-
+    A small human figure of cloth stitched with occult symbols. Allows its user to inflict pain or a curse on a remote subject by attaching a sympathetic item to the doll.
+
+    Sympathetic item: An item of close personal connection to the subject (e.g. a ring, a piece of a commonly worn garment, a lock of hair, etc.) must be sewn inside the doll. Only one subject can be affected at a time.
+
+    Pain: Each time the user stabs the curse doll with a sharp object, the subject is wracked with agonising pain for 1 round: they suffer a –2 penalty to attack rolls and saving throws and must save vs spells or be unable to move or act this round.
+
+    Cursing magic: Spells that inflict a curse (e.g. curse), can be cast on the doll to affect the subject as if they were present.
+- id: demon_hand
+  source: ose_demonic_grimoire
+  item_type: magic
+  name: Demon Hand
+  category: miscellaneous_magic_items
+  cost_gp: 0
+  magic: true
+  equippable: true
+  description: |-
+    The severed, clawed hand of a demon, with blackened skin and fingers that glow like embers.
+
+    Grafting: To use the hand’s power, the owner must sever one of their own hands, then press the demon hand to the stump, where it magically fuses. It can only be removed by cutting it off.
+
+    Power: The wearer can cast finger of death (OSE) once per week. The first usage turns a Lawful or Neutral wearer to Chaotic alignment.
+  max_charges: 1
+- id: eye_arcane_sight
+  source: ose_demonic_grimoire
+  item_type: magic
+  name: Eye of Arcane Sight
+  category: miscellaneous_magic_items
+  cost_gp: 0
+  magic: true
+  equippable: true
+  description: |-
+    A disembodied, double-pupilled eye tattooed with glowing arcane symbols.
+
+    Grafting: To use the eye’s power, the owner must gouge out one of their own eyes and place it in the socket. It can then only be removed by cutting it out.
+
+    Power: The character gains the ability to detect invisible and magic within 60′.
+- id: fuliginous_candle
+  source: ose_demonic_grimoire
+  item_type: magic
+  name: Fuliginous Candle
+  category: miscellaneous_magic_items
+  cost_gp: 0
+  magic: true
+  equippable: false
+  description: |-
+    An enchanted black candle etched with demonic glyphs. When lit during a successful demonic summons ritual (see p137), the summoned demon can be banished by snuffing the flame.
+
+    Snuffing: If the candle is extinguished, the demon must save vs spells with a –4 penalty or be instantly whisked back to its home plane. If the save succeeds, the candle cannot be relit for 1 turn.
+
+    Duration: The candle burns for a total of 4 hours. It can be extinguished and relit.
+- id: gauntlets_unholy_strength
+  source: ose_demonic_grimoire
+  item_type: magic
+  name: Gauntlets of Unholy Strength
+  category: miscellaneous_magic_items
+  cost_gp: 0
+  magic: true
+  equippable: true
+  description: |-
+    Spiked gauntlets set with blood-red gemstones. They provide unnatural strength in battle, at the cost of damage to the wearer.
+
+    Activating: The gauntlets’ powers are activated when the wearer touches their fists together. Repeating this gesture deactivates the gauntlets.
+
+    While the gauntlets are activated:
+
+    - Combat ability: The wearer’s combat ability is augmented: they attack with THAC0 11 [+8]. (If the character already has better attack probabilities, the gauntlets do not alter these.)
+
+    - Melee attacks: Inflict double damage.
+
+    - Hit point loss: The wearer loses 1 hit point per round.
+
+    Equip while activated; unequip to deactivate the combat bonus. Double melee damage and the 1 hp loss per round are tracked manually.
+  modifiers:
+  - target: thac0
+    op: set_max
+    value: 11
+    source: Gauntlets of Unholy Strength (activated)
+- id: lyre_sickness
+  source: ose_demonic_grimoire
+  item_type: magic
+  name: Lyre of Sickness
+  category: miscellaneous_magic_items
+  cost_gp: 0
+  magic: true
+  equippable: false
+  description: |-
+    A lyre made from demon horns and bloody sinew with the power to sicken mortal creatures with its discordant tones.
+
+    Playing: The magical effect is activated by playing a specific melody, which must be learned (treat as a command word).
+
+    Effect: Mortal creatures (excluding the one playing the lyre) within 60′ must save vs spells or be overcome with nausea for 1d6 rounds, unable to perform any physical activity except half-speed movement.
+- id: mask_were_beast
+  source: ose_demonic_grimoire
+  item_type: magic
+  name: Mask of the Were-Beast
+  category: miscellaneous_magic_items
+  cost_gp: 0
+  magic: true
+  equippable: true
+  description: |-
+    A wooden mask in the likeness of a snarling bear, boar, rat, tiger, or wolf. Grants its wearer bestial strength in combat.
+
+    Effects: The wearer gains a +2 bonus to melee attack and damage rolls.
+
+    Peril: Each time a character puts on the mask, they must save versus spells. On a failure, the mask magically fuses to the wearer’s face, and they immediately become a lycanthrope (OSE) corresponding to the animal type depicted on the mask.
+  modifiers:
+  - target: attack
+    op: add
+    value: 2
+    condition: melee
+    source: Mask of the Were-Beast
+  - target: damage
+    op: add
+    value: 2
+    condition: melee
+    source: Mask of the Were-Beast
+- id: necklace_demons
+  source: ose_demonic_grimoire
+  item_type: magic
+  name: Necklace of Demons
+  category: miscellaneous_magic_items
+  cost_gp: 0
+  magic: true
+  equippable: true
+  description: |-
+    A golden chain hung with spheres of black crystal. Each can summon a demon.
+
+    Throwing spheres: The spheres can be detached and thrown at the ground, exploding in a cloud of sulphur—summoning a demon to do the wearer’s bidding.
+
+    Number and type of spheres: When the necklace is found, roll 1d20 on the Necklace of Demons: Type table to determine the number of spheres and the demons they summon. Larger spheres produce stronger demons.
+
+    Duration of service: The demon unquestioningly obeys the summoner’s commands for 10 rounds, then instantly returns to their home plane.
+
+    Necklace of Demons: Type
+    >
+    | d20 | Spheres | Types of Demons |
+    | --- | --- | --- |
+    | 1–4 | 2 | 2 × quasit |
+    | 5–8 | 4 | 2 × imp, 2 × vraxagon |
+    | 9–12 | 6 | 1 × ice devil, 1 × cerebrux, 2 × dretch, 2 × quasit |
+    | 13–16 | 8 | 1 × hezrou, 1 × incubus, 2 × dretch, 2 × quasit, 2 × vrock |
+    | 17–20 | 8 | 1 × balor, 1 × mosquivex, 2 × dretch, 2 × quasit, 2 × vrock |
+- id: torc_demonic_speech
+  source: ose_demonic_grimoire
+  item_type: magic
+  name: Torc of Demonic Speech
+  category: miscellaneous_magic_items
+  cost_gp: 0
+  magic: true
+  equippable: true
+  description: An enchanted torc engraved with Demonic script that grants the wearer the ability to speak
+    and understand the Demonic language.
+- id: veil_dissolution
+  source: ose_demonic_grimoire
+  item_type: magic
+  name: Veil of Dissolution
+  category: miscellaneous_magic_items
+  cost_gp: 0
+  magic: true
+  equippable: true
+  description: |-
+    A silk headpiece and “veil” composed of lace-like strands of sticky black ooze. It allows its wearer to disintegrate foes at the risk of their own life.
+
+    Disintegration: A creature within 60′ must save versus death or be instantly and permanently destroyed.
+
+    Peril: After each use of this item, the wearer must save versus spells or lose a body part to the Chaotic magic of the veil. Roll 1d6 on the table below, adding +1 if the body part is already gone. This effect does not reduce the target’s hp but may result in death. Lost body parts can only be restored with a wish.
+
+    Veil of Dissolution: Affected Body Part
+    >
+    | 1d6 | Body Part |
+    | --- | --- |
+    | 1 | Hand |
+    | 2 | Foot |
+    | 3 | Arm |
+    | 4 | Leg |
+    | 5 | Assorted ribs and non-critical internal organs |
+    | 6 | Head (instant death) |
+- id: demon_talisman_lesser
+  source: ose_demonic_grimoire
+  item_type: magic
+  name: Demon Talisman, Lesser
+  category: miscellaneous_magic_items
+  cost_gp: 0
+  magic: true
+  equippable: true
+  max_charges: 1
+  description: |-
+    Rank: Lesser.
+
+    A talisman inscribed with the sigil of an individual or type of demon (see Sigils, p134). Grants the wielder power over a demon described by the sigil.
+
+    Protection: The wearer is immune to the attacks and powers of the demon or demon type whose sigil is inscribed.
+
+    Commanding: By reciting the inscribed sigil aloud, a spell caster can summon the described demon to the Material Plane to serve them. Once the service is complete, the demon vanishes, and the talisman shatters and is useless.
+
+    Duration of service: Is determined by the type of demon. Lesser: 9 days; greater: 9 hours; demon lord: a single service.
+
+    Reaction: Affected demons are enraged and will seek to slay the user once free of the talisman’s power.
+- id: demon_talisman_greater
+  source: ose_demonic_grimoire
+  item_type: magic
+  name: Demon Talisman, Greater
+  category: miscellaneous_magic_items
+  cost_gp: 0
+  magic: true
+  equippable: true
+  max_charges: 1
+  description: |-
+    Rank: Greater.
+
+    A talisman inscribed with the sigil of an individual or type of demon (see Sigils, p134). Grants the wielder power over a demon described by the sigil.
+
+    Protection: The wearer is immune to the attacks and powers of the demon or demon type whose sigil is inscribed.
+
+    Commanding: By reciting the inscribed sigil aloud, a spell caster can summon the described demon to the Material Plane to serve them. Once the service is complete, the demon vanishes, and the talisman shatters and is useless.
+
+    Duration of service: Is determined by the type of demon. Lesser: 9 days; greater: 9 hours; demon lord: a single service.
+
+    Reaction: Affected demons are enraged and will seek to slay the user once free of the talisman’s power.
+- id: demon_talisman_demon_lord
+  source: ose_demonic_grimoire
+  item_type: magic
+  name: Demon Talisman, Demon Lord
+  category: miscellaneous_magic_items
+  cost_gp: 0
+  magic: true
+  equippable: true
+  max_charges: 1
+  description: |-
+    Rank: Demon Lord.
+
+    A talisman inscribed with the sigil of an individual or type of demon (see Sigils, p134). Grants the wielder power over a demon described by the sigil.
+
+    Protection: The wearer is immune to the attacks and powers of the demon or demon type whose sigil is inscribed.
+
+    Commanding: By reciting the inscribed sigil aloud, a spell caster can summon the described demon to the Material Plane to serve them. Once the service is complete, the demon vanishes, and the talisman shatters and is useless.
+
+    Duration of service: Is determined by the type of demon. Lesser: 9 days; greater: 9 hours; demon lord: a single service.
+
+    Reaction: Affected demons are enraged and will seek to slay the user once free of the talisman’s power.
+- id: demonic_ichor_lesser
+  source: ose_demonic_grimoire
+  item_type: magic
+  name: Demonic Ichor, Lesser
+  category: magic_potions
+  cost_gp: 0
+  magic: true
+  equippable: false
+  description: |-
+    A potion made from the concentrated blood of a lesser or greater demon. The person who drinks it gains the resistances of that rank of demons.
+
+    Mutation: As a side effect of the potion, the drinker must save versus spells or acquire a random, permanent trait from the tiefling Demonic Appearance table (see p126).
+
+    Poison immunity: Unharmed by poison.
+
+    Energy damage reduction: Half damage from cold, electricity, and fire.
+
+    Magic resistance: 25% (see p82).
+
+    Duration: Unless noted otherwise, a full dose lasts 1d6+6 turns. The referee rolls and tracks the duration secretly.
+- id: demonic_ichor_greater
+  source: ose_demonic_grimoire
+  item_type: magic
+  name: Demonic Ichor, Greater
+  category: magic_potions
+  cost_gp: 0
+  magic: true
+  equippable: false
+  description: |-
+    A potion made from the concentrated blood of a lesser or greater demon. The person who drinks it gains the resistances of that rank of demons.
+
+    Mutation: As a side effect of the potion, the drinker must save versus spells or acquire a random, permanent trait from the tiefling Demonic Appearance table (see p126).
+
+    Poison immunity: Unharmed by poison.
+
+    Energy damage reduction: Half damage from cold, electricity, and fire.
+
+    Mundane damage immunity: Only harmed by silver weapons, magic, and magic weapons.
+
+    Magic resistance: 50% (see p82).
+
+    Duration: Unless noted otherwise, a full dose lasts 1d6+6 turns. The referee rolls and tracks the duration secretly.
+- id: potion_beguilement
+  source: ose_demonic_grimoire
+  item_type: magic
+  name: Potion of Beguilement
+  category: magic_potions
+  cost_gp: 0
+  magic: true
+  equippable: false
+  description: |-
+    The character’s words take on a supernatural credibility.
+
+    Beguilement: When the character lies to a person (see Persons in OSE), that person must save versus spells or believe the character’s words for the next 6 rounds. Afterwards, the beguiled person realises they have been tricked.
+
+    Restrictions: A given person may only be affected by beguilement once per day. Creatures of 6 HD or higher are immune.
+
+    Duration: Unless noted otherwise, a full dose lasts 1d6+6 turns. The referee rolls and tracks the duration secretly.
+- id: potion_crystal_stasis
+  source: ose_demonic_grimoire
+  item_type: magic
+  name: Potion of Crystal Stasis
+  category: magic_potions
+  cost_gp: 0
+  magic: true
+  equippable: false
+  description: |-
+    The character’s body temporarily transforms into ultra-hard crystal. To the imbiber, time seems to pass in an instant.
+
+    Effect: The character’s body becomes a frozen, nearly indestructible crystal statue. While in this form, the character is immune to heat, cold, electricity, poison, and acid. Their AC is –1 [20]. Attacks dealing 9 damage or less are ignored. If struck with a blow that deals 10 damage or more, the character must save versus death or shatter and die.
+
+    Dosage and duration: A sip lasts 2d6 turns (6 sips per bottle). An entire bottle lasts 2d6 days.
+- id: potion_gelatinous_form
+  source: ose_demonic_grimoire
+  item_type: magic
+  name: Potion of Gelatinous Form
+  category: magic_potions
+  cost_gp: 0
+  magic: true
+  equippable: false
+  description: |-
+    The character’s body becomes a blob of amorphous slime.
+
+    Equipment and clothing: Drop to the floor.
+
+    Movement: 30′ (10′). In this form, the character can travel up walls, along ceilings, and through small holes and gaps.
+
+    Senses: The character can see and hear normally within 30′ and has infravision.
+
+    Attacking: Is not possible.
+
+    Damage: The character can only be harmed by magic, magic weapons, and fire. They have an Armour Class of 5 [14].
+
+    Duration: Unless noted otherwise, a full dose lasts 1d6+6 turns. The referee rolls and tracks the duration secretly.
+- id: potion_invisibility_demons
+  source: ose_demonic_grimoire
+  item_type: magic
+  name: Potion of Invisibility to Demons
+  category: magic_potions
+  cost_gp: 0
+  magic: true
+  equippable: false
+  description: |-
+    The character gains the benefits of the magic-user spell invisibility (OSE), effective against demons only. The standard potion duration applies.
+
+    Greater demons / demon lords: Must save versus spells to notice the character, despite their innate ability to detect the invisible (see Demon Ranks, p80).
+
+    Small doses: At the referee’s discretion, a potion of invisibility to demons may be consumed in six smaller doses, each with a reduced duration of 1d2 turns.
+
+    Duration: Unless noted otherwise, a full dose lasts 1d6+6 turns. The referee rolls and tracks the duration secretly.
+- id: potion_rage
+  source: ose_demonic_grimoire
+  item_type: magic
+  name: Potion of Rage
+  category: magic_potions
+  cost_gp: 0
+  magic: true
+  equippable: false
+  description: |-
+    The character goes berserk, fighting without thought for their own life.
+
+    Temporary hit points: The character gains 5 bonus hit points. Any damage suffered is first deducted from these. Remaining bonus hit points disappear at the end of the potion’s duration.
+
+    Fear: The character is immune to fear. Ongoing fear effects are counteracted.
+
+    In combat: When a combat begins, the character cannot flee or accept surrender, attacking enemies in melee until none remain.
+
+    Melee attacks: The character gains a +1 bonus to attack rolls and a +3 bonus to damage rolls.
+
+    Duration: Unless noted otherwise, a full dose lasts 1d6+6 turns. The referee rolls and tracks the duration secretly.
+- id: potion_spiders_bite
+  source: ose_demonic_grimoire
+  item_type: magic
+  name: Potion of Spider’s Bite
+  category: magic_potions
+  cost_gp: 0
+  magic: true
+  equippable: false
+  description: |-
+    The imbiber’s body becomes a living poison, killing the next creature they touch.
+
+    Deadly touch: The next creature touched by the user must save versus death or instantly die. In combat, a melee attack roll is required.
+
+    Expiration: If the imbiber does not touch another creature while the potion’s duration lasts, the imbiber themselves must save versus death or die.
+
+    Duration: Unless noted otherwise, a full dose lasts 1d6+6 turns. The referee rolls and tracks the duration secretly.
+- id: ring_controlling_demons
+  source: ose_demonic_grimoire
+  item_type: magic
+  name: Ring of Controlling Demons
+  category: magic_rings
+  cost_gp: 0
+  magic: true
+  equippable: true
+  description: |-
+    A signet ring bearing a pentagram encircled in magical runes. Grants the power to control demons.
+
+    Affects: 1d6 lesser demons or 1 greater demon.
+
+    Resisting: Subjects may save versus spells to resist.
+
+    Visual range: The character can only control demons that they can see.
+
+    Suicidal commands: Controlled demons will resist commands that are deadly to themselves.
+
+    Concentration: Exercising control requires concentration.
+
+    When concentration ends: Affected demons are enraged and will immediately attack the ring’s wearer.
+
+    Usage frequency: May be used up to once per turn.
+- id: ring_corrosion
+  source: ose_demonic_grimoire
+  item_type: magic
+  name: Ring of Corrosion
+  category: magic_rings
+  cost_gp: 0
+  magic: true
+  equippable: true
+  max_charges: 1
+  description: |-
+    A black band with a deformed, half-melted shape. Grants the wearer the ability to corrode an object into sludge with a touch.
+
+    Usage: Once per day, the wearer can touch an object, causing it to instantly melt into steaming sludge.
+
+    Size: Objects of up to 10 cubic feet in size can be affected.
+
+    Magical objects: Have a chance of being unaffected:
+
+    - Armour, shields, weapons: Have a 10% chance of being unaffected per magical “plus” (or “minus”, for cursed items)—e.g. a spear +2 has a 20% chance of being unaffected by the corrosion.
+
+    - Wielding: If the magical object is in the hands of a creature, the creature may also save versus spells to prevent the object being destroyed.
+- id: ring_hells
+  source: ose_demonic_grimoire
+  item_type: magic
+  name: Ring of the Hells
+  category: magic_rings
+  cost_gp: 0
+  magic: true
+  equippable: true
+  description: |-
+    Putting on this ring instantly transports the wearer to a randomly selected demonic Outer Plane.
+
+    Destination plane: Roll on the Random Hellish Plane table, p161 each time the ring is put on.
+
+    Removing the ring: Returns the wearer to their plane of origin.
+
+    Controlling the ring: A sage commissioned to study the ring and its secret lore for 1d6 months can teach the owner how to select a destination plane and location. See Specialists in OSE.
+
+    Random Hellish Plane
+    >
+    | d8 | Plane | d8 | Plane |
+    | --- | --- | --- | --- |
+    | 1 | Carcerus (p24) | 5 | Oblivex (p48) |
+    | 2 | Gargathuul (p36) | 6 | Ulobor (p60) |
+    | 3 | Malfflesia (p54) | 7 | Xarxus (p30) |
+    | 4 | Nethria (p42) | 8 | Zonth (p18) |
+- id: ring_hell_walking
+  source: ose_demonic_grimoire
+  item_type: magic
+  name: Ring of Hell-Walking
+  category: magic_rings
+  cost_gp: 0
+  magic: true
+  equippable: true
+  description: |-
+    An obsidian ring, engraved with intertwined symbols representing multiple demon lords.
+
+    Protection: The wearer is immune to the malevolent environmental effects of the planes of hell. This includes the frigid cold of Zonth (p18), the cursed air of Xarxus (p30), the withering heat of Nethria (p42), the acidic air and rains of Oblivex (p48), and the sickening miasma of Malfflesia (p54).
+- id: ring_shape_stealing
+  source: ose_demonic_grimoire
+  item_type: magic
+  name: Ring of Shape-Stealing
+  category: magic_rings
+  cost_gp: 0
+  magic: true
+  equippable: true
+  description: |-
+    A brass ring crowned with a gaping demonic face. Allows the wearer to steal a person’s shape, using the subject’s blood.
+
+    Feeding: Placing a single drop of a person’s blood into the ring’s mouth allows the wearer to steal that person’s shape. The blood lasts for 1 day, after which the ring must be fed again to be used.
+
+    Usage: By putting on the ring, the wearer is transformed into an exact replica of the person whose blood was fed to the ring. The effect ends when the wearer removes the ring.
+
+    Stats: The wearer retains their own intelligence, hit points, saving throws, and attack probabilities.
+
+    Capabilities: Physical capabilities of the new form (e.g. strength, physical attack forms, modes of movement) are acquired. Non-physical capabilities (e.g. immunities, breath weapons, spells) are not.
+
+    Clothing and gear: The subject’s clothing and equipment are not copied.
+
+    Restrictions: The ring can only steal the shape of persons (see OSE).
+- id: ring_venom
+  source: ose_demonic_grimoire
+  item_type: magic
+  name: Ring of Venom
+  category: magic_rings
+  cost_gp: 0
+  magic: true
+  equippable: true
+  max_charges: 1
+  description: |-
+    A simple silver ring with spider pictograms inscribed on its inside face. With a swirl of a finger, it can transform mundane liquids into deadly poisons.
+
+    Usage: Once per day, the wearer can dip their ring finger into a vessel of liquid no larger than 1 pint, transforming the liquid into deadly ingested poison.
+
+    Poison: Indistinguishable from its base liquid. Anyone drinking a generous gulp or more must save versus poison or suffer a painful death within 1d3 turns.
+- id: ring_soul_trapping_empty
+  source: ose_demonic_grimoire
+  item_type: magic
+  name: Ring of Soul Trapping (Empty)
+  category: magic_rings
+  cost_gp: 0
+  magic: true
+  equippable: true
+  description: |-
+    Found empty.
+
+    A ring set with a lightless black jewel. When the wearer of the ring dies, their soul is trapped within it.
+
+    Capacity: Only one soul can be trapped inside the ring at a time.
+
+    Releasing: Dispel evil or destroying the ring releases the trapped soul.
+
+    When a soul is trapped within the ring:
+
+    - Appearance: The ring glows with swirling colours.
+
+    - Communication: Anyone who wears the ring can communicate telepathically with the trapped soul.
+
+    - Possession: The trapped soul can attempt to possess anyone who wears the ring as per greater demons’ possession ability (see Possession, p82). If the wearer fails a save versus spells, the soul leaves the ring and possesses the body of the wearer. If the wearer resists the possession, they are immune to any further attempts for 1 day.
+
+    - Resurrection: Magic of resurrection (e.g. reincarnation) can be used to return the trapped soul to life. If using the optional rule for limits on resurrection (OSE), the subject’s CON used in the survival roll is increased by 4.
+- id: ring_soul_trapping_occupied
+  source: ose_demonic_grimoire
+  item_type: magic
+  name: Ring of Soul Trapping (Occupied)
+  category: magic_rings
+  cost_gp: 0
+  magic: true
+  equippable: true
+  description: |-
+    Found occupied.
+
+    A ring set with a lightless black jewel. When the wearer of the ring dies, their soul is trapped within it.
+
+    Capacity: Only one soul can be trapped inside the ring at a time.
+
+    Releasing: Dispel evil or destroying the ring releases the trapped soul.
+
+    When a soul is trapped within the ring:
+
+    - Appearance: The ring glows with swirling colours.
+
+    - Communication: Anyone who wears the ring can communicate telepathically with the trapped soul.
+
+    - Possession: The trapped soul can attempt to possess anyone who wears the ring as per greater demons’ possession ability (see Possession, p82). If the wearer fails a save versus spells, the soul leaves the ring and possesses the body of the wearer. If the wearer resists the possession, they are immune to any further attempts for 1 day.
+
+    - Resurrection: Magic of resurrection (e.g. reincarnation) can be used to return the trapped soul to life. If using the optional rule for limits on resurrection (OSE), the subject’s CON used in the survival roll is increased by 4.
+- id: rod_biting_blade
+  source: ose_demonic_grimoire
+  item_type: magic
+  name: Rod of the Biting Blade
+  category: magic_rods_staves_wands
+  cost_gp: 0
+  magic: true
+  equippable: false
+  charge_dice: 1d10
+  description: |-
+    A 1′ rod covered in iron thorns. It commands other blades to attack the hands that wield them.
+
+    In melee: Treated as a dagger +1. On a successful hit, the rod’s thorns wound the wielder, inflicting damage equal to half (rounded down) of the damage dealt to the target.
+
+    Biting blade: Expending one charge commands a held weapon within 100′ to make a single attack against its own wielder, using their THAC0 and weapon damage. A target may voluntarily drop their weapon to avoid the attack.
+
+    Rods can be used by any character. Each activation takes one round and consumes one charge.
+- id: rod_chains
+  source: ose_demonic_grimoire
+  item_type: magic
+  name: Rod of Chains
+  category: magic_rods_staves_wands
+  cost_gp: 0
+  magic: true
+  equippable: false
+  charge_dice: 1d10
+  description: |-
+    A 2′ length of interwoven black chains, frozen into a solid rod. It grants the power to command chains.
+
+    In melee: The rod can be wielded as a mace +1.
+
+    Chain command: If there are chains within 100′, expending one charge commands up to 4 to attack for 1 round (using the rod wielder’s THAC0, dealing 1d8 damage).
+
+    Rods can be used by any character. Each activation takes one round and consumes one charge.
+- id: staff_demonic_power
+  source: ose_demonic_grimoire
+  item_type: magic
+  name: Staff of Demonic Power
+  category: magic_rods_staves_wands
+  cost_gp: 0
+  magic: true
+  equippable: false
+  charge_dice: 3d10
+  description: |-
+    A staff topped with a demon’s skull. Allows the user to wield the powers of a greater demon.
+
+    Arcane magic: Usable by arcane spell casters only.
+
+    In melee: Treated as a staff +1.
+
+    Striking: Expending one charge inflicts 2d6 damage on a successful hit.
+
+    Spells: Can cast: charm person, darkness, dispel magic, fire ball (8d6 damage), hold person, infravision, telekinesis (up to 2,400 coins of weight). (See Magic-User Spells in OSE.)
+
+    When all charges are expended: The staff shatters, releasing an imprisoned pit fiend (see p109) who immediately attacks the wielder and anyone else nearby.
+
+    Staves can be used by spell casters (arcane or divine as noted, or either if not specified). Each activation takes one round and consumes one charge.
+- id: staff_hellfire
+  source: ose_demonic_grimoire
+  item_type: magic
+  name: Staff of Hellfire
+  category: magic_rods_staves_wands
+  cost_gp: 0
+  magic: true
+  equippable: false
+  charge_dice: 3d10
+  description: |-
+    A black staff engraved with fiery, glowing runes. Allows the user to summon the flames of Nethria.
+
+    Melee: On a successful hit, the attacker may expend one charge to cause the target to burst into flames (1d8 damage per round for 2 rounds).
+
+    Spells: Can cast: conflagration (p45), fire ball, immolate (p45), wall of fire.
+
+    Staves can be used by spell casters (arcane or divine as noted, or either if not specified). Each activation takes one round and consumes one charge.
+- id: staff_rot
+  source: ose_demonic_grimoire
+  item_type: magic
+  name: Staff of Rot
+  category: magic_rods_staves_wands
+  cost_gp: 0
+  magic: true
+  equippable: false
+  charge_dice: 3d10
+  description: |-
+    A staff of gnarled wood covered in oozing sores and pustules. Creatures hit by the staff contract a horrible withering disease.
+
+    Divine magic: Usable by divine spell casters only.
+
+    In melee: Treated as a staff +1.
+
+    On a successful hit: A living creature must save versus death or contract a disease. The disease incurs a –2 penalty to attack rolls, prevents magical healing, halves the rate of natural healing, and causes death in 2d12 days. The disease can only be removed by magic.
+
+    Staves can be used by spell casters (arcane or divine as noted, or either if not specified). Each activation takes one round and consumes one charge.
+- id: wand_fleshwarping
+  source: ose_demonic_grimoire
+  item_type: magic
+  name: Wand of Fleshwarping
+  category: magic_rods_staves_wands
+  cost_gp: 0
+  magic: true
+  equippable: false
+  charge_dice: 2d10
+  description: |-
+    By expending a charge, the wielder causes a creature’s flesh and bones to temporarily warp and mutate.
+
+    Range: A single target within 120′.
+
+    Mutation: The target must save versus wands or become mutated, suffering a –2 penalty to attack rolls and saves and a 50% movement rate reduction.
+
+    Duration: 1d6+6 turns.
+
+    Only arcane spell casters can use wands. Each activation takes one round and consumes one charge.
+- id: wand_slime
+  source: ose_demonic_grimoire
+  item_type: magic
+  name: Wand of Slime
+  category: magic_rods_staves_wands
+  cost_gp: 0
+  magic: true
+  equippable: false
+  charge_dice: 2d10
+  description: |-
+    Conjures a cone of corrosive slime.
+
+    Area: The cone is 60′ long and 30′ wide at the far end.
+
+    Creatures caught in the cone: Must save versus wands or be coated in the slime.
+
+    Effects: The slime eats through cloth / leather in 1 round and metal armour in 3 rounds. Once any armour is dissolved, the slime inflicts 1d4 damage per round to exposed flesh.
+
+    Removing: The slime can only be removed by fire, inflicting half damage to the victim and half to the slime (which has 4hp).
+
+    Only arcane spell casters can use wands. Each activation takes one round and consumes one charge.
+- id: wand_torment
+  source: ose_demonic_grimoire
+  item_type: magic
+  name: Wand of Torment
+  category: magic_rods_staves_wands
+  cost_gp: 0
+  magic: true
+  equippable: false
+  charge_dice: 2d10
+  description: |-
+    Inflicts agonising pain onto a creature.
+
+    Range: A single target within 120′.
+
+    Torment: The wielder can concentrate for up to 6 rounds, inflicting increasingly agonising pain upon the target. The target suffers a cumulative –1 penalty to attack rolls and saving throws per round (e.g. –1 in the first round, –2 in the second, etc.).
+
+    Immobilisation: The target must also save versus wands or be rooted to the spot for 6 rounds.
+
+    Concentration: Is required to maintain the effect. The wielder of the wand may move at up to half normal movement rate while concentrating. Concentration is broken if the wielder attacks, casts a spell, or is successfully attacked (damaged, targeted by a malicious spell, etc.).
+
+    Bargaining: A wand of torment is an especially effective means of persuasion when bargaining with a demon trapped within a binding circle. See p140.
+
+    Only arcane spell casters can use wands. Each activation takes one round and consumes one charge.
+- id: demonomicon
+  source: ose_demonic_grimoire
+  item_type: magic
+  name: Demonomicon
+  category: miscellaneous_magic_items
+  cost_gp: 0
+  magic: true
+  equippable: false
+  description: |-
+    A treatise on the denizens of various planes of hell, cataloguing their names and characteristics, and sometimes also revealing their sigils.
+
+    Study: Learning the grimoire’s contents takes 1 week of uninterrupted study.
+
+    Contents: Following the study period, the character knows the common names and sigils of a number of demons. See the Random Demonomicon Contents table.
+
+    Usage: Common names can be invoked to attract a demon’s attention (see Speaking a Demon’s Name, p13), while sigils can be used in rituals, granting great power over a demon (see Sigils, p134).
+
+    Random Demonomicon Contents
+    >
+    | | Lesser Demons | | Greater Demons | |
+    | --- | --- | --- | --- | --- |
+    | d% | Names | Sigils | Names | Sigils |
+    | 01–25 | 1d6 | – | – | – |
+    | 26–50 | 2d4 | 1 | – | – |
+    | 51–70 | 2d6 | 2 | 1d4 | – |
+    | 71–85 | 2d6 | 1d4 | 1d6 | 1 |
+    | 86–95 | 2d6 | 1d4+1 | 2d4 | 2 |
+    | 96–00 | 2d6 | 1d4+2 | 2d6 | 1d4 |
+
+    Selecting demons: Either choose the types of demons whose names or sigils are present or roll on the lists under Demons by Rank, p174.
+
+    Names: See p171 for examples of demons’ common names.
+- id: grimoire_demonology
+  source: ose_demonic_grimoire
+  item_type: magic
+  name: Grimoire of Demonology
+  category: miscellaneous_magic_items
+  cost_gp: 0
+  magic: true
+  equippable: false
+  description: |-
+    An arcane libram teaching the arts of demonology, enabling the reader to perform the magical workings detailed in Magic, p131.
+
+    Usage: Characters capable of performing magical research only (see Magical Research, p132).
+
+    Study: Learning the grimoire’s contents takes a week of uninterrupted study.
+
+    Contents: Following the study period, the character is considered to have performed a study of demonology and can henceforth perform demonology research procedures and rituals (per Studying Demonology, p132).
+- id: hellish_grimoire
+  source: ose_demonic_grimoire
+  item_type: magic
+  name: Hellish Grimoire
+  category: miscellaneous_magic_items
+  cost_gp: 0
+  magic: true
+  equippable: false
+  description: |-
+    A perilous tome detailing a certain plane of hell. Roll on the Random Hellish Plane table to determine the plane described.
+
+    Study: Learning the grimoire’s contents takes 2 weeks of uninterrupted study.
+
+    Contents: Following the study period, the character has detailed knowledge of the described plane, including its hazards, ruler, denizens, social structures, major locations (including the entrance from the Land of the Dead), and the fate of souls brought to the plane.
+
+    Peril: After studying a hellish grimoire, the character must save versus spells with a +2 bonus. If the save fails, they are haunted by hellish visions and unable to adventure for 1d4 weeks.
+
+    Random Hellish Plane
+    >
+    | d8 | Plane | d8 | Plane |
+    | --- | --- | --- | --- |
+    | 1 | Carcerus (p24) | 5 | Oblivex (p48) |
+    | 2 | Gargathuul (p36) | 6 | Ulobor (p60) |
+    | 3 | Malfflesia (p54) | 7 | Xarxus (p30) |
+    | 4 | Nethria (p42) | 8 | Zonth (p18) |
+- id: scroll_protection_demons
+  source: ose_demonic_grimoire
+  item_type: magic
+  name: Scroll of Protection from Demons
+  category: scrolls
+  cost_gp: 0
+  magic: true
+  equippable: false
+  description: |-
+    An aged sheet of parchment scrawled with occult text. Reading the script aloud conjures a 10′ radius circle of protection around the reader.
+
+    Usage: All characters. (Written in non-magical languages—usually Common.)
+
+    Effect: A number of demons are barred from entering the circle of protection. The number depends on their Hit Dice: 1–3 HD: 1d10 demons affected, 4–5 HD: 1d8 demons affected, 6+ HD: 1d4 demons affected.
+
+    Moving: If the reader moves, the circle of protection follows them.
+
+    Ranged attacks: The circle does not prevent demons from using magic or missile attacks against those within it.
+
+    Breaking: If anyone within the circle attacks an affected demon in melee, the circle is broken.
+
+    Duration: 6 turns, unless broken.
+- id: scroll_torment_lesser
+  source: ose_demonic_grimoire
+  item_type: magic
+  name: Scroll of Torment, Lesser
+  category: scrolls
+  cost_gp: 0
+  magic: true
+  equippable: false
+  description: |-
+    Sigil: a type of lesser demon (lower than 6 HD).
+
+    A parchment scroll used to inflict great pain on a demon.
+
+    Usage: Spell casters.
+
+    Script: Ritual text, an illuminated gold border, and the sigil of a type of lesser demon (lower than 6 HD) or the personal sigil of a greater demon (6 HD or higher).
+
+    Activation: Reading the script aloud inflicts great torment on a demon within 60′ whose sigil is inscribed on the scroll.
+
+    Backfiring: There is a percentage chance that the scroll backfires, equal to the demon’s Hit Dice (e.g. 5% for a 5 HD demon). If so, the scroll is ineffective, and the demon can control the caster’s actions for 1d4 rounds, typically commanding them to approach (and break any binding circle containing the demon).
+
+    Torment: The caster can recite the scroll for up to 6 rounds, inflicting increasingly agonising pain upon the demon. The demon suffers a cumulative –1 penalty to attack rolls and saving throws per round (e.g. –1 in the first round, –2 in the second, etc.).
+
+    Immobilisation: The demon must also save versus spells or be rooted to the spot for 6 rounds.
+
+    Bargaining: A scroll of torment is an especially effective means of persuasion when bargaining with a demon trapped within a binding circle. See p140.
+- id: scroll_torment_greater
+  source: ose_demonic_grimoire
+  item_type: magic
+  name: Scroll of Torment, Greater
+  category: scrolls
+  cost_gp: 0
+  magic: true
+  equippable: false
+  description: |-
+    Sigil: an individual greater demon (6 HD or higher).
+
+    A parchment scroll used to inflict great pain on a demon.
+
+    Usage: Spell casters.
+
+    Script: Ritual text, an illuminated gold border, and the sigil of a type of lesser demon (lower than 6 HD) or the personal sigil of a greater demon (6 HD or higher).
+
+    Activation: Reading the script aloud inflicts great torment on a demon within 60′ whose sigil is inscribed on the scroll.
+
+    Backfiring: There is a percentage chance that the scroll backfires, equal to the demon’s Hit Dice (e.g. 5% for a 5 HD demon). If so, the scroll is ineffective, and the demon can control the caster’s actions for 1d4 rounds, typically commanding them to approach (and break any binding circle containing the demon).
+
+    Torment: The caster can recite the scroll for up to 6 rounds, inflicting increasingly agonising pain upon the demon. The demon suffers a cumulative –1 penalty to attack rolls and saving throws per round (e.g. –1 in the first round, –2 in the second, etc.).
+
+    Immobilisation: The demon must also save versus spells or be rooted to the spot for 6 rounds.
+
+    Bargaining: A scroll of torment is an especially effective means of persuasion when bargaining with a demon trapped within a binding circle. See p140.

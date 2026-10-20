@@ -25,12 +25,21 @@ def effective_pick(group: FeatureChoice, level: int) -> int:
 
 def roll_choice(group: FeatureChoice, rng: _random.Random | None = None,
                 pick: int | None = None) -> list[str]:
-    """Pick ``pick`` (or ``group.pick``) *distinct* option ids uniformly.
-    Caps at the number of options."""
+    """Pick distinct options using their table weights, rerolling duplicates.
+    Removing a selected option is equivalent to rerolling duplicate outcomes.
+    Equal-weight tables retain the original uniform sampling behavior."""
     _rng = rng or _random.Random()
     ids = [o.id for o in group.options]
     k = min(group.pick if pick is None else pick, len(ids))
-    return _rng.sample(ids, k)
+    if len({o.roll_weight for o in group.options}) <= 1:
+        return _rng.sample(ids, k)
+    remaining = list(group.options)
+    chosen = []
+    for _ in range(k):
+        option = _rng.choices(remaining, weights=[o.roll_weight for o in remaining], k=1)[0]
+        chosen.append(option.id)
+        remaining.remove(option)
+    return chosen
 
 
 def validate_choice(group: FeatureChoice, chosen: list[str],

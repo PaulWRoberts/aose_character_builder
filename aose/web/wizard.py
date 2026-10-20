@@ -1201,6 +1201,10 @@ def _proficiency_context(draft: dict[str, Any], data) -> dict:
     )
     if allowed != "all":
         weapons = [w for w in weapons if w.id in allowed]
+    earned = required
+    # A partial catalog may offer fewer legal weapons than the class earns
+    # slots. Spend what can be selected here; the sheet retains the remainder.
+    required = min(earned, len(weapons) * (2 if allow_special else 1))
     label = " / ".join(c.name for c in classes) if classes else ""
     chosen = draft.get("proficiencies", {}) or {}
     chosen_weapons = set(chosen.get("weapons", []))
@@ -1218,6 +1222,8 @@ def _proficiency_context(draft: dict[str, Any], data) -> dict:
     return {
         "class_name": label,
         "required": required,
+        "earned_proficiencies": earned,
+        "reserved_proficiencies": earned - required,
         "weapons": rows,
         "allow_specialise": allow_special,
     }
@@ -1229,8 +1235,7 @@ def _apply_proficiencies(draft: dict[str, Any], form, data) -> None:
     specialisations = list(dict.fromkeys(form.getlist("specialise")))
     ids = _class_ids(draft)
     classes = [data.classes[cid] for cid in ids if cid in data.classes]
-    pairs = [(c, 1) for c in classes]
-    required = total_proficiency_slots(pairs)
+    required = _proficiency_context(draft, data)["required"]
     allowed = allowed_weapon_ids(classes, data, _ruleset_of(draft))
     allow_special = specialisation_allowed(classes)
     if allowed != "all":

@@ -164,7 +164,8 @@ def shop_categories(data: GameData, ruleset: RuleSet | None = None,
             continue
         if ruleset is not None:
             category = "magic_items" if is_magic else "equipment"
-            if not content_enabled(item.source, category, ruleset):
+            if not any(content_enabled(sid, category, ruleset)
+                       for sid in [item.source, *item.additional_sources]):
                 continue
         by_cat.setdefault(item.category, []).append(item)
 

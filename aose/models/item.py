@@ -16,6 +16,7 @@ class ItemBase(BaseModel):
     description: str | None = None   # long flavour / rules text
     magic: bool = False              # drives Magic Items section + Add-only acquisition
     source: str = "ose_classic_fantasy"
+    additional_sources: list[str] = Field(default_factory=list)  # reprinted, same catalog identity
 
 
 class WeaponDamage(BaseModel):

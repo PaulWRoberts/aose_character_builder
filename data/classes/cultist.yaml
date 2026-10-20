@@ -1,0 +1,353 @@
+id: cultist
+name: Cultist
+source: ose_demonic_grimoire
+prime_requisites:
+- WIS
+ability_requirements: {}
+max_level: 14
+hit_die: 1d4
+name_level: 9
+hp_after_name_level: 1
+weapons_allowed:
+- dagger
+- garotte
+- staff
+armor_allowed:
+- leather
+shields_allowed: false
+allowed_alignments:
+- chaos
+spell_lists:
+- cleric
+progression:
+  1:
+    xp_required: 0
+    thac0: 19
+    saves:
+      death: 13
+      wands: 14
+      paralysis: 13
+      breath: 16
+      spells: 15
+    spell_slots:
+      1: 1
+  2:
+    xp_required: 1750
+    thac0: 19
+    saves:
+      death: 13
+      wands: 14
+      paralysis: 13
+      breath: 16
+      spells: 15
+    spell_slots:
+      1: 2
+  3:
+    xp_required: 3500
+    thac0: 19
+    saves:
+      death: 13
+      wands: 14
+      paralysis: 13
+      breath: 16
+      spells: 15
+    spell_slots:
+      1: 2
+      2: 1
+  4:
+    xp_required: 7000
+    thac0: 19
+    saves:
+      death: 13
+      wands: 14
+      paralysis: 13
+      breath: 16
+      spells: 15
+    spell_slots:
+      1: 2
+      2: 2
+  5:
+    xp_required: 14000
+    thac0: 17
+    saves:
+      death: 11
+      wands: 12
+      paralysis: 11
+      breath: 14
+      spells: 12
+    spell_slots:
+      1: 2
+      2: 2
+      3: 1
+      4: 1
+  6:
+    xp_required: 30000
+    thac0: 17
+    saves:
+      death: 11
+      wands: 12
+      paralysis: 11
+      breath: 14
+      spells: 12
+    spell_slots:
+      1: 2
+      2: 2
+      3: 2
+      4: 1
+      5: 1
+  7:
+    xp_required: 60000
+    thac0: 17
+    saves:
+      death: 11
+      wands: 12
+      paralysis: 11
+      breath: 14
+      spells: 12
+    spell_slots:
+      1: 3
+      2: 3
+      3: 2
+      4: 2
+      5: 1
+  8:
+    xp_required: 120000
+    thac0: 17
+    saves:
+      death: 11
+      wands: 12
+      paralysis: 11
+      breath: 14
+      spells: 12
+    spell_slots:
+      1: 3
+      2: 3
+      3: 3
+      4: 2
+      5: 2
+  9:
+    xp_required: 230000
+    thac0: 14
+    saves:
+      death: 8
+      wands: 9
+      paralysis: 8
+      breath: 11
+      spells: 8
+    spell_slots:
+      1: 4
+      2: 4
+      3: 3
+      4: 3
+      5: 2
+  10:
+    xp_required: 340000
+    thac0: 14
+    saves:
+      death: 8
+      wands: 9
+      paralysis: 8
+      breath: 11
+      spells: 8
+    spell_slots:
+      1: 4
+      2: 4
+      3: 4
+      4: 3
+      5: 3
+  11:
+    xp_required: 450000
+    thac0: 14
+    saves:
+      death: 8
+      wands: 9
+      paralysis: 8
+      breath: 11
+      spells: 8
+    spell_slots:
+      1: 5
+      2: 5
+      3: 4
+      4: 4
+      5: 3
+  12:
+    xp_required: 560000
+    thac0: 14
+    saves:
+      death: 8
+      wands: 9
+      paralysis: 8
+      breath: 11
+      spells: 8
+    spell_slots:
+      1: 5
+      2: 5
+      3: 5
+      4: 4
+      5: 4
+  13:
+    xp_required: 670000
+    thac0: 12
+    saves:
+      death: 6
+      wands: 7
+      paralysis: 6
+      breath: 9
+      spells: 6
+    spell_slots:
+      1: 6
+      2: 5
+      3: 5
+      4: 5
+      5: 4
+  14:
+    xp_required: 780000
+    thac0: 12
+    saves:
+      death: 6
+      wands: 7
+      paralysis: 6
+      breath: 9
+      spells: 6
+    spell_slots:
+      1: 6
+      2: 6
+      3: 5
+      4: 5
+      5: 5
+features:
+- id: alignment
+  name: Alignment
+  text: Cultists must be Chaotic.
+  gained_at_level: 1
+- id: back_stab
+  name: Back-Stab
+  text: 'When attacking an unaware opponent from behind, a cultist receives a +4 attack roll bonus and
+    doubles any damage dealt.
+
+
+    #### Increasing Damage (Optional Rule)
+
+
+    Back-stab attacks optionally inflict triple damage at 6th–10th level and quadruple damage at 11th
+    level and above.'
+  gained_at_level: 1
+- id: commanding_evil
+  name: Commanding Evil
+  text: Cultists can invoke their deity’s power to command demons and undead monsters they encounter.
+    The player rolls 2d6, and the referee then consults the table opposite, comparing the roll against
+    the HD of the type of monsters targeted. Demons are treated as 4 HD higher than their actual HD unless
+    they serve the cultist’s deity. See also ***Turning and Commanding Evil, p144***.
+  gained_at_level: 1
+- id: divine_magic
+  name: Divine Magic
+  text: 'See ***Magic*** in ***Old-School Essentials*** for full details on divine magic.
+
+
+    **Holy symbol:** Must be carried.
+
+
+    **Spell casting:** A cultist can pray to receive spells. The level progression table (opposite) shows
+    the number of spells a cultist can memorise, based on their experience level. Cultists use the cleric
+    spell list.
+
+
+    **Using magic items:** As spell casters, cultists can use magic scrolls of spells on their spell list.
+    They can also use items that may only be used by divine spell casters (e.g. some staves).
+
+
+    **Magical research:** A cultist of any level can spend time and money on magical research. This allows
+    them to create new spells or other magical effects associated with their deity. When a cultist reaches
+    9th level, they can also create magic items.
+
+
+    **Deity disfavour:** Cultists must be faithful to the tenets of their alignment and religion. Those
+    who fall from favour with their deity may incur penalties.'
+  gained_at_level: 1
+- id: ritual_magic
+  name: Ritual Magic
+  text: Monetary costs of rituals related to a cultist’s deity are halved. This includes researching sigils,
+    inscribing magic circles, summoning and banishing demons, and summoning familiars—see ***Magic, p131***.
+  gained_at_level: 1
+- id: stealth
+  name: Stealth
+  text: A cultist has a 10% chance of hiding in shadows and a 20% chance of moving silently. In temples
+    or dungeons holy to the cultist’s deity, these chances are doubled.
+  gained_at_level: 1
+- id: after_reaching_9th_level
+  name: After Reaching 9th Level
+  text: A cultist may construct a temple. If the cultist is in favour with their deity, the construction
+    costs are halved, due to divine aid. 1d6 apprentice cultists of levels 1–3 will then arrive to serve
+    the cultist.
+  gained_at_level: 9
+- id: cultist_commanding_evil
+  name: Cultist Commanding Evil
+  text: '|  | Hit Dice of Monster Type† |  |  |  |  |  |  |  |
+
+    | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+
+    | Level | 1 | 2 | 2* | 3 | 4 | 5 | 6 | 7–9 |
+
+    | 1 | 7 | 9 | 11 | – | – | – | – | – |
+
+    | 2 | C | 7 | 9 | 11 | – | – | – | – |
+
+    | 3 | C | C | 7 | 9 | 11 | – | – | – |
+
+    | 4 | D | C | C | 7 | 9 | 11 | – | – |
+
+    | 5 | D | D | C | C | 7 | 9 | 11 | – |
+
+    | 6 | D | D | D | C | C | 7 | 9 | 11 |
+
+    | 7 | D | D | D | D | C | C | 7 | 9 |
+
+    | 8 | D | D | D | D | D | C | C | 7 |
+
+    | 9 | D | D | D | D | D | D | C | C |
+
+    | 10 | D | D | D | D | D | D | D | C |
+
+    | 11+ | D | D | D | D | D | D | D | D |
+
+
+    \*: 2 HD monsters with a special attack (an asterisk next to their HD rating—see *Monster Hit Dice
+    Notation in OSE*).
+
+
+    †: See **p144** for notes on commanding more powerful demons / undead.'
+  gained_at_level: 1
+- id: commanding_table_results
+  name: Commanding Table Results
+  text: '**–:** The commanding fails.
+
+
+    **Number:** If the 2d6 commanding roll is higher or equal, the commanding attempt succeeds. Effects
+    as per C, below.
+
+
+    **C:** The commanding succeeds. 2d6 HD of demons / undead obey the cultist for 1 round per level of
+    the cultist.
+
+
+    **D:** The commanding succeeds. 2d6 HD of demons / undead are dominated and obey the cultist for 1
+    turn per level.
+
+
+    **Excess HD:** Rolled Hit Dice that are not sufficient to affect a monster are wasted.
+
+
+    **Minimum effect:** At least one demon / undead monster will always be affected on a successful commanding.
+
+
+    **Mixed groups:** If command demons / undead is used against a mixed group of monsters of different
+    types, those with the lowest HD are affected first.'
+  gained_at_level: 1
+- id: advanced_hit_dice
+  name: Advanced Hit Dice (Optional Rule)
+  text: 'Standard Hit Die: 1d4. The optional Advanced Hit Die is 1d6.'
+  gained_at_level: 1
+- id: weapons
+  name: Weapons
+  text: Cultists may use dagger, garrotte and staff.
+  gained_at_level: 1

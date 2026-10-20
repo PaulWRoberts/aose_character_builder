@@ -3,6 +3,7 @@
   {% if cap.kind == "proficiency" %}
   <div class="capacity-picker" data-kind="proficiency">
     <div class="subhead">New Weapon Proficiency ({{ cap.remaining }} slot{{ "s" if cap.remaining != 1 }})</div>
+    {% if sheet.proficiency_weapon_options %}
     <form method="post" action="/character/{{ character_id }}/proficiency/add" class="inline-form">
       <select name="weapon_id" required>
         {% for w in sheet.proficiency_weapon_options %}<option value="{{ w.id }}">{{ w.name }}</option>{% endfor %}
@@ -10,6 +11,9 @@
       <label class="small"><input type="checkbox" name="specialise" value="true"> specialise (+1 slot)</label>
       <button class="btn solid" type="submit">Add</button>
     </form>
+    {% else %}
+    <p class="muted">All available weapons are already known. These slots remain unspent.</p>
+    {% endif %}
   </div>
   {% endif %}
   {% if cap.kind == "talent" %}

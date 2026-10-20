@@ -26,3 +26,7 @@
   name: Carcass Crawler Issue 5
   publisher: Necrotic Gnome
   core: false
+- id: ose_demonic_grimoire
+  name: Old-School Essentials Demonic Grimoire
+  publisher: Necrotic Gnome
+  core: false

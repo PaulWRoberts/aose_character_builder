@@ -31,6 +31,10 @@ class InnateAbility:
 
 
 def _max_uses(daily_uses, level: int | None) -> int:
+    if daily_uses.per_day_by_level:
+        thresholds = [n for n in daily_uses.per_day_by_level if n <= (level or 1)]
+        if thresholds:
+            return daily_uses.per_day_by_level[max(thresholds)]
     if daily_uses.scales_with_level:
         return max(1, level or 1)
     return daily_uses.per_day

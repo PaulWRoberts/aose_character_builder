@@ -123,6 +123,11 @@ def _on_class_lists(spell: Spell, cls: CharClass) -> bool:
     return bool(set(spell.spell_lists) & set(cls.spell_lists))
 
 
+def _allowed_at_class_level(spell_id: str, entry: ClassEntry, cls: CharClass) -> bool:
+    row = _level_row(entry, cls)
+    return row is None or row.allowed_spell_ids is None or spell_id in row.allowed_spell_ids
+
+
 def _read_magic_demoted(cls: CharClass, data: GameData | None,
                         ruleset: "RuleSet | None") -> bool:
     """True when Read Magic Cantrip applies to this caster: both rules on and a
@@ -146,7 +151,8 @@ def known_spells(entry: ClassEntry, cls: CharClass, data: GameData,
     """
     ctype = caster_type_of(cls, data)
     if ctype in ("arcane", "mental"):
-        out = [data.spells[s] for s in entry.spellbook if s in data.spells]
+        out = [data.spells[s] for s in entry.spellbook if s in data.spells
+               and _allowed_at_class_level(s, entry, cls)]
         if ctype == "arcane" and _read_magic_demoted(cls, data, ruleset):
             out = [s for s in out if s.id not in DEMOTED_READ_MAGIC_IDS]
             rm = data.spells.get(READ_MAGIC_CANTRIP_ID)
@@ -185,6 +191,7 @@ def learnable_spells(entry: ClassEntry, cls: CharClass, data: GameData,
     return sorted(
         (s for s in data.spells.values()
          if _on_class_lists(s, cls) and s.level in levels
+         and _allowed_at_class_level(s.id, entry, cls)
          and s.id not in known and s.id not in hide),
         key=lambda s: (s.level, s.name),
     )
@@ -270,6 +277,8 @@ def learn(entry: ClassEntry, cls: CharClass, data: GameData, ruleset: RuleSet,
         raise SpellError(f"{spell_id!r} is not on {cls.id!r}'s spell list")
     if spell.level not in accessible_levels(entry, cls, data, ruleset):
         raise SpellError(f"{spell_id!r} (level {spell.level}) is not castable yet")
+    if not _allowed_at_class_level(spell_id, entry, cls):
+        raise SpellError(f"{spell_id!r} is not available at this class level")
     if spell_id in entry.spellbook:
         raise SpellError(f"{spell_id!r} is already known")
     if not ruleset.advanced_spell_books:

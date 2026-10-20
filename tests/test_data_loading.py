@@ -275,7 +275,7 @@ ADVANCED_ENCHANTMENT_IDS = {
 
 def test_magic_item_sources(data):
     assert len(ADVANCED_MAGIC_ITEM_IDS) == 114
-    non_core_sources = {"carcass_crawler_1", "carcass_crawler_3"}
+    non_core_sources = {"carcass_crawler_1", "carcass_crawler_3", "ose_demonic_grimoire"}
     for iid, item in data.items.items():
         if iid in ADVANCED_MAGIC_ITEM_IDS:
             assert item.source == "ose_advanced_fantasy", iid
@@ -285,11 +285,25 @@ def test_magic_item_sources(data):
             assert item.source == "ose_classic_fantasy", iid
 
 
+DEMONIC_GRIMOIRE_ENCHANTMENT_IDS = {
+    "chainmail_man_trap", "armour_bleeding", "leather_hell_wolf", "leather_shardblast",
+    "plate_demon_skin", "plate_martyr", "shield_chaos", "shield_hungering",
+    "sword_brimstone", "sword_cinereal", "sword_emboldening", "sword_festering",
+    "sword_gnashing", "sword_soul_taker", "sword_torturer", "sword_unholy_reaver",
+    "sword_imp_blade", "arrow_infernal", "arrow_heart_seeking", "axe_hells_midwife",
+    "chain_infernal", "dagger_berserker", "dagger_bloody_eye", "dagger_inquisitor",
+    "mace_crushing", "spear_demon_barb", "whip_serpentine",
+}
+
+
 def test_enchantment_sources(data):
     assert len(ADVANCED_ENCHANTMENT_IDS) == 36
+    assert DEMONIC_GRIMOIRE_ENCHANTMENT_IDS <= data.enchantments.keys()
     for eid, ench in data.enchantments.items():
         if eid in ADVANCED_ENCHANTMENT_IDS:
             assert ench.source == "ose_advanced_fantasy", eid
+        elif eid in DEMONIC_GRIMOIRE_ENCHANTMENT_IDS:
+            assert ench.source == "ose_demonic_grimoire", eid
         else:
             assert ench.source == "ose_classic_fantasy", eid
 

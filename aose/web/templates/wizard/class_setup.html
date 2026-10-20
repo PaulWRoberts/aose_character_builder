@@ -66,10 +66,15 @@
 {% if show_proficiencies %}
 <section class="class-setup-section">
     <h3>Weapon Proficiencies</h3>
-    <p>{{ class_name }} starts with <strong>{{ required }}</strong> weapon
-       proficiency slot{{ "s" if required != 1 else "" }}.{% if allow_specialise %}
+    <p>{{ class_name }} starts with <strong>{{ earned_proficiencies }}</strong> weapon
+       proficiency slot{{ "s" if earned_proficiencies != 1 else "" }}.{% if allow_specialise %}
        A martial character may <strong>specialise</strong> in a weapon
        (costs 2 slots) for +1 to hit and +1 damage.{% endif %}</p>
+    {% if reserved_proficiencies %}
+    <p class="muted">Spend {{ required }} on the available weapons. The remaining
+       {{ reserved_proficiencies }} slot{{ "s" if reserved_proficiencies != 1 else "" }}
+       will remain unspent on your sheet.</p>
+    {% endif %}
     <input type="hidden" name="section" value="proficiencies">
     <table class="prof-table" data-required="{{ required }}"
            data-specialise="{{ 1 if allow_specialise else 0 }}">

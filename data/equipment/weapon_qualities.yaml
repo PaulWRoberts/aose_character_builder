@@ -53,7 +53,8 @@
   name: Entangle
   description: >-
     On a successful hit, the target must save versus paralysis or be unable to
-    move or act. A new save is allowed each round to escape.
+    move or act and suffer -2 AC. A new save is allowed each round to escape.
+    The weapon cannot attack while entangling.
 - id: stealth
   name: Stealth
   description: >-

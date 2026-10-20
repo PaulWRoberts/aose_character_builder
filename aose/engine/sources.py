@@ -40,7 +40,8 @@ def source_content_categories(data) -> dict[str, list[str]]:
         is_magic = getattr(item, "item_type", None) == "magic" or getattr(
             item, "magic", False
         )
-        add(item.source, "magic_items" if is_magic else "equipment")
+        for source_id in [item.source, *item.additional_sources]:
+            add(source_id, "magic_items" if is_magic else "equipment")
     for ench in data.enchantments.values():
         add(ench.source, "magic_items")
 

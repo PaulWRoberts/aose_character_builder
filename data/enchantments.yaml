@@ -836,3 +836,428 @@
     (save vs paralysis or unable to move/act for 3 rounds).
     After hurling: Returns to the wielder's hands.
     Frequency: May be hurled at most 3 times per turn.
+
+# Demonic Grimoire: armour, shields, swords, weapons and arrows.
+- id: chainmail_man_trap
+  source: ose_demonic_grimoire
+  name_template: '{base} +1, Man-Trap'
+  kind: armor
+  applies_to:
+    include:
+    - chain_mail
+  magic_bonus: 1
+  max_charges: 1
+  description: |-
+    A draping, oversized shirt of interlocking chains. With a command, the chains extend from the wearer’s body to constrict and paralyse targets.
+
+    Activation: Once per day, the wearer can point at desired targets and speak the command word.
+
+    Range: Up to 4 targets within 120′.
+
+    Restrictions: Only living humanoid targets of at most 4+1 HD each are affected.
+
+    Effect: The armour projects slithering lengths of chain to entangle the targets, who must save versus paralysis or be paralysed (magically frozen; unable to move or speak) and tethered to the armour’s wearer.
+
+    Duration: 9 turns or until the wearer moves further than 120′ from any affected target.
+- id: armour_bleeding
+  source: ose_demonic_grimoire
+  name_template: '{base} -1, Bleeding (Cursed)'
+  kind: armor
+  applies_to:
+    include:
+    - any_armour
+  magic_bonus: -1
+  cursed: true
+  description: |-
+    A cursed suit of armour (any type—the referee may choose or roll) that causes the wearer’s wounds to bleed uncontrollably.
+
+    When damaged: If the wearer suffers damage from a cutting, ripping, or stabbing attack, they suffer 1 additional point of damage per round (up to a maximum of 10 rounds).
+
+    Multiple wounds: Each instance of damage deals additional damage per round.
+
+    Stopping bleeding: Bandaging a wound (takes 1 round) stops it bleeding and negates further damage.
+- id: leather_hell_wolf
+  source: ose_demonic_grimoire
+  name_template: '{base} +1, Hell-Wolf'
+  kind: armor
+  applies_to:
+    include:
+    - leather_armor
+  magic_bonus: 1
+  max_charges: 1
+  description: |-
+    The uncured skin of a dire wolf, still wet with blood. It allows its wearer to temporarily take a wolf’s shape.
+
+    Transformation: Once per day, the wearer can transform into a demonic wolf for up to 6 turns. While in this form, the wearer is unable to speak or cast spells. They retain their own hit point total but have AC 6 [13], movement rate 180′ (60′), THAC0 15 [+4], and can make a bite attack (2d4 damage). Other clothing and held items are absorbed into the wolf’s form.
+
+    Animal enmity: Animals are uneasy around anyone wearing this armour; adjust reaction rolls by –2.
+- id: leather_shardblast
+  source: ose_demonic_grimoire
+  name_template: '{base} +2, Shardblast'
+  kind: armor
+  applies_to:
+    include:
+    - leather_armor
+  magic_bonus: 2
+  description: |-
+    A porous mesh of black chitin growing from a tunic of leathery grey skin. When the armour is pierced, the brittle mesh explodes outward with an audible bang.
+
+    Shardblast: When the wearer is hit in combat, the web-like shell explodes, targeting every creature within 10′ for 3d6 damage (save versus breath for half damage). The shell grows back after 6 hours.
+
+    Afterwards: The armour’s AC is reduced by 2 for 6 hours.
+- id: plate_demon_skin
+  source: ose_demonic_grimoire
+  name_template: '{base} +2, Demon Skin (Cursed)'
+  kind: armor
+  applies_to:
+    include:
+    - plate_mail
+  magic_bonus: 2
+  cursed: true
+  modifiers:
+  - target: save:vs:fire
+    op: add
+    value: 2
+    source: Demon Skin
+  description: |-
+    A cursed breastplate made of thick, scaly horned devil hide that grants the wearer resistance to fire but fuses with their skin and cannot be removed.
+
+    Resistances: The wearer gains a +2 bonus to saves against fire attacks and only suffers half damage from fire and heat.
+
+    Removing: Once donned, the character is cursed and cannot remove the armour. The curse can only be removed with magic (e.g. remove curse).
+- id: plate_martyr
+  source: ose_demonic_grimoire
+  name_template: '{base} +2, Martyr'
+  kind: armor
+  applies_to:
+    include:
+    - plate_mail
+  magic_bonus: 2
+  description: |-
+    Lumpy, misshapen plate mail with deconstructed forms of human anatomy protruding oddly: feet extend like wings from the back, fingers emerge from a shoulder, a human head projects from the breastplate. In combat, the armour audibly moans.
+
+    Ablative armour: The armour itself has 9 hit points. Any damage accrued by the wearer is first subtracted from the armour’s hp before its wearer is harmed.
+
+    Recovery: The armour recovers lost hp at a rate of 1d8 per day (recovered at dawn).
+
+    Destruction: Martyr plate mail can only be destroyed through a disintegrate spell or a wish.
+- id: shield_chaos
+  source: ose_demonic_grimoire
+  name_template: '{base} +1, Chaos'
+  kind: shield
+  applies_to:
+    include:
+    - shield
+  magic_bonus: 1
+  description: |-
+    A shield with a glowing, bloodshot eye at its centre. Opponents who hit the wielder are afflicted with maddening visions.
+
+    Visions: Creatures who successfully hit the wielder with a melee attack must save versus spells or be afflicted with maddening visions for 1d4 rounds, acting randomly each round (roll 2d6): 2–5 Attack foes, 6–8 No action, 9–12 Attack allies.
+- id: shield_hungering
+  source: ose_demonic_grimoire
+  name_template: '{base} +2, Hungering'
+  kind: shield
+  applies_to:
+    include:
+    - shield
+  magic_bonus: 2
+  description: |-
+    A shield of taut skin, with blinking red eyes and a gaping mouth ringed with sharp teeth. Bites at opponents who hit the wielder.
+
+    Biting: If the wielder is hit by a melee attack, the shield attempts to bite the attacker’s weapon. The attacker must save versus paralysis. On a failed save, the weapon is stuck in the shield’s mouth.
+
+    Stuck weapons: The attacker may save versus paralysis each round to pull their weapon free. Otherwise, it is consumed in 1d4 rounds.
+
+    Unarmed attacks: The shield bites down on the attacker, rather than their weapon. They are trapped, unable to act, and suffer 1 point of damage each round. The victim may save versus paralysis each round to pull free.
+- id: sword_brimstone
+  source: ose_demonic_grimoire
+  name_template: '{base} +1, Brimstone'
+  kind: weapon
+  applies_to:
+    include:
+    - sword
+  magic_bonus: 1
+  max_charges: 1
+  description: |-
+    A sword of volcanic rock and molten magma able to melt through armour and weapons.
+
+    Sundering: The wielder can choose to target an opponent’s armour, shield, or weapon. On a successful attack roll against the target’s standard AC, instead of inflicting damage, the victim must save versus spells or the item is destroyed. The “plus” bonus of magic armaments applies to the save.
+
+    Eruption: Once per day, the wielder can stab the sword into the ground, causing gouts of flame to erupt around them in a 10′ radius. Other creatures in the area must save versus breath or suffer 2d6 damage.
+- id: sword_cinereal
+  source: ose_demonic_grimoire
+  name_template: '{base} +1, Cinereal'
+  kind: weapon
+  applies_to:
+    include:
+    - sword
+  magic_bonus: 1
+  description: |-
+    A dingy, wide-bladed sword, stained grey with soot, that immolates its victims, leaving only columns of ash.
+
+    Slaying: Creatures killed by this weapon are completely immolated and can only be resurrected by a wish. The victim’s belongings are not affected.
+- id: sword_emboldening
+  source: ose_demonic_grimoire
+  name_template: '{base} +1, Emboldening'
+  kind: weapon
+  applies_to:
+    include:
+    - sword
+  magic_bonus: 1
+  description: |-
+    A saw-toothed blade decorated with a demonic lion’s face on the pommel. Those who feel its sting are compelled to fight to the death.
+
+    On a successful hit: The victim must save versus spells or become fixated on battling the wielder, refusing to run away even if facing overwhelming danger. The target has an effective morale of 12 for the effect’s duration.
+
+    Duration: 1 turn.
+- id: sword_festering
+  source: ose_demonic_grimoire
+  name_template: '{base} +1, Festering'
+  kind: weapon
+  applies_to:
+    include:
+    - sword
+  magic_bonus: 1
+  description: |-
+    A corroded sword pocked with fungal blooms and dripping with putrid slime. Inflicts gruesome, festering wounds.
+
+    On a successful hit: The victim must save versus poison or suffer a festering wound. The wound incurs a –1 penalty to attack rolls and AC and 1 point of automatic damage per round until healed. The wounds can only be healed by magic.
+- id: sword_gnashing
+  source: ose_demonic_grimoire
+  name_template: '{base} +1, Gnashing'
+  kind: weapon
+  applies_to:
+    include:
+    - sword
+  magic_bonus: 1
+  description: |-
+    A sword with an edge of sharpened teeth that slowly eats through armour and rips into flesh.
+
+    Against armoured foes: On each successful hit, in addition to inflicting normal damage, the sword’s teeth eat through the victim’s armour, permanently reducing its AC by 1. If reduced to AC 9 [10], the armour is destroyed.
+
+    Against unarmoured foes: A successful hit on an unarmoured, corporeal opponent inflicts maximum damage.
+- id: sword_soul_taker
+  source: ose_demonic_grimoire
+  name_template: '{base} +2, Soul Taker (Cursed)'
+  kind: weapon
+  applies_to:
+    include:
+    - sword
+  magic_bonus: 2
+  cursed: true
+  description: |-
+    A cursed black sword that steals the souls of its victims, bolstering the wielder and denying its victims passage to the afterlife.
+
+    Soul taker: The souls of those killed by the blade are imprisoned within the wielder’s body, with the face of each appearing somewhere on the wielder’s skin. In combat, they moan helplessly. The souls are denied access to the afterlife and cannot be resurrected by any means until the wielder dies or the sword’s curse is dispelled.
+
+    Bonus hit points: For every 10 HD of victims slain by the blade, the wielder’s maximum hit points increase by 1 HD (according to their class HD type), to a maximum of 3 additional HD. These bonus hit points are lost if the sword’s curse is dispelled.
+
+    Curse: Once the sword has been used in combat, the character is not able to discard the item. They favour the sword and use it whenever possible. The curse can only be removed with magic (e.g. remove curse). Dispelling the curse releases any trapped souls and removes their faces from the wielder’s skin.
+- id: sword_torturer
+  source: ose_demonic_grimoire
+  name_template: '{base} +2, Torturer'
+  kind: weapon
+  applies_to:
+    include:
+    - sword
+  magic_bonus: 2
+  description: |-
+    A curved blade with a vicious, serrated edge. Its cuts inflict terrible pain but cannot kill.
+
+    Torturing: No matter how much damage is inflicted, attacks made with this sword can only drop a target’s hit points to a minimum of 1. A target with 1 hp who is damaged by the sword instead suffers a –2 penalty to attacks and AC the following round, due to wracking agony.
+- id: sword_unholy_reaver
+  source: ose_demonic_grimoire
+  name_template: '{base} +3, Unholy Reaver'
+  kind: weapon
+  applies_to:
+    include:
+    - sword
+  magic_bonus: 1
+  modifiers:
+  - target: attack
+    op: add
+    value: 2
+    condition: chaotic_clerical_caster_wielding_this_sword
+    source: Unholy Reaver
+  - target: damage
+    op: add
+    value: 2
+    condition: chaotic_clerical_caster_wielding_this_sword
+    source: Unholy Reaver
+  - target: save:all
+    op: add
+    value: 4
+    condition: chaotic_clerical_caster_against_magic
+    source: Unholy Reaver
+  description: |-
+    An unholy sword which grants special bonuses to Chaotic characters of classes which can cast clerical spells.
+
+    Save bonus: The wielder gains a +4 bonus to saves against magic.
+
+    Used against Lawful creatures: Inflicts double damage.
+
+    Used by other Chaotic characters: The sword functions as a sword +1, without the other advantages described above.
+
+    Touched by a non-Chaotic character: The sword inflicts 1d6 damage per round to Neutral characters and 2d6 per round to Lawful characters.
+
+    The sheet uses the +1 fallback. For a Chaotic wielder of a class that can cast clerical spells, apply a further +2 to this sword’s attack and damage and +4 to saves against magic; these conditional powers require manual adjudication.
+- id: sword_imp_blade
+  source: ose_demonic_grimoire
+  name_template: '{base} +2, Imp-Blade'
+  kind: weapon
+  applies_to:
+    include:
+    - two_handed_sword
+  magic_bonus: 2
+  max_charges: 1
+  description: |-
+    A massive two-handed sword with a cross-guard in the shape of a fawning imp. Killing a victim with the sword causes the imp to animate and serve the blade’s wielder.
+
+    Slaying: After delivering a killing blow against a living creature with at least 1 HD, the figure on the sword animates as an imp (p100) and serves the wielder.
+
+    Duration: 3 turns, once per day. At the end of the duration, the imp crawls back onto the sword and melds with it again.
+
+    Imp’s death: If the imp is killed or unable to return to the sword after the duration, the sword becomes non-magical.
+- id: arrow_infernal
+  source: ose_demonic_grimoire
+  name_template: Arrow +1, Infernal
+  kind: ammunition
+  applies_to:
+    include:
+    - arrow
+  magic_bonus: 1
+  description: |-
+    An arrow of demon bone, fletched with black dove down.
+
+    On a successful hit: The arrow launches itself from the victim’s wound towards the next closest living creature within 80′. The attacker makes another attack roll against this new target. This effect repeats until an attack misses or until all living creatures within 80′ have been targeted.
+
+    Repeat attacks: The arrow attacks each individual creature at most once per round.
+- id: arrow_heart_seeking
+  source: ose_demonic_grimoire
+  name_template: Arrow of Heart-Seeking
+  kind: ammunition
+  applies_to:
+    include:
+    - arrow
+  magic_bonus: 0
+  description: |-
+    An arrow enchanted to seek out a target using their blood.
+
+    Activating: The owner must dip the arrow’s head in the blood of the intended target and shoot it from a bow, causing the arrow to seek out its target (up to the bow’s maximum range).
+
+    Seeking: The arrow can fly in any direction to reach its target, including around obstacles or corners. No attack roll is required.
+
+    On a successful hit: The arrow inflicts 1d6+4 damage.
+- id: axe_hells_midwife
+  source: ose_demonic_grimoire
+  name_template: Battle Axe +2, Hell’s Midwife
+  kind: weapon
+  applies_to:
+    include:
+    - battle_axe
+  magic_bonus: 2
+  description: |-
+    A bone-white axe embossed with depictions of seething maggots and insectoid eggs. It can summon soul larvae from its victim’s wounds.
+
+    Summon larva: On a natural 20 attack roll, the attack inflicts double damage, and a soul larva (p111) wriggles its way out of the victim’s freshly cleft wound. The monster obeys the axe-wielder’s commands for 1d3 turns, then dissolves into a puddle of ooze.
+- id: chain_infernal
+  source: ose_demonic_grimoire
+  name_template: Chain +1, Infernal
+  kind: weapon
+  applies_to:
+    include:
+    - chain
+  magic_bonus: 1
+  description: |-
+    An enchanted chain (p129) licked with hellish flames that inflict additional damage on entangled victims. The flames do not harm the wielder.
+
+    Entangling: A creature entangled by the chain suffers 1d6 automatic fire damage each round.
+
+    Setting things alight: The chain is treated as a torch for purposes of setting things on fire (e.g. a web spell).
+- id: dagger_berserker
+  source: ose_demonic_grimoire
+  name_template: Dagger +1, Berserker
+  kind: weapon
+  applies_to:
+    include:
+    - dagger
+  magic_bonus: 1
+  max_charges: 1
+  description: |-
+    A dagger with a guard shaped like a fanged skull, with the blade as its tongue. Invokes a battle frenzy in the wielder.
+
+    Battle frenzy: The wielder can slash themselves with the dagger (1d4+1 damage) to enter a battle frenzy, gaining a +2 bonus to attack and damage rolls for 1 turn.
+
+    Usage frequency: Once per day.
+- id: dagger_bloody_eye
+  source: ose_demonic_grimoire
+  name_template: Dagger +1, Bloody Eye
+  kind: weapon
+  applies_to:
+    include:
+    - dagger
+  magic_bonus: 1
+  max_charges: 1
+  description: |-
+    A long dagger with a closed eye on the hilt. When the wielder feeds the blade their own blood, the twitching, bloodshot eye opens, granting magical vision.
+
+    Feeding: Once per day, the wielder can voluntarily cut themselves (1d4+1 damage) to awaken the eye until dawn.
+
+    Magical vision: While holding the dagger with the awakened eye, the wielder gains 60′ infravision and has a 3-in-6 chance of detecting invisible within 30′.
+- id: dagger_inquisitor
+  source: ose_demonic_grimoire
+  name_template: Dagger +1, Inquisitor
+  kind: weapon
+  applies_to:
+    include:
+    - dagger
+  magic_bonus: 1
+  description: |-
+    A curved dagger engraved with the Demonic word for “ask”. It can coax information from its victims’ injuries.
+
+    On a successful hit: The wielder may ask a single yes/no question. The victim must save versus spells or the wound itself—moving like a mouth—speaks and answers truthfully in accordance with the victim’s understanding. It may respond with “I don’t know”.
+- id: mace_crushing
+  source: ose_demonic_grimoire
+  name_template: Mace +1, Crushing
+  kind: weapon
+  applies_to:
+    include:
+    - mace
+  magic_bonus: 1
+  description: |-
+    A menacing, spiked mace able to sunder armour.
+
+    Crushing: On a natural 20 attack roll, the victim must save versus paralysis or have their shield or armour destroyed by the blow. The “plus” bonus of magic shields and armour applies to the save.
+- id: spear_demon_barb
+  source: ose_demonic_grimoire
+  name_template: Spear +1, Demon Barb
+  kind: weapon
+  applies_to:
+    include:
+    - spear
+  magic_bonus: 1
+  max_charges: 1
+  description: |-
+    A spear of jagged demon bone which can leave deadly barbs in its victims, slowly killing them.
+
+    On a successful hit: Once per day, the wielder can choose to break the spear’s barbs off into the victim. The barbs regrow after 24 hours.
+
+    Barbs: Once broken off, the barbs burrow into the victim’s body and towards their heart, causing death in 1d3 turns unless removed.
+
+    Removing: The barbs can be cut out with a bladed weapon. This takes 1 round and inflicts the weapon’s damage on the victim.
+
+    Restrictions: Constructs and incorporeal creatures are immune to the spear’s barbs.
+- id: whip_serpentine
+  source: ose_demonic_grimoire
+  name_template: Whip +1, Serpentine
+  kind: weapon
+  applies_to:
+    include:
+    - whip
+  magic_bonus: 1
+  description: |-
+    A snakeskin whip (p129) whose lash ends in a live serpent’s head.
+
+    Poison: The wielder can command the serpent to bite an entangled creature. The creature suffers 1d4 damage and must save vs poison or be paralysed for 1d4 turns.
+
+    Feeding: The serpent must be fed a pint of blood each week, or it dies and the whip loses its magic.

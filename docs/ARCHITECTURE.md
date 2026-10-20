@@ -1,7 +1,7 @@
 # AOSE Character Builder — architecture reference
 
 The living design of each subsystem: where it lives, the key models, and the
-hard-won invariants. This is the deep reference; [CLAUDE.md](../CLAUDE.md) is the
+hard-won invariants. This is the deep reference; [AGENTS.md](../AGENTS.md) is the
 quick orientation and [CHANGELOG.md](CHANGELOG.md) is the dated landing ledger.
 Full per-feature designs live in `docs/superpowers/{specs,plans}/`.
 
@@ -93,6 +93,11 @@ through `iter_reached` / `feature_modifiers` / `feature_weapons` with no
 per-option engine code. Engine: `aose/engine/feature_choices.py`
 `roll_choice`/`validate_choice`/`effective_pick`. Selected features render on the sheet alongside
 normal class/race features.
+
+`ChoiceOption.roll_weight` defaults to 1. Unequal-weight tables sample without
+replacement using these weights, equivalent to rerolling duplicate percentile
+results. The Demonic Grimoire heritage tables use weights 1 and 2; each totals
+100. Uniform existing tables retain their original sampling behavior.
 
 *Level-banded pick count:* `FeatureChoice.pick_by_level: dict[int, int]` gives
 the number of picks at each level band (e.g. `{1:1, 5:2, 10:3}`). `effective_pick(group,
@@ -223,7 +228,14 @@ kineticist Mental Defence (`mental_powers` +2), knight Strength of Will
 - Acquisition is **Add-only** (GM grant, no Buy/gold). Escape hatch: free-text
   `note` + homebrew `extra_modifiers`. No magic-item drag-and-drop.
 - Seed: `data/equipment/magic_items.yaml` (auto-loaded by the equipment glob —
-  there is no `ITEM_FILES` list).
+  there is no `ITEM_FILES` list). `demonic_grimoire_magic_items.yaml` adds 48
+  source-gated entries alongside 27 Demonic Grimoire enchantments. Supported
+  modifiers/counters are automated; timed effects, triggers, curse consequences
+  and item spell execution remain descriptive. The per-item coverage and missing
+  rules are tracked in [the automation audit](superpowers/specs/2026-10-20-demonic-grimoire-magic-items-automation.md).
+  Nonwearable charged items expose use controls while carried; wearable powers
+  expose them while equipped. Manual `Reset uses (GM)` restores the stored
+  ceiling; it does not imply daily rest recovery or finite-item recharging.
 
 ### Enchantment composition
 
@@ -235,6 +247,11 @@ fly. Tag-based matching (`groups`, `Armor.ac_bonus`, kind wildcards
 `any_weapon`/`any_armour`/`any_shield`/`any_ammunition`) means a new base is
 adopted by every compatible enchantment with no YAML changes. Shield `ac_bonus`
 is a data field, not a constant.
+
+Ammunition participates in the same Enchant picker and grant path (one unit per
+grant), resolves to a synthetic `Ammunition` for its special-rule detail card,
+and appears only in ammunition inventory rows, including inside containers and
+on print sheets. Loading and additive launcher/ammo bonuses remain in `ammo.py`.
 
 Equipping an enchanted item enforces the **same class weapon/armour allowances**
 as mundane gear: the `equip-enchanted` route resolves the synthetic
@@ -309,6 +326,11 @@ backstop. (Retainer gear is DM-controlled, so its enchanted view keeps the
 - **Standard vs advanced books** = the `advanced_spell_books` rule. Off: book
   capped at memorizable, free learn-on-level-up. On: INT beginning spells,
   uncapped book, copy-only (no free adds).
+- `ClassLevelData.allowed_spell_ids` optionally narrows learning, copying and
+  memorisation at a class level, without narrowing scroll use. Demon Hunter
+  levels 4–7 allow only Detect Magic or Read Magic; level 8 restores the normal
+  magic-user pool. `CharClass.magic_item_min_level` gates the caster-type lookup
+  used by scroll access (Demon Hunter: level 4; other classes default to 1).
 - **Cantrips (CC5, `cantrips` rule)** are level-0 arcane spells for *dedicated
   arcane casters* (`spells.is_dedicated_arcane`: arcane caster type + a L1 spell
   slot at level 1). They ride the normal spellbook/slots — `memorizable_slots` /
@@ -380,8 +402,11 @@ Kineticist is the only mental class (`data/classes/kineticist.yaml`, source
 ### Innate daily-use abilities (`aose/engine/innate.py`)
 
 Non-caster analogue of the mental-power pool. A `ClassFeature` or `RaceFeature`
-(or chosen `ChoiceOption`) carries `daily_uses: DailyUses` (`per_day: int` and/or
-`scales_with_level: bool`). `innate_abilities(spec, data)` iterates `iter_reached`
+(or chosen `ChoiceOption`) carries `daily_uses: DailyUses` (`per_day: int`,
+`scales_with_level: bool`, or `per_day_by_level: dict[int,int]` thresholds).
+The banded count takes precedence and keeps a single counter across level-ups
+(Chaos Knight's Hellish Strike: 1/day, 2/day at L5, 3/day at L10).
+`innate_abilities(spec, data)` iterates `iter_reached`
 and collects every feature with `daily_uses`, resolving the max against the
 granting class's level. `CharacterSpec.innate_uses: dict[str, int]` tracks
 uses-spent; `spend_innate`/`restore_innate`/`reset_innate` mutate it.
@@ -709,10 +734,14 @@ Illusionist/Magic-user/Thief). New languages: `hephaestan`, `language_of_wolves`
 ## Content sources & optional rules
 
 - **Sources** — `Source` model + `data/sources.yaml` (OSE Classic Fantasy + OSE
-  Advanced Fantasy + Carcass Crawler 1–5, Necrotic Gnome). A
+  Advanced Fantasy + Carcass Crawler 1–5 + Demonic Grimoire, Necrotic Gnome). A
   `source` field on `ItemBase`/`Race`/`CharClass`/`SpellList`/`Enchantment`/
   `Spell` defaults to `ose_classic_fantasy`; only non-Classic entries carry their
-  own id. `CONTENT_CATEGORIES = ("classes", "equipment", "magic_items")` in
+  own id. `ItemBase.additional_sources` records identical reprints under the
+  same catalog ID; the shop includes an item when any listed source is enabled,
+  and category discovery counts every listed source. This keeps shared
+  inventories, proficiencies and enchantments on one identity without duplicate
+  shop rows. `CONTENT_CATEGORIES = ("classes", "equipment", "magic_items")` in
   `aose/models/ruleset.py`. `RuleSet.disabled_content: list[str]` stores
   `"{source_id}:{category}"` keys for disabled content; Classic is never added.
   `aose/engine/sources.py`:
@@ -721,6 +750,30 @@ Illusionist/Magic-user/Thief). New languages: `hephaestan`, `language_of_wolves`
   per-item tagging). Gated in wizard race/class steps, spell candidates,
   `shop_categories`, `_enchant_choices`. Mid-wizard, changing `disabled_content`
   clears orphaned race/class picks via `_apply_rule_changes`.
+- **Demonic Grimoire** (`ose_demonic_grimoire`) adds Chaos Knight, Cultist,
+  Demon Hunter and `tiefling_demonic_grimoire` as both race and race-as-class.
+  The latter is labelled “Tiefling (Demonic Grimoire)” alongside the unchanged
+  CC3 Tiefling. Class data includes complete XP/combat/save/spell progressions,
+  commanding and skill tables, alignment restrictions and feature text. Demonic
+  heritage grants two distinct weighted appearance traits and two gifts; daily
+  gifts use innate counters and supported spell references. Hunter attack/damage
+  bonuses remain conditional against demons; resistance is a situational save
+  note. Standard HD apply; optional Advanced HD are documented in feature text.
+  The supplied equipment excerpt adds brass brazier, ritual candle and weapon
+  chain in `data/equipment/demonic_grimoire.yaml`; candles, chalk, parchment
+  (`paper`), garotte and whip share their existing CC3 catalog IDs via
+  `additional_sources`. Gear retains the flat encumbrance allowance and bundle
+  purchases grant 10 candles, 10 chalk sticks or 2 sheets. The weapon chain is
+  distinct from utility gear `chain_10ft`; its melee/blunt qualities supply STR
+  modifiers and cleric access. Entangle's reference includes -2 AC, a save each
+  round and no attacking while entangling; chain/whip descriptions require a
+  choice of damage or entanglement. Cultist now permits dagger, garotte and
+  staff throughout proficiency, shop and equip flows. Unprovided spells and
+  ritual procedures remain book references. Creation
+  proficiency requirements are capped at the choices the catalog can offer;
+  any remaining earned slots stay unspent on the sheet. Once all available
+  proficiencies/specialisations are known, the sheet explains the reserved
+  capacity instead of showing an unusable picker.
 - **Optional rules** — every flag in `RuleSet` is integrated end-to-end. The
   settings page never renders a "pending" badge (a regression test guards this).
 - **Manual rolls + Strict Mode** — abilities, HP, starting gold, per-table feature

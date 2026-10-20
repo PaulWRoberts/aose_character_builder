@@ -1,0 +1,305 @@
+id: chaos_knight
+name: Chaos Knight
+source: ose_demonic_grimoire
+prime_requisites:
+- STR
+- WIS
+ability_requirements:
+  CHA: 9
+max_level: 14
+hit_die: 1d8
+name_level: 9
+hp_after_name_level: 2
+weapons_allowed: all
+armor_allowed: all
+shields_allowed: true
+allowed_alignments:
+- chaos
+spell_lists:
+- cleric
+progression:
+  1:
+    xp_required: 0
+    thac0: 19
+    saves:
+      death: 10
+      wands: 11
+      paralysis: 12
+      breath: 13
+      spells: 14
+  2:
+    xp_required: 2750
+    thac0: 19
+    saves:
+      death: 10
+      wands: 11
+      paralysis: 12
+      breath: 13
+      spells: 14
+  3:
+    xp_required: 5500
+    thac0: 19
+    saves:
+      death: 10
+      wands: 11
+      paralysis: 12
+      breath: 13
+      spells: 14
+  4:
+    xp_required: 12000
+    thac0: 17
+    saves:
+      death: 8
+      wands: 9
+      paralysis: 10
+      breath: 11
+      spells: 12
+  5:
+    xp_required: 24000
+    thac0: 17
+    saves:
+      death: 8
+      wands: 9
+      paralysis: 10
+      breath: 11
+      spells: 12
+  6:
+    xp_required: 45000
+    thac0: 17
+    saves:
+      death: 8
+      wands: 9
+      paralysis: 10
+      breath: 11
+      spells: 12
+  7:
+    xp_required: 95000
+    thac0: 14
+    saves:
+      death: 6
+      wands: 7
+      paralysis: 8
+      breath: 8
+      spells: 10
+  8:
+    xp_required: 175000
+    thac0: 14
+    saves:
+      death: 6
+      wands: 7
+      paralysis: 8
+      breath: 8
+      spells: 10
+  9:
+    xp_required: 350000
+    thac0: 14
+    saves:
+      death: 6
+      wands: 7
+      paralysis: 8
+      breath: 8
+      spells: 10
+    spell_slots:
+      1: 1
+  10:
+    xp_required: 500000
+    thac0: 12
+    saves:
+      death: 4
+      wands: 5
+      paralysis: 6
+      breath: 6
+      spells: 8
+    spell_slots:
+      1: 2
+  11:
+    xp_required: 650000
+    thac0: 12
+    saves:
+      death: 4
+      wands: 5
+      paralysis: 6
+      breath: 6
+      spells: 8
+    spell_slots:
+      1: 2
+      2: 1
+  12:
+    xp_required: 800000
+    thac0: 12
+    saves:
+      death: 4
+      wands: 5
+      paralysis: 6
+      breath: 6
+      spells: 8
+    spell_slots:
+      1: 2
+      2: 2
+  13:
+    xp_required: 950000
+    thac0: 10
+    saves:
+      death: 2
+      wands: 3
+      paralysis: 4
+      breath: 3
+      spells: 6
+    spell_slots:
+      1: 2
+      2: 2
+      3: 1
+  14:
+    xp_required: 1100000
+    thac0: 10
+    saves:
+      death: 2
+      wands: 3
+      paralysis: 4
+      breath: 3
+      spells: 6
+    spell_slots:
+      1: 3
+      2: 2
+      3: 1
+features:
+- id: prime_requisites
+  name: Prime requisites
+  text: A chaos knight with 13 or higher in one prime requisite gets a +5% bonus to XP. If both STR and
+    WIS are 16 or higher, they get a +10% bonus.
+  gained_at_level: 1
+- id: alignment
+  name: Alignment
+  text: A chaos knight must be Chaotic. If the character’s alignment ever changes (for any reason), they
+    lose all class abilities and become a fighter of the same level. The referee may allow the character
+    to perform a quest of atonement in order to regain their status as a chaos knight.
+  gained_at_level: 1
+- id: commanding_evil
+  name: Commanding Evil
+  text: Chaos knights of 3rd level and higher can invoke their deity’s power to command demons and undead
+    monsters they encounter. The player rolls 2d6, and the referee then consults the table opposite, comparing
+    the roll against the HD of the type of monsters targeted. Demons are treated as 4 HD higher than their
+    actual HD unless they serve the chaos knight’s deity. See also ***Turning and Commanding Evil, p144***.
+  gained_at_level: 3
+- id: divine_magic
+  name: Divine Magic
+  text: 'See ***Magic*** in ***Old-School Essentials*** for full details on divine magic.
+
+
+    **Holy symbol:** Must be carried.
+
+
+    **Deity disfavour:** Chaos knights must be faithful to the tenets of their alignment and religion.
+    Those who fall from favour with their deity may incur penalties.
+
+
+    **Spell casting:** From 9th level, a chaos knight can pray to receive spells. The level progression
+    table (opposite) shows the number of spells a chaos knight can memorise, based on their experience
+    level. Chaos knights use the cleric spell list.'
+  gained_at_level: 1
+- id: hellish_strike
+  name: Hellish Strike
+  text: Once a day, a chaos knight can empower a single melee attack with hellish black flames. If the
+    attack hits, the damage dealt is doubled. This power can be used twice a day from 5th level and thrice
+    from 10th.
+  gained_at_level: 1
+  daily_uses:
+    per_day_by_level:
+      1: 1
+      5: 2
+      10: 3
+- id: infernal_steed
+  name: Infernal Steed
+  text: A chaos knight of 4th level or higher may summon an infernal steed—a warhorse with AC 5 [14],
+    5+5 HD, and movement rate 180′ (60′). If the steed dies, another may not be summoned for 10 years.
+  gained_at_level: 4
+- id: unholy_resistance
+  name: Unholy Resistance
+  text: Chaos knights are immune to all diseases, both mundane and magical.
+  gained_at_level: 1
+- id: vow_of_bondage
+  name: Vow of Bondage
+  text: A chaos knight may keep only a total of one suit of magical armour, one magical shield, and one
+    magical melee weapon. They must also spend 10% of all income on sacrifices to their deity.
+  gained_at_level: 1
+- id: after_reaching_9th_level
+  name: After Reaching 9th Level
+  text: With the permission of their deity, a chaos knight can build a stronghold and subjugate the surrounding
+    lands.
+  gained_at_level: 9
+- id: chaos_knight_commanding_evil
+  name: Chaos Knight Commanding Evil
+  text: '|  | Hit Dice of Monster Type† |  |  |  |  |  |  |  |
+
+    | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+
+    | Level | 1 | 2 | 2* | 3 | 4 | 5 | 6 | 7–9 |
+
+    | 3 | 7 | 9 | 11 | – | – | – | – | – |
+
+    | 4 | C | 7 | 9 | 11 | – | – | – | – |
+
+    | 5 | C | C | 7 | 9 | 11 | – | – | – |
+
+    | 6 | D | C | C | 7 | 9 | 11 | – | – |
+
+    | 7 | D | D | C | C | 7 | 9 | 11 | – |
+
+    | 8 | D | D | D | C | C | 7 | 9 | 11 |
+
+    | 9 | D | D | D | D | C | C | 7 | 9 |
+
+    | 10 | D | D | D | D | D | C | C | 7 |
+
+    | 11 | D | D | D | D | D | D | C | C |
+
+    | 12 | D | D | D | D | D | D | D | C |
+
+    | 13+ | D | D | D | D | D | D | D | D |
+
+
+    \*: 2 HD monsters with a special attack (an asterisk next to their HD rating—see *Monster Hit Dice
+    Notation in OSE*).
+
+
+    †: See **p144** for notes on commanding more powerful demons / undead.'
+  gained_at_level: 3
+- id: commanding_table_results
+  name: Commanding Table Results
+  text: '**–:** The commanding fails.
+
+
+    **Number:** If the 2d6 commanding roll is higher or equal, the commanding attempt succeeds. Effects
+    as per C, below.
+
+
+    **C:** The commanding succeeds. 2d6 HD of demons / undead obey the chaos knight for 1 round per level
+    of the chaos knight.
+
+
+    **D:** The commanding succeeds. 2d6 HD of demons / undead are dominated and obey the chaos knight
+    for 1 turn per level.
+
+
+    **Excess HD:** Rolled Hit Dice that are not sufficient to affect a monster are wasted.
+
+
+    **Minimum effect:** At least one demon / undead monster will always be affected on a successful commanding.
+
+
+    **Mixed groups:** If command demons / undead is used against a mixed group of monsters of different
+    types, those with the lowest HD are affected first.'
+  gained_at_level: 3
+- id: advanced_hit_dice
+  name: Advanced Hit Dice (Optional Rule)
+  text: 'Standard Hit Die: 1d8. The optional Advanced Hit Die is 1d10.'
+  gained_at_level: 1
+xp_bonus_tiers:
+- bonus_pct: 5
+  any_of:
+  - STR: 13
+  - WIS: 13
+- bonus_pct: 10
+  any_of:
+  - STR: 16
+    WIS: 16

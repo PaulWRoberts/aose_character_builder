@@ -225,9 +225,9 @@
 - { id: block_and_tackle, item_type: gear, name: Block and Tackle, category: adventuring_gear, cost_gp: 5, source: carcass_crawler_3, description: "Reduces the effective weight of a hauled object by 75%. Requires 4 times as much rope." }
 - { id: bucket, item_type: gear, name: Bucket, category: adventuring_gear, cost_gp: 1, source: carcass_crawler_3, description: "Holds 5 gallons (40 pints)." }
 - { id: caltrops, item_type: gear, name: Caltrops (bag of 20), category: adventuring_gear, cost_gp: 1, source: carcass_crawler_3, description: "Cover a 5' x 5' area; 2-in-6 chance to tread on a spike (50% movement reduction for 24 hours)." }
-- { id: candles, item_type: gear, name: Candles (10), category: adventuring_gear, cost_gp: 1, bundle_count: 10, source: carcass_crawler_3, description: "Each casts dim light in a 5' radius and burns for 1 hour." }
+- { id: candles, item_type: gear, name: Candles (10), category: adventuring_gear, cost_gp: 1, bundle_count: 10, source: carcass_crawler_3, additional_sources: [ose_demonic_grimoire], description: "Each casts dim light in a 5' radius and burns for 1 hour." }
 - { id: chain_10ft, item_type: gear, name: "Chain (10')", category: adventuring_gear, cost_gp: 30, source: carcass_crawler_3, description: "A 10' length of heavy iron chain." }
-- { id: chalk, item_type: gear, name: Chalk (10 sticks), category: adventuring_gear, cost_gp: 1, bundle_count: 10, source: carcass_crawler_3, description: "Useful for making markings on stone." }
+- { id: chalk, item_type: gear, name: Chalk (10 sticks), category: adventuring_gear, cost_gp: 1, bundle_count: 10, source: carcass_crawler_3, additional_sources: [ose_demonic_grimoire], description: "Useful for making markings on stone. Inscribing a magic circle uses one stick of chalk (Demonic Grimoire p134)." }
 - { id: chisel, item_type: gear, name: Chisel, category: adventuring_gear, cost_gp: 2, source: carcass_crawler_3, description: "Used with a hammer for chipping away stone." }
 - { id: cooking_pots, item_type: gear, name: Cooking Pots, category: adventuring_gear, cost_gp: 3, source: carcass_crawler_3, description: "Pots and pans for campfire cooking." }
 - { id: firewood, item_type: gear, name: Firewood (bundle), category: adventuring_gear, cost_gp: 1, source: carcass_crawler_3, description: "A bundle of dry wood. Burns for 8 hours." }
@@ -244,7 +244,7 @@
 - { id: mining_pick, item_type: gear, name: Mining Pick, category: adventuring_gear, cost_gp: 3, source: carcass_crawler_3, description: "For breaking rock." }
 - { id: instrument_string, item_type: gear, name: Musical Instrument (string), category: adventuring_gear, cost_gp: 20, source: carcass_crawler_3, description: "A lute, mandolin, or similar. Basic quality." }
 - { id: instrument_wind, item_type: gear, name: Musical Instrument (wind), category: adventuring_gear, cost_gp: 5, source: carcass_crawler_3, description: "A flute, pipe, or similar. Basic quality." }
-- { id: paper, item_type: gear, name: Paper/Parchment (2 sheets), category: adventuring_gear, cost_gp: 1, bundle_count: 2, source: carcass_crawler_3, description: "Approximately 1'-square sheets." }
+- { id: paper, item_type: gear, name: Paper/Parchment (2 sheets), category: adventuring_gear, cost_gp: 1, bundle_count: 2, source: carcass_crawler_3, additional_sources: [ose_demonic_grimoire], description: "Approximately 1'-square sheets. Parchment is fine-quality writing material made from untanned animal skin." }
 - { id: quill, item_type: gear, name: Quill, category: adventuring_gear, cost_gp: 1, source: carcass_crawler_3, description: "A large feather sharpened into a writing point." }
 - { id: saw, item_type: gear, name: Saw, category: adventuring_gear, cost_gp: 1, source: carcass_crawler_3, description: "A hand saw for cutting wood." }
 - { id: scroll_case, item_type: gear, name: Scroll Case, category: adventuring_gear, cost_gp: 1, source: carcass_crawler_3, description: "An oiled leather tube with a cap." }

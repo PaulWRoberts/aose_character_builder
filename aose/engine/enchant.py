@@ -20,6 +20,7 @@ import uuid
 from aose.data.loader import GameData
 from aose.engine.dice import roll
 from aose.models import (
+    Ammunition,
     Armor,
     Enchantment,
     ItemInstance,
@@ -98,7 +99,7 @@ def is_compatible(base, ench: Enchantment) -> bool:
 def compatible_bases(ench: Enchantment, data: GameData) -> list:
     """Every catalog base item compatible with ``ench``, sorted by name."""
     out = [item for item in data.items.values()
-           if isinstance(item, (Weapon, Armor)) and is_compatible(item, ench)]
+           if isinstance(item, (Weapon, Armor, Ammunition)) and is_compatible(item, ench)]
     out.sort(key=lambda i: i.name)
     return out
 
@@ -157,13 +158,22 @@ def _index(items: list[ItemInstance], instance_id: str) -> int:
 
 
 def resolve_instance(inst: ItemInstance, data: GameData):
-    """Resolve one instance to its synthetic Weapon/Armor, or None if its base
+    """Resolve one instance to its synthetic Weapon/Armor/Ammunition, or None if its base
     or enchantment is missing from the catalog."""
     base_key = getattr(inst, "catalog_id", None) or getattr(inst, "base_id", None)
     base = data.items.get(base_key)
     ench = data.enchantments.get(inst.enchantment_id) if inst.enchantment_id else None
-    if ench is None or not isinstance(base, (Weapon, Armor)):
+    if ench is None or not isinstance(base, (Weapon, Armor, Ammunition)):
         return None
+    if isinstance(base, Ammunition):
+        return base.model_copy(update={
+            "id": f"ench:{inst.instance_id}",
+            "name": ench.name_template.format(base=base.name),
+            "description": ench.description or base.description,
+            "magic": True,
+            "cost_gp": 0,
+            "bundle_count": 1,
+        })
     if ench.kind == "weapon":
         return resolve_weapon(base, ench, inst.instance_id)
     return resolve_armor(base, ench, inst.instance_id)
@@ -172,7 +182,7 @@ def resolve_instance(inst: ItemInstance, data: GameData):
 def resolve(inst: ItemInstance, data: GameData):
     """Resolve an ItemInstance to its effective catalog item.
     Plain (enchantment_id is None) → the base catalog item; enchanted →
-    the composed synthetic Weapon/Armor (or None if base/enchantment missing)."""
+    the composed synthetic Weapon/Armor/Ammunition (or None if base/enchantment missing)."""
     if inst.enchantment_id is None:
         return data.items.get(inst.catalog_id)
     return resolve_instance(inst, data)
@@ -184,8 +194,8 @@ def new_enchanted_instance(base_id: str, enchantment_id: str, data: GameData,
     enchantment exists, and the two are compatible.  Rolls ``charge_dice`` or
     seeds ``max_charges``."""
     base = data.items.get(base_id)
-    if not isinstance(base, (Weapon, Armor)):
-        raise ValueError(f"{base_id!r} is not a base weapon or armour")
+    if not isinstance(base, (Weapon, Armor, Ammunition)):
+        raise ValueError(f"{base_id!r} is not a base weapon, armour or ammunition")
     ench = data.enchantments.get(enchantment_id)
     if ench is None:
         raise UnknownEnchantment(f"{enchantment_id!r} is not an enchantment")

@@ -89,7 +89,8 @@ def test_weapon_enchantment_composes_on_base(data):
 
 def test_potions_loaded(data):
     potions = [i for i in data.items.values()
-               if isinstance(i, MagicItem) and i.category == "magic_potions"]
+               if isinstance(i, MagicItem) and i.category == "magic_potions"
+               and i.source in {"ose_classic_fantasy", "ose_advanced_fantasy"}]
     assert len(potions) == 26
     heal = data.items["potion_healing"]
     assert heal.magic is True and heal.equippable is False
@@ -120,7 +121,8 @@ def test_rods_staves_wands_loaded(data):
     assert data.items["rod_immovable"].charge_dice is None
     assert data.items["staff_healing"].charge_dice is None
     rsw = [i for i in data.items.values()
-           if isinstance(i, MagicItem) and i.category == "magic_rods_staves_wands"]
+           if isinstance(i, MagicItem) and i.category == "magic_rods_staves_wands"
+           and i.source in {"ose_classic_fantasy", "ose_advanced_fantasy"}]
     assert len(rsw) == 35
 
 

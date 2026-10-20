@@ -14,16 +14,7 @@
       <input type="hidden" name="instance_id" value="{{ row.instance_id }}">
       <button type="submit" class="btn btn-inline">Unequip</button>
     </form>
-    {% if row.charges_remaining is defined and row.charges_remaining is not none %}
-    <span class="muted small">Charges {{ row.charges_remaining }} / {{ row.charges_max }}</span>
-    <form method="post" action="{{ inv_prefix }}/charge" class="inline-form">
-      <input type="hidden" name="category" value="{{ cat }}">
-      <input type="hidden" name="instance_id" value="{{ row.instance_id }}">
-      <input type="hidden" name="op" value="use">
-      <button type="submit" class="btn btn-inline"{% if row.charges_remaining == 0 %} disabled{% endif %}>Use one</button>
-    </form>
-    {% endif %}
-  {% elif (state in ("carried", "retainer")) and (row.equippable | default(False) or cat in ("enchanted", "magic")) %}
+  {% elif (state in ("carried", "retainer")) and (row.equippable | default(False)) %}
     {% if row.class_allowed | default(True) %}
     <form method="post" action="{{ inv_prefix }}/equip" class="inline-form">
       <input type="hidden" name="category" value="{{ cat }}">
@@ -41,6 +32,24 @@
     {% else %}
     <span class="muted small" title="Your class cannot use this item">Not usable</span>
     {% endif %}
+  {% endif %}
+
+  {% if row.charges_remaining is defined and row.charges_remaining is not none and state in ("carried", "retainer", "equipped") %}
+    <span class="muted small">Uses {{ row.charges_remaining }} / {{ row.charges_max }}</span>
+    {% if equipped or not (row.equippable | default(False)) %}
+    <form method="post" action="{{ inv_prefix }}/charge" class="inline-form">
+      <input type="hidden" name="category" value="{{ cat }}">
+      <input type="hidden" name="instance_id" value="{{ row.instance_id }}">
+      <input type="hidden" name="op" value="use">
+      <button type="submit" class="btn btn-inline"{% if row.charges_remaining == 0 %} disabled{% endif %}>Use one</button>
+    </form>
+    {% endif %}
+    <form method="post" action="{{ inv_prefix }}/charge" class="inline-form">
+      <input type="hidden" name="category" value="{{ cat }}">
+      <input type="hidden" name="instance_id" value="{{ row.instance_id }}">
+      <input type="hidden" name="op" value="reset">
+      <button type="submit" class="btn btn-inline" title="Manual recovery or GM adjustment; follow this item's recharge rules"{% if row.charges_remaining == row.charges_max %} disabled{% endif %}>Reset uses (GM)</button>
+    </form>
   {% endif %}
 
   {# Move / Sell / Drop / Consume all ride the shared stack_actions component.

@@ -128,7 +128,7 @@ def character_caster_types(spec: CharacterSpec, data: GameData) -> set[str]:
     out: set[str] = set()
     for entry in spec.classes:
         cls = data.classes.get(entry.class_id)
-        if cls is None:
+        if cls is None or entry.level < cls.magic_item_min_level:
             continue
         ctype = spell_engine.caster_type_of(cls, data)
         if ctype is not None:

@@ -1,0 +1,38 @@
+# Demonic Grimoire equipment. Reprints share existing CC3 catalog IDs in
+# adventuring_gear.yaml and weapons.yaml via additional_sources.
+# Ritual gear has no listed weight; the normal flat gear allowance applies.
+- id: brazier_brass
+  item_type: gear
+  name: Brazier, Brass
+  category: adventuring_gear
+  source: ose_demonic_grimoire
+  cost_gp: 25
+  description: >-
+    A wide brass dish with legs, used in rituals for burning charcoal,
+    incense, and the like.
+
+- id: candle_ritual
+  item_type: gear
+  name: Candle, Ritual
+  category: adventuring_gear
+  source: ose_demonic_grimoire
+  cost_gp: 10
+  description: >-
+    A large candle imbued with specific herbal essences required for a ritual.
+    Casts dim light in a 5' radius and burns for 10 hours. If a ritual lasts
+    longer, the candle must be replaced before burning down.
+
+- id: chain
+  item_type: weapon
+  name: Chain
+  category: weapons
+  source: ose_demonic_grimoire
+  cost_gp: 2
+  weight_cn: 100
+  damage: {variable: "1d4+1"}
+  # Melee explicitly marks this close-combat weapon for STR modifiers.
+  qualities: [blunt, entangle, melee, two_handed]
+  description: >-
+    A 10' length of hefty metal chain, weighted on either end, and whirled
+    in combat. On a successful attack, choose either to inflict damage or
+    to entangle the target.

@@ -18,6 +18,9 @@ class ClassLevelData(BaseModel):
     # Number of "mental powers" known at this level (the mental caster type's
     # analogue of the magic-user's spell-book size). None for non-mental classes.
     powers_known: int | None = None
+    # None: the normal spell list; a list restricts learning/memorising at
+    # this class level. Scroll use remains governed by the full class list.
+    allowed_spell_ids: list[str] | None = None
 
 
 class XpBonusTier(BaseModel):
@@ -111,6 +114,8 @@ class CharClass(BaseModel):
     # Spell-list IDs this class casts from (e.g. ["magic_user"]). Empty = non-caster.
     # How-many-slots lives in progression[].spell_slots; this is which-pool.
     spell_lists: list[str] = Field(default_factory=list)
+    # Earliest level granting access to caster-only magic items/scrolls.
+    magic_item_min_level: int = Field(default=1, ge=1)
     # When set, this entry is a race-as-class option (e.g., classic OSE Dwarf).
     race_locked: str | None = None
     # Abilities this class forbids *lowering* during the ability-adjustment

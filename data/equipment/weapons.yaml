@@ -238,6 +238,10 @@
   damage: { variable: "1d4" }
   qualities: [melee, stealth, strangle, two_handed]
   source: carcass_crawler_3
+  additional_sources: [ose_demonic_grimoire]
+  description: >-
+    A 2' length of thin cord or wire with a grip at each end. Used to quietly
+    strangle victims.
 
 - id: net
   item_type: weapon
@@ -258,3 +262,7 @@
   damage: { variable: "1d2" }
   qualities: [entangle, melee]
   source: carcass_crawler_3
+  additional_sources: [ose_demonic_grimoire]
+  description: >-
+    A 10'-long strap of braided leather. On a successful attack, choose either
+    to inflict damage or to entangle the target.

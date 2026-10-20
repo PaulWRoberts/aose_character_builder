@@ -637,6 +637,10 @@ def enchanted_items_view(enchanted, data: GameData,
     from aose.engine.shop import class_allows
     views: list[MagicItemView] = []
     for inst in enchanted:
+        # Ammunition has its own count/load/detail UI; never offer Equip or
+        # render it a second time as wearable enchanted equipment.
+        if isinstance(data.items.get(inst.catalog_id), Ammunition):
+            continue
         ench = data.enchantments.get(inst.enchantment_id)
         resolved = resolve_instance(inst, data)
         name = resolved.name if resolved is not None else inst.enchantment_id
@@ -1288,13 +1292,14 @@ def valuables_view(spec: CharacterSpec) -> ValuablesView:
 def ammo_view(spec, data: GameData) -> tuple[list[AmmoRow], dict[str, list[AmmoOption]]]:
     """Build ammo rows and per-launcher load options from ``spec.items``."""
     from aose.engine.ammo import accepts, resolve_ammo
+    from aose.engine.enchant import resolve
     from aose.models import Weapon
 
     ammo_items = [i for i in spec.items if isinstance(data.items.get(i.catalog_id), Ammunition)]
 
     ammo_rows = []
     for inst in ammo_items:
-        base = data.items.get(inst.catalog_id)
+        base = resolve(inst, data)
         v = resolve_ammo(inst, data)
         ammo_rows.append(AmmoRow(
             instance_id=inst.instance_id, name=v["name"],
@@ -1371,11 +1376,17 @@ def _level_choice_extras(spec: CharacterSpec, data: GameData) -> dict:
     if any(c.kind == "proficiency" for c in caps):
         classes = [data.classes[e.class_id] for e in spec.classes if e.class_id in data.classes]
         allowed = _awi(classes, data, spec.ruleset)
+        from aose.engine.proficiency import specialisation_allowed
+        allow_special = specialisation_allowed(classes)
         for w in sorted(
             (i for i in data.items.values() if isinstance(i, _W) and _bwid(i) == i.id),
             key=lambda w: w.name,
         ):
             if allowed == "all" or w.id in allowed:
+                if w.id in spec.weapon_proficiencies and (
+                    not allow_special or w.id in spec.weapon_specialisations
+                ):
+                    continue
                 prof_weapon_opts.append({"id": w.id, "name": w.name})
 
     # Available options per talent group.
@@ -1574,6 +1585,7 @@ def build_inventory_groups(spec: CharacterSpec, data: GameData) -> list[TopLevel
         """Build ContainerView list; owner_items defaults to spec.items for PC,
         pass retainer.spec.items for retainer containers."""
         from aose.engine.ammo import resolve_ammo
+        from aose.engine.enchant import resolve
         items_list = owner_items if owner_items is not None else spec.items
         views = []
         for c in source:
@@ -1601,7 +1613,7 @@ def build_inventory_groups(spec: CharacterSpec, data: GameData) -> list[TopLevel
             stowed_ammo_rows = []
             for inst in ammo_here:
                 v = resolve_ammo(inst, data)
-                base = data.items.get(inst.catalog_id)
+                base = resolve(inst, data)
                 stowed_ammo_rows.append(AmmoRow(
                     instance_id=inst.instance_id, name=v["name"],
                     count=inst.count, magic=inst.enchantment_id is not None,

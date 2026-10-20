@@ -16,6 +16,8 @@ class DailyUses(BaseModel):
 
     per_day: int = 1
     scales_with_level: bool = False
+    # Level thresholds override the flat count (e.g. 1/day, 2/day at L5).
+    per_day_by_level: dict[int, int] | None = None
 
 
 class OptionParam(BaseModel):
@@ -43,6 +45,8 @@ class ChoiceOption(BaseModel):
     id: str
     name: str
     text: str = ""
+    # Number of outcomes this option occupies on a roll table.
+    roll_weight: int = Field(default=1, ge=1)
     mechanical: dict[str, Any] | None = None
     granted_modifiers: list[GrantedModifier] = Field(default_factory=list)
     daily_uses: DailyUses | None = None

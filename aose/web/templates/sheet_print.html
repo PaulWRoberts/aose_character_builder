@@ -192,7 +192,7 @@
         {% if sheet.inventory_groups is defined %}
         {% set _has_items = namespace(val=false) %}
         {% for group in sheet.inventory_groups %}
-        {% if group.equipped or group.loose or group.containers %}
+        {% if group.equipped or group.loose or group.containers or group.ammo %}
         {% set _has_items.val = true %}
         <h3>{{ group.label }}</h3>
         {% if group.equipped %}
@@ -209,8 +209,22 @@
             {% endfor %}
         </ul>
         {% endif %}
+        {% if group.ammo %}
+        <ul>
+            {% for a in group.ammo %}
+            <li>{{ a.name }} ×{{ a.count }}</li>
+            {% endfor %}
+        </ul>
+        {% endif %}
         {% for c in group.containers %}
         <p style="margin:2pt 0; font-size:8.5pt;"><strong>{{ c.name }}</strong> ({{ c.used_cn }}/{{ c.capacity_cn or "∞" }} cn){% if c.contents %}: {{ c.contents | map(attribute="name") | join(", ") }}{% endif %}</p>
+        {% if c.stowed_ammo %}
+        <ul>
+            {% for a in c.stowed_ammo %}
+            <li>{{ a.name }} ×{{ a.count }}</li>
+            {% endfor %}
+        </ul>
+        {% endif %}
         {% endfor %}
         {% endif %}
         {% endfor %}
