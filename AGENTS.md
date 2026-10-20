@@ -21,7 +21,7 @@ ledger; full per-feature designs are in `docs/superpowers/{specs,plans}/`.
 - Update the relevant subsystem section in `docs/ARCHITECTURE.md` in place (edit
   the existing topic — don't append a dated entry). Add a section only for a
   genuinely new subsystem.
-- Touch `CLAUDE.md` only if orientation changed (a new top-level dir, a wizard
+- Touch `AGENTS.md` only if orientation changed (a new top-level dir, a wizard
   step, a storage shape). Do **not** add per-feature "Current state" notes here —
   that is what bloated this file before.
 
