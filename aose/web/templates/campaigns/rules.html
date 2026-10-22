@@ -1,0 +1,13 @@
+{% extends "campaigns/base.html" %}{% from "campaigns/_forms.html" import token with context %}
+{% block title %}Rules and content — {{ campaign.name }}{% endblock %}
+{% block campaign_content %}
+<header class="campaign-heading"><h1>Rules and content</h1><p>{{ campaign.name }}</p><a class="btn" href="/campaigns/{{ campaign.id }}">Back to roster</a></header>
+<section class="group"><div class="bar">GM campaign policy</div><div class="gbody">
+<p>The GM sets optional rules and available content. Players cannot override these settings for campaign characters.</p>
+<p>New characters use the current policy. Existing choices that would become invalid are grandfathered; their character keeps the necessary compatibility settings. Other rule changes apply immediately. In-progress drafts must restart if the policy changes.</p>
+{% if request.query_params.get('saved') %}<p role="status">Campaign rules saved.</p>{% endif %}
+{% if campaign.is_referee and campaign.status == 'active' %}<form method="post" action="/campaigns/{{ campaign.id }}/rules">{{ token() }}<input type="hidden" name="rules_revision" value="{{ campaign.rules_revision }}">{% include "_ruleset_fields.html" %}<button class="btn dark">Save campaign rules</button></form>
+{% else %}<fieldset disabled aria-label="Campaign rules set by the GM">{% include "_ruleset_fields.html" %}</fieldset>{% endif %}
+</div></section>
+{% for row in assignments if row.can_view and row.rules_overrides %}<section class="group"><div class="bar">{{ row.name }} — grandfathered choices</div><div class="gbody"><p>These GM-controlled settings preserve this character's existing choices.</p><dl>{% for name, value in row.rules_overrides.items() %}<dt>{{ rule_labels.get(name, name.replace('_', ' ')|capitalize) }}</dt><dd>{% if value is sameas true %}Enabled{% elif value is sameas false %}Disabled{% elif name == 'disabled_content' %}Existing character content exceptions{% else %}{{ value }}{% endif %}{% if row.grandfather_reasons and row.grandfather_reasons.get(name) %}<p>{{ row.grandfather_reasons[name] }}</p>{% endif %}</dd>{% endfor %}</dl></div></section>{% endfor %}
+{% endblock %}

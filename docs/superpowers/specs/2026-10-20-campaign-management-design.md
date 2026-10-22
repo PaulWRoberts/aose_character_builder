@@ -1,6 +1,38 @@
-# Campaign management — investigation and proposed design
+# Campaign management — design and implementation
 
-Date: 2026-10-20. Status: design draft for review; no product implementation.
+Date: 2026-10-20. Updated 2026-10-22 during implementation.
+
+Implementation includes the campaign policy amendment below, which takes
+precedence over the original investigation where they differ. Validation and
+completion evidence are recorded in the implementation plan.
+
+## Confirmed campaign policy and creation requirements (2026-10-21)
+
+The GM controls the campaign's optional rules and available content. A player
+cannot override those choices for a campaign character. Characters are created
+for a campaign through a campaign-bound wizard; completed or imported standalone
+characters cannot be assigned afterward. This supersedes the assignment workflow
+and per-character optional-rule freedom described in the original investigation.
+
+The GM may change policy after characters exist. New characters and future
+optional choices and acquisitions use current policy. Existing class/race/feature/spell/item choices are
+grandfathered when the new policy would invalidate them: retain the owned choices
+and necessary compatibility settings rather than erase or rebuild a character.
+An established grandfathered class retains ordinary class progression, including
+its normal spell list; this does not reopen optional talents, proficiencies,
+cantrips, equipment, or physical spell documents disabled by current policy.
+Grandfathered exceptions are derived and stored by the server, not editable by
+players. Mechanical/display settings that do not invalidate existing choices
+apply normally. Policy changes and affected character revisions commit together,
+invalidating stale award previews and owner forms. A draft started under an older
+policy must restart under the current policy before completion.
+
+An owner can always withdraw a character without GM permission. Withdrawal is a
+danger action with an explicit confirmation explaining the loss of campaign
+access and that the character cannot be re-added. The character keeps its saved
+state and effective rules as an independent character. Campaign membership can
+remain for the owner's other characters. Leaving the campaign withdraws all of
+that member's characters through the same confirmed danger flow.
 
 ## Intent and confirmed requirements
 
@@ -27,14 +59,15 @@ HP controls, award previews, and a durable activity history. Include recipient
 selection so an absent character need not receive an award. Session labels are
 optional text on awards; a full session/calendar subsystem is unnecessary.
 
-Proposed defaults, still subject to review:
+Defaults adopted for implementation:
 
 - Campaigns are an authenticated, hosted feature (`AOSE_AUTH=1`). Local mode
   retains its existing single-user behavior. Local campaign organization is a
   separate possible addition, not simulated multiple user identities.
 - Any signed-in user can create a campaign and becomes its referee. A user can
   referee several campaigns and play in others, including their own campaign.
-- Character owners retain existing editing rights, including XP and inventory.
+- Character owners retain existing editing rights, including XP and inventory,
+  except that campaign rules/content and grandfathered exceptions are GM-controlled.
   Campaigns grant referee authority; they do not introduce an anti-cheating or
   referee-only editing mode.
 - Peer sharing is off when a character joins. The choice belongs to the
@@ -82,9 +115,9 @@ Suggested admission workflow:
    existing sign-in/whitelist gate.
 3. The referee approves or declines the request. Approval admits that user;
    it does not add their characters or reveal their private character list.
-4. The admitted player selects one or more of their own completed characters.
-   Already-assigned characters require leaving the previous campaign first.
-   Each selected character initially has peer sharing off.
+4. The admitted player creates a character through the campaign's wizard,
+   inheriting its current GM rules and available content. Completion adds a
+   private assignment atomically. Existing or imported characters cannot join.
 
 The owner can withdraw a character or leave a campaign without permission.
 Leaving removes all of that user's assignments in that campaign. The referee
@@ -341,11 +374,10 @@ Refresh after actions and provide an explicit roster refresh initially; live
 push updates are not required. Read-only detail views may remain interactive
 for descriptions without including owner mutation forms.
 
-No mockups have been created or approved. Detailed layout, exact module names,
-and database index tuning are left to the implementation planner. When landing
-implementation, update the existing architecture sections, AGENTS.md storage
-orientation, deployment notes, and the one-line feature changelog. This draft
-does not describe campaigns as an already-landed feature.
+The implementation uses the existing OSR-zine design system and Jinja forms.
+Architecture, AGENTS.md storage orientation, deployment notes, and the feature
+changelog describe the implemented subsystem. Browser verification uses
+disposable hosted state.
 
 ## Acceptance scenarios
 
@@ -377,16 +409,18 @@ does not describe campaigns as an already-landed feature.
 - Auth-off use, hosted owner-only routes, public sharing, wizard, import/export,
   print/PDF, and restore from a backup continue to satisfy their contracts.
 
-## Decisions to review
+## Adopted decisions
 
 Confirmed: per-character owner-controlled sharing; one referee with handover.
 No hosted data needs preserving; use a fresh hosted database without migration
 or preservation of existing public share links. The builder review's deployment
 question is resolved.
 
-Most consequential proposed calls: hosted-only first release; notes private to
-owners; referee-approved membership; owners retain full existing editing rights;
+Most consequential calls: hosted-only first release; notes private to
+owners; referee-approved membership; owners retain gameplay editing rights while
+the GM controls campaign rules and content;
 explicit award selection/allocation with history and conservative reversal;
 transactional hosted storage rather than additional loosely coupled JSON files.
-The user's approval of the complete design and a subsequent implementation plan
-are separate from this investigation deliverable.
+The user's request to build this spec authorized these product defaults. The
+confirmed policy amendment supersedes existing-character assignment and
+player-editable campaign rules in the original investigation.

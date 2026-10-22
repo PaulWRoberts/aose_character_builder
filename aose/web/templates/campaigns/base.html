@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block head %}<link rel="stylesheet" href="/static/campaigns.css">{% endblock %}
+{% block content %}
+<article class="campaign-shell">
+  <nav class="campaign-nav" aria-label="Campaign navigation"><a href="/campaigns">Campaigns</a><a href="/">My characters</a><a href="/campaigns/receipts">My receipts</a></nav>
+  {% block campaign_content %}{% endblock %}
+</article>
+{% endblock %}
+{% block scripts %}<script src="/static/campaigns.js" defer></script>{% endblock %}

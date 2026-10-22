@@ -1,0 +1,5 @@
+{% extends "campaigns/base.html" %}{% from "campaigns/_forms.html" import token, award_details with context %}
+{% block title %}Preview award — AOSE{% endblock %}
+{% block campaign_content %}<header class="campaign-heading"><h1>Preview award</h1><p>{{ preview.session_label }}{% if preview.reason %} · {{ preview.reason }}{% endif %}</p><p>Review every recipient before confirming. This preview expires {{ preview.expires_at|campaign_time }}.</p></header>
+{{ award_details(preview.recipients) }}
+<form method="post" action="/campaigns/{{ preview.campaign_id }}/awards/{{ preview.id }}/confirm" class="campaign-actions">{{ token() }}<button class="btn dark">Confirm award</button><a class="btn" href="/campaigns/{{ preview.campaign_id }}/awards/new">Start a new allocation</a><a class="btn" href="/campaigns/{{ preview.campaign_id }}">Cancel</a></form>{% endblock %}

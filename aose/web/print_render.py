@@ -22,7 +22,69 @@ _templates = make_templates(str(TEMPLATES_DIR))
 PRINT_CSS = (STATIC_DIR / "print.css").read_text(encoding="utf-8")
 
 
-def render_print_sheet(sheet, *, auto_print: bool, shared_view: bool = False) -> str:
+def _campaign_context(sheet, projected_spec):
+    """Supplement game views with storage labels and explicit instance state."""
+    nodes = []
+    locations = {}
+    instances = {}
+    for group in sheet.inventory_groups:
+        nodes.append({
+            'label': group.label, 'equipment': [*group.equipped, *group.loose],
+            'ammo': group.ammo, 'coins': group.coins, 'gems': group.treasure_gems,
+            'jewellery': group.treasure_jewellery,
+            'magic': [*group.equipped_magic, *group.magic_items, *group.enchanted],
+            'sources': group.spell_sources,
+            'attacks': group.equipped_attacks if group.kind == 'retainer' else [],
+        })
+        locations[(group.kind, group.id)] = group.label
+        for container in group.containers:
+            label = group.label + ' / ' + container.name
+            locations[('container', container.instance_id)] = label
+            nodes.append({
+                'label': label, 'equipment': container.contents,
+                'ammo': container.stowed_ammo, 'coins': container.stowed_coins,
+                'gems': container.stowed_gems, 'jewellery': container.stowed_jewellery,
+                'magic': [*container.stowed_magic, *container.stowed_enchanted],
+                'sources': container.stowed_spell_sources, 'attacks': [],
+            })
+    source_locations = {}
+    magic_locations = {}
+    if projected_spec is not None:
+        for spec in [projected_spec, *(r.spec for r in projected_spec.retainers)]:
+            for instance in [*spec.items, *spec.magic_items]:
+                instances[instance.instance_id] = {
+                    'charges_remaining': instance.charges_remaining,
+                    'charges_max': instance.charges_max,
+                    'equipped': bool(getattr(instance, 'equip', None) or getattr(instance, 'equipped', False)),
+                    'modifiers': instance.extra_modifiers,
+                }
+                magic_locations[instance.instance_id] = locations.get(
+                    (instance.location.kind, instance.location.id), instance.location.kind.title())
+            for source in spec.spell_sources:
+                source_locations[source.instance_id] = locations.get(
+                    (source.location.kind, source.location.id), source.location.kind.title())
+    documents = {}
+    magic = {}
+    for node in nodes:
+        for source in node['sources']:
+            documents[source.instance_id] = {'source': source, 'location': node['label']}
+        for item in node['magic']:
+            key = item.instance_id or (item.catalog_id, node['label'])
+            magic[key] = {'item': item, 'location': node['label']}
+    # These complete views also cover imported instances whose carrier is absent.
+    for source in sheet.spell_sources:
+        documents.setdefault(source.instance_id, {
+            'source': source, 'location': source_locations.get(source.instance_id, 'Carried')})
+    for item in sheet.magic_items:
+        if item.instance_id:
+            magic.setdefault(item.instance_id, {
+                'item': item, 'location': magic_locations.get(item.instance_id, 'Carried')})
+    return {'campaign_inventory': nodes, 'campaign_documents': list(documents.values()),
+            'campaign_magic': list(magic.values()), 'campaign_instances': instances}
+
+
+def render_print_sheet(sheet, *, auto_print: bool, shared_view: bool = False,
+                       campaign_view: bool = False, projected_spec=None) -> str:
     """Render a character sheet as standalone print HTML.
 
     Args:
@@ -31,10 +93,15 @@ def render_print_sheet(sheet, *, auto_print: bool, shared_view: bool = False) ->
             route; False everywhere else — a share link must not ambush its
             viewer with a print dialog.
         shared_view: show the read-only banner.
+        campaign_view: include the complete read-only game state, omit notes.
+        projected_spec: sanitized campaign CharacterSpec for exact storage labels
+            and individual equipment charges; never an owner storage handle.
     """
     return _templates.get_template("sheet_print.html").render(
         sheet=sheet,
         print_css=PRINT_CSS,
         auto_print=auto_print,
         shared_view=shared_view,
+        campaign_view=campaign_view,
+        **(_campaign_context(sheet, projected_spec) if campaign_view else {}),
     )

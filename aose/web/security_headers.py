@@ -25,4 +25,6 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
     async def dispatch(self, request: Request, call_next):  # type: ignore[override]
         response: Response = await call_next(request)
         response.headers["X-Robots-Tag"] = ROBOTS_TAG
+        if request.url.path == '/campaigns' or request.url.path.startswith('/campaigns/'):
+            response.headers['Cache-Control'] = 'private, no-store'
         return response

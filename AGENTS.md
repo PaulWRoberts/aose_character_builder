@@ -50,7 +50,8 @@ quirk in pytest 9; ignore it.
 | `aose/data/loader.py` | `GameData.load(data_dir)` — single side-effecting entry; `items` is a flat dict keyed by id |
 | `aose/engine/` | Pure, cycle-free derivations: `ability_mods`, `armor_class`, `attack_bonus`, `saves`, `hp`, `dice`, `proficiency`, `leveling`, `attacks`, `equip`, `shop`, `encumbrance`, `magic`, `features`, `currency`, `valuables`, `ammo`, `enchant`, `spells`, `spell_sources`, `secondary_skills`, `sources`, `monster_stats`, `companions`, `quick_equipment`, `retainers`, `storage` |
 | `aose/sheet/view.py` | `build_sheet(spec, data) -> CharacterSheet` — assembles every derivation for the live sheet |
-| `aose/characters/` | Persistence: `storage.py` (saved characters), `drafts.py` (in-progress), `settings.py` (global default RuleSet) |
+| `aose/characters/` | Persistence: `storage.py` (local JSON / hosted repository), `database.py` (SQLite unit of work), `drafts.py`, `settings.py` |
+| `aose/campaigns/` | Hosted membership/lifecycle, GM policy and grandfathering/content admission, private projections, transactional HP/awards, receipts and reversal |
 | `aose/web/` | FastAPI routes (`routes.py`, `wizard.py`, `settings_routes.py`) + Jinja templates |
 | `aose/web/auth/` | Auth package: `AuthConfig`, `WorkspaceAuthMiddleware`, `Whitelist`, verifier (Firebase+fake), workspace resolver, login/logout routes |
 | `data/` | YAML game data: `races/`, `classes/`, `equipment/` (weapons, armor, adventuring_gear, ...), `spells/`, `spell_lists.yaml`, `enchantments.yaml`, `sources.yaml`, `languages.yaml`, `secondary_skills.yaml` |
@@ -69,6 +70,14 @@ Steps in `[brackets]` are gated by an optional rule (or, for `spells`, a cached
 `draft["spellcasting"]` flag). `_wizard_steps(draft)` builds the list per-draft
 from the snapshot ruleset. The breadcrumb shows completed steps as
 back-navigation links (or a 🔒 when a roll has locked an earlier step).
+
+Hosted campaign characters start from a CSRF-protected campaign action. Their
+draft stores campaign ID + policy revision, inherits GM rules, and skips the
+editable rules step. Each load rechecks membership/policy; finalization creates
+the character and private assignment atomically. Existing/imported characters
+cannot join. Policy changes grandfather necessary existing choices via
+server-owned assignment overrides and original equipment IDs; canonical policy
+still gates new choices/acquisitions. Withdrawal is a confirmed danger action.
 
 ## Storage shapes
 
@@ -106,9 +115,9 @@ back-navigation links (or a 🔒 when a roll has locked an earlier step).
 - `innate_uses`: `dict[str, int]` — daily-use ability id → uses spent today (reset on rest)
 - `RuleSet.disabled_content`: `list[str]` — `"{source_id}:{category}"` keys for disabled
   content categories (`classes`, `equipment`, `magic_items`); Classic source never added
-- Per-user workspaces (auth-on): `users/<uid>/` at project root mirrors root `characters/`, `drafts/`, `settings.json`; keyed by GCIP uid; seeded with examples on first login. Auth off → global dirs unchanged.
+- Hosted characters (auth-on): `aose.sqlite3` stores UUID identity, owner UID, owner-local slug, validated spec JSON, and revision. `HostedCharacters(database, uid)` is the owner-scoped handle accepted by storage helpers; hosted POSTs share a transaction and owner character forms carry UUID + revision. Campaign membership and public-share records stay outside `CharacterSpec` and exports. Fresh hosted store, no legacy JSON fallback. Drafts/settings remain under `users/<uid>/`; examples seed once per user in SQLite. Auth off → global JSON dirs unchanged.
 - `AOSE_STATE_DIR` (see `aose/paths.py`) relocates every mutable path —
-  `characters/`, `drafts/`, `settings.json`, `users/`, `whitelist.txt` — under a
+  `characters/`, `drafts/`, `settings.json`, `users/`, `whitelist.txt`, `aose.sqlite3` — under a
   single root. Unset it defaults to the project root, so local dev is unchanged;
   the container sets it to `/data`. `data/` and `examples/` are read-only and
   stay in the source tree. See [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md).
@@ -121,6 +130,9 @@ override. Changing a rule mid-wizard applies targeted downstream clears
 (`_apply_rule_changes` in `wizard.py`). Every flag in `RuleSet` is integrated
 end-to-end; the settings page never renders a "pending" badge (a regression
 test guards this).
+
+Campaign-bound drafts use the GM's campaign policy instead of personal defaults
+and do not expose the `/rules` override. Only the GM can update that policy.
 
 ## Conventions
 

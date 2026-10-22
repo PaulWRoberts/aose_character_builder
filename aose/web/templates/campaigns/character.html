@@ -1,0 +1,3 @@
+{% extends "campaigns/base.html" %}
+{% block title %}{{ character.name }} — Campaign sheet{% endblock %}
+{% block campaign_content %}<header class="campaign-heading"><h1>{{ character.name }}</h1><div class="campaign-actions"><a class="btn" href="/campaigns/{{ campaign_id }}">Back to roster</a><a class="btn" href="/campaigns/{{ campaign_id }}/characters/{{ assignment_id }}?print=1" target="_blank">Print view</a></div><p>Campaign sheet. Personal notes are private to the owner.</p></header><iframe class="campaign-sheet-frame" title="{{ character.name }} read-only character sheet" srcdoc="{{ sheet_html }}"></iframe>{% endblock %}

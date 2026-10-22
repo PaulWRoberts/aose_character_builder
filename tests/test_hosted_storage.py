@@ -1,0 +1,375 @@
+"""Hosted persistence must never fall back to an owner's legacy JSON files."""
+from pathlib import Path
+import uuid
+import sqlite3
+from concurrent.futures import ThreadPoolExecutor
+from threading import Barrier
+
+import pytest
+from fastapi.testclient import TestClient
+
+from aose.characters import shares
+from aose.characters.storage import delete_character, list_character_ids, load_character, save_character
+
+
+def _repository(tmp_path, uid="alice"):
+    from aose.characters.database import Database, HostedCharacters
+    return Database(tmp_path / "aose.sqlite3"), uid, HostedCharacters
+
+
+def _example():
+    examples = Path(__file__).parent.parent / "examples"
+    return load_character(sorted(examples.glob("*.json"))[0].stem, examples)
+
+
+def test_owners_can_reuse_slug_without_sharing_identity_or_state(tmp_path):
+    db, _, handle = _repository(tmp_path)
+    alice, bob = handle(db, "alice"), handle(db, "bob")
+    save_character("hero", _example(), alice)
+    other = _example()
+    other.name = "Bob's hero"
+    save_character("hero", other, bob)
+    assert load_character("hero", alice).name != "Bob's hero"
+    assert load_character("hero", bob).name == "Bob's hero"
+    with db.connect() as conn:
+        rows = conn.execute("SELECT id FROM characters").fetchall()
+    assert len({uuid.UUID(row["id"]) for row in rows}) == 2
+    with pytest.raises(FileNotFoundError):
+        load_character("missing", alice)
+
+
+def test_nested_storage_writes_roll_back_with_the_unit_of_work(tmp_path):
+    db, _, handle = _repository(tmp_path)
+    owner = handle(db, "alice")
+    with pytest.raises(RuntimeError):
+        with db.transaction() as conn:
+            save_character("hero", _example(), owner)
+            with db.transaction() as nested:
+                assert conn is nested
+                assert load_character("hero", owner).name
+            raise RuntimeError("abort")
+    assert list_character_ids(owner) == []
+
+
+def test_revisions_increment_and_slug_reuse_does_not_revive_a_share(tmp_path):
+    db, _, handle = _repository(tmp_path)
+    owner = handle(db, "alice")
+    save_character("hero", _example(), owner)
+    token = shares.mint(db, "alice", "hero")
+    with db.connect() as conn:
+        old = dict(conn.execute("SELECT * FROM characters").fetchone())
+    changed = load_character("hero", owner)
+    changed.name = "Updated"
+    save_character("hero", changed, owner)
+    with db.connect() as conn:
+        assert conn.execute("SELECT revision FROM characters").fetchone()[0] == old["revision"] + 1
+    delete_character("hero", owner)
+    save_character("hero", _example(), owner)
+    assert shares.resolve(db, token) is None
+    with db.connect() as conn:
+        assert conn.execute("SELECT id FROM characters").fetchone()[0] != old["id"]
+
+
+def test_hosted_login_seeds_database_once_even_when_legacy_files_exist(tmp_path):
+    from tests.test_share_routes import _make
+    legacy = tmp_path / "users/uid-alice/characters"
+    save_character("legacy", _example(), legacy)
+    app, client = _make(tmp_path)
+    client.post("/login/session", json={"idToken": "tok-alice"})
+    from aose.characters.database import HostedCharacters
+    owner = HostedCharacters(app.state.database, "uid-alice")
+    ids = list_character_ids(owner)
+    assert ids and "legacy" not in ids
+    for slug in ids:
+        delete_character(slug, owner)
+    client.get("/")
+    client.post("/login/session", json={"idToken": "tok-alice"})
+    assert list_character_ids(owner) == []
+    assert (legacy / "legacy.json").exists()
+    assert list(legacy.glob("*.json")) == [legacy / "legacy.json"]
+
+
+def test_owner_forms_reject_missing_or_stale_revision_and_keep_current_state(tmp_path):
+    from tests.test_share_routes import _make
+    from aose.characters.database import HostedCharacters
+    app, client = _make(tmp_path)
+    client.post("/login/session", json={"idToken": "tok-alice"})
+    owner = HostedCharacters(app.state.database, "uid-alice")
+    slug = list_character_ids(owner)[0]
+    page = client.get(f"/character/{slug}")
+    assert 'name="revision" value="1"' in page.text
+    identity = owner.row(slug)["id"]
+    assert f'name="character_identity" value="{identity}"' in page.text
+    url = f"/character/{slug}/gold"
+    assert client.post(url, data={"amount": "5"}, follow_redirects=False).status_code == 409
+    assert client.post(url, data={"amount": "5", "revision": "1"}, follow_redirects=False).status_code == 409
+    assert client.post(url, data={"amount": "5", "revision": "1", "character_identity": identity}, follow_redirects=False).status_code == 303
+    current = load_character(slug, owner).model_dump()
+    assert client.post(url, data={"amount": "100", "revision": "1", "character_identity": identity}, follow_redirects=False).status_code == 409
+    assert load_character(slug, owner).model_dump() == current
+    assert 'name="revision" value="2"' in client.get(f"/character/{slug}").text
+
+
+def test_public_share_uses_database_and_portable_export_omits_hosted_identity(tmp_path):
+    from tests.test_share_routes import _make
+    from aose.characters.database import HostedCharacters
+    app, client = _make(tmp_path)
+    client.post("/login/session", json={"idToken": "tok-alice"})
+    owner = HostedCharacters(app.state.database, "uid-alice")
+    slug = list_character_ids(owner)[0]
+    token = shares.mint(app.state.database, "uid-alice", slug)
+    public = TestClient(app).get(f"/share/{token}")
+    assert public.status_code == 200
+    assert "<form" not in public.text
+    exported = client.get(f"/character/{slug}/export").json()
+    assert "revision" not in exported and "owner_uid" not in exported
+    imported = client.post("/import", files={"file": ("hero.json", __import__("json").dumps(exported))}, follow_redirects=False)
+    assert imported.status_code == 303
+    assert len(list_character_ids(owner)) == 2
+
+
+def test_existing_user_workspace_resolution_does_not_need_a_write_lock(tmp_path):
+    from aose.web.auth.workspace import seed_user_workspace
+    db, _, handle = _repository(tmp_path)
+    owner = handle(db, "alice")
+    base = tmp_path / "users/alice"
+    seed_user_workspace(base, owner, None)
+    # Another request may be awaiting its body while holding its write lock.
+    with sqlite3.connect(db.path) as writer:
+        writer.execute("BEGIN IMMEDIATE")
+        seed_user_workspace(base, owner, None)
+
+
+def test_owner_post_rolls_back_writes_when_the_handler_fails(tmp_path):
+    from tests.test_share_routes import _make
+    from aose.characters.database import HostedCharacters
+    from fastapi import Request
+    app, client = _make(tmp_path)
+    client.post("/login/session", json={"idToken": "tok-alice"})
+    owner = HostedCharacters(app.state.database, "uid-alice")
+    slug = list_character_ids(owner)[0]
+    before = load_character(slug, owner).model_dump()
+
+    @app.post("/character/{character_id}/failing-change")
+    async def failing_change(request: Request, character_id: str):
+        spec = load_character(character_id, request.state.characters_dir)
+        spec.name = "Must roll back"
+        save_character(character_id, spec, request.state.characters_dir)
+        raise RuntimeError("failed after write")
+
+    with pytest.raises(RuntimeError, match="failed after write"):
+        client.post(f"/character/{slug}/failing-change", data={"revision": 1, "character_identity": owner.row(slug)["id"]})
+    assert load_character(slug, owner).model_dump() == before
+    assert owner.revision(slug) == 1
+
+
+def test_share_read_cannot_follow_a_slug_reused_during_resolution(tmp_path, monkeypatch):
+    from tests.test_share_routes import _make
+    from aose.characters.database import HostedCharacters
+    app, client = _make(tmp_path)
+    client.post("/login/session", json={"idToken": "tok-alice"})
+    owner = HostedCharacters(app.state.database, "uid-alice")
+    slug = list_character_ids(owner)[0]
+    token = shares.mint(app.state.database, "uid-alice", slug)
+    original_load = load_character
+
+    def race_after_identity_check(character_id, storage, **kwargs):
+        delete_character(character_id, storage)
+        spec = _example()
+        spec.name = "Private replacement"
+        save_character(character_id, spec, storage)
+        return original_load(character_id, storage, **kwargs)
+
+    # Simulate the dangerous gap between checking identity and loading by slug.
+    monkeypatch.setattr("aose.web.share_routes.load_character", race_after_identity_check)
+    response = TestClient(app).get(f"/share/{token}")
+    assert "Private replacement" not in response.text
+
+
+def test_form_revision_matches_the_character_that_was_rendered(tmp_path):
+    from tests.test_share_routes import _make
+    from aose.characters.database import HostedCharacters
+    from fastapi import Request
+    from fastapi.responses import HTMLResponse
+    app, client = _make(tmp_path)
+    client.post("/login/session", json={"idToken": "tok-alice"})
+    owner = HostedCharacters(app.state.database, "uid-alice")
+    slug = list_character_ids(owner)[0]
+
+    @app.get("/revision-race")
+    async def revision_race(request: Request):
+        displayed = load_character(slug, request.state.characters_dir)
+        # A referee edit lands after the owner sheet was assembled.
+        changed = displayed.model_copy(deep=True)
+        changed.name = "Newer state"
+        save_character(slug, changed, HostedCharacters(app.state.database, "uid-alice"))
+        return HTMLResponse(f'<h1>{displayed.name}</h1><form method="post" action="/character/{slug}/gold"></form>')
+
+    response = client.get("/revision-race")
+    assert 'name="revision" value="1"' in response.text
+    assert owner.revision(slug) == 2
+
+
+def test_old_owner_form_cannot_mutate_a_reimported_character_with_same_slug(tmp_path):
+    from tests.test_share_routes import _make
+    from aose.characters.database import HostedCharacters
+    app, client = _make(tmp_path)
+    client.post("/login/session", json={"idToken": "tok-alice"})
+    owner = HostedCharacters(app.state.database, "uid-alice")
+    slug = list_character_ids(owner)[0]
+    old_id = owner.row(slug)["id"]
+    old_spec = load_character(slug, owner)
+    delete_character(slug, owner)
+    save_character(slug, old_spec, owner)
+    response = client.post(f"/character/{slug}/gold", data={
+        "amount": 100, "revision": 1, "character_identity": old_id,
+    }, follow_redirects=False)
+    assert response.status_code == 409
+    assert load_character(slug, owner).model_dump() == old_spec.model_dump()
+
+
+def test_hosted_wizard_completion_writes_database_and_keeps_local_files_out(tmp_path):
+    from tests.test_share_routes import _make
+    from aose.characters.database import HostedCharacters
+    from aose.characters.drafts import save_draft
+    app, client = _make(tmp_path)
+    client.post("/login/session", json={"idToken": "tok-alice"})
+    drafts = tmp_path / "users/uid-alice/drafts"
+    save_draft("ready", {
+        "name": "New Hero", "race_id": "human", "class_id": "fighter",
+        "alignment": "law", "hp_roll": 5,
+        "abilities": {"STR": 12, "INT": 12, "WIS": 12, "DEX": 12, "CON": 12, "CHA": 12},
+    }, drafts)
+    response = client.post("/wizard/ready/finalize", follow_redirects=False)
+    assert response.status_code == 303
+    assert response.headers["location"] == "/character/new-hero"
+    owner = HostedCharacters(app.state.database, "uid-alice")
+    assert load_character("new-hero", owner).name == "New Hero"
+    assert not (drafts / "ready.json").exists()
+    assert not (tmp_path / "users/uid-alice/characters").exists()
+
+
+def _ready_hosted_draft(app, tmp_path, draft_id="ready"):
+    from aose.characters.drafts import save_draft
+    drafts = tmp_path / "users/uid-alice/drafts"
+    save_draft(draft_id, {
+        "name": "Finalize Hero", "race_id": "human", "class_id": "fighter",
+        "alignment": "law", "hp_roll": 5,
+        "abilities": {"STR": 12, "INT": 12, "WIS": 12, "DEX": 12, "CON": 12, "CHA": 12},
+    }, drafts)
+    return drafts / f"{draft_id}.json"
+
+
+def test_failed_hosted_finalize_commit_preserves_the_draft_for_retry(tmp_path):
+    from tests.test_share_routes import _make
+    from aose.characters.database import HostedCharacters
+    app, client = _make(tmp_path)
+    client.post("/login/session", json={"idToken": "tok-alice"})
+    draft_path = _ready_hosted_draft(app, tmp_path)
+    owner = HostedCharacters(app.state.database, "uid-alice")
+    with sqlite3.connect(app.state.database.path, isolation_level=None) as reader:
+        reader.execute("BEGIN")
+        reader.execute("SELECT * FROM characters").fetchall()
+        response = client.post("/wizard/ready/finalize", follow_redirects=False)
+        assert response.status_code == 503
+        assert draft_path.exists()
+        reader.rollback()
+    assert "finalize-hero" not in list_character_ids(owner)
+    retry = client.post("/wizard/ready/finalize", follow_redirects=False)
+    assert retry.status_code == 303
+    assert load_character("finalize-hero", owner).name == "Finalize Hero"
+    assert not draft_path.exists()
+
+
+def test_finalize_cleanup_failure_and_retries_never_duplicate_the_character(tmp_path, monkeypatch):
+    from tests.test_share_routes import _make
+    from aose.characters.database import HostedCharacters
+    from aose.characters.drafts import delete_draft
+    app, client = _make(tmp_path)
+    client.post("/login/session", json={"idToken": "tok-alice"})
+    draft_path = _ready_hosted_draft(app, tmp_path)
+    owner = HostedCharacters(app.state.database, "uid-alice")
+
+    def blocked_cleanup(*args):
+        raise PermissionError("draft file temporarily locked")
+
+    monkeypatch.setattr("aose.web.wizard.delete_draft", blocked_cleanup)
+    first = client.post("/wizard/ready/finalize", follow_redirects=False)
+    assert first.status_code == 303
+    assert draft_path.exists()
+    assert "finalize-hero" in list_character_ids(owner)
+    monkeypatch.setattr("aose.web.wizard.delete_draft", delete_draft)
+    second = client.post("/wizard/ready/finalize", follow_redirects=False)
+    assert second.status_code == 303
+    assert second.headers["location"] == first.headers["location"]
+    assert list_character_ids(owner).count("finalize-hero") == 1
+    assert "finalize-hero-2" not in list_character_ids(owner)
+    assert not draft_path.exists()
+    # A retry arriving after successful cleanup is idempotent as well.
+    assert client.post("/wizard/ready/finalize", follow_redirects=False).headers["location"] == first.headers["location"]
+
+
+def test_nested_rollback_discards_only_its_post_commit_cleanup(tmp_path):
+    db, _, _ = _repository(tmp_path)
+    ran = []
+    with db.transaction():
+        db.after_commit(lambda: ran.append("outer"))
+        with pytest.raises(RuntimeError):
+            with db.transaction():
+                db.after_commit(lambda: ran.append("rolled back"))
+                raise RuntimeError("cancel nested operation")
+        assert ran == []
+    assert ran == ["outer"]
+
+
+def test_finalize_retry_never_targets_a_reimported_character(tmp_path, monkeypatch):
+    from tests.test_share_routes import _make
+    from aose.characters.database import HostedCharacters
+    app, client = _make(tmp_path)
+    client.post("/login/session", json={"idToken": "tok-alice"})
+    _ready_hosted_draft(app, tmp_path)
+    owner = HostedCharacters(app.state.database, "uid-alice")
+    monkeypatch.setattr("aose.web.wizard.delete_draft", lambda *args: None)
+    assert client.post("/wizard/ready/finalize", follow_redirects=False).status_code == 303
+    delete_character("finalize-hero", owner)
+    replacement = _example()
+    replacement.name = "Private replacement"
+    save_character("finalize-hero", replacement, owner)
+    response = client.post("/wizard/ready/finalize", follow_redirects=False)
+    assert response.status_code == 409
+    assert load_character("finalize-hero", owner).name == "Private replacement"
+    assert "finalize-hero-2" not in list_character_ids(owner)
+
+
+def test_new_hosted_draft_cannot_reuse_a_completed_draft_id(tmp_path, monkeypatch):
+    from tests.test_share_routes import _make
+    app, client = _make(tmp_path)
+    client.post("/login/session", json={"idToken": "tok-alice"})
+    _ready_hosted_draft(app, tmp_path)
+    assert client.post("/wizard/ready/finalize", follow_redirects=False).status_code == 303
+    ids = iter(["ready", "fresh"])
+    monkeypatch.setattr("aose.web.wizard.new_draft_id", lambda: next(ids))
+    response = client.get("/wizard/new", follow_redirects=False)
+    assert response.headers["location"] == "/wizard/fresh/rules"
+    assert not (tmp_path / "users/uid-alice/drafts/ready.json").exists()
+
+
+def test_concurrent_owner_forms_serialize_before_revision_validation(tmp_path):
+    from tests.test_share_routes import _make, _owner_form
+    from aose.characters.database import HostedCharacters
+    app, client = _make(tmp_path)
+    client.post("/login/session", json={"idToken": "tok-alice"})
+    owner = HostedCharacters(app.state.database, "uid-alice")
+    slug = list_character_ids(owner)[0]
+    form = _owner_form(app, slug, amount=5)
+    barrier = Barrier(2)
+
+    def submit():
+        competing = TestClient(app, cookies=dict(client.cookies))
+        barrier.wait()
+        return competing.post(f"/character/{slug}/gold", data=form, follow_redirects=False).status_code
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        statuses = list(pool.map(lambda _: submit(), range(2)))
+    assert sorted(statuses) == [303, 409]
+    assert owner.revision(slug) == 2

@@ -1,0 +1,50 @@
+.campaign-shell{max-width:1160px;margin:0 auto;color:var(--ink);font-family:var(--body)}
+.campaign-shell a{color:var(--ink);text-underline-offset:3px}
+.campaign-nav,.campaign-actions,.campaign-inline{display:flex;flex-wrap:wrap;align-items:end;gap:var(--gap)}
+.campaign-nav{font:500 14px var(--display);letter-spacing:.04em;gap:24px;margin-bottom:24px}
+.campaign-heading{border-bottom:3px solid var(--ink);margin-bottom:24px;padding-bottom:16px}
+.campaign-heading h1{font:600 clamp(30px,5vw,48px) var(--display);line-height:1.1;margin:0 0 12px}
+.campaign-heading p{max-width:75ch;margin:8px 0;font-size:14px;line-height:1.6}
+.campaign-shell .group{margin-bottom:var(--gap);background:var(--sheet)}
+.campaign-shell .bar .meta{margin-left:auto;font-size:12px;font-weight:400}
+.campaign-shell .bar{display:flex;justify-content:space-between;gap:var(--gap)}
+.campaign-shell .gbody{padding:16px}
+.campaign-columns{display:grid;grid-template-columns:1fr 1fr;gap:var(--gap);align-items:start}
+.campaign-form{display:grid;gap:var(--gap);max-width:75ch}
+.campaign-form label,.campaign-inline label,.campaign-coin-fields label{display:grid;gap:5px;font:500 13px var(--display);letter-spacing:.04em}
+.campaign-form input,.campaign-form select,.campaign-form textarea{width:100%;box-sizing:border-box;min-width:0}
+.campaign-form .campaign-check{display:flex;align-items:center;font:400 15px var(--body);letter-spacing:0}
+.campaign-check input{width:auto;accent-color:var(--ink)}
+.campaign-form .btn{justify-self:start}
+.campaign-shell .campaign-meta{font:400 12px/1.6 var(--body);color:var(--gray);max-width:75ch}
+.campaign-list{list-style:none;margin:0 0 var(--gap);padding:0}
+.campaign-list li{padding:12px 0;border-bottom:1px solid var(--hair);display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:var(--gap)}
+.campaign-list li:last-child{border-bottom:0}
+.campaign-shell table{width:100%;border-collapse:collapse;font-size:13px}
+.campaign-shell caption{text-align:left;margin-bottom:8px;font:500 13px var(--display)}
+.campaign-shell th{text-align:left;font:600 12px var(--display);letter-spacing:.06em;background:var(--box-sunk)}
+.campaign-shell th,.campaign-shell td{padding:10px 8px;border-bottom:1px solid var(--hair);vertical-align:top}
+.campaign-shell td:not(:first-child){font-variant-numeric:tabular-nums}
+.campaign-roster td:nth-child(3){min-width:200px}
+.campaign-roster td:nth-child(4){min-width:180px}
+.campaign-table-wrap{overflow:auto}
+.campaign-hp{font:600 24px var(--display)}
+.campaign-inline{margin-top:8px;margin-bottom:8px;gap:8px}
+.campaign-inline input[type=number]{width:80px}
+.campaign-shell h2{font:600 19px var(--display);margin:20px 0 8px}
+.campaign-shell .btn{line-height:1.5;min-height:28px}
+.campaign-notice{border-left:4px solid var(--stamp);padding:var(--gap);background:var(--box-sunk)}
+.campaign-sheet-frame{width:100%;height:80vh;border:1px solid var(--hair);background:var(--box)}
+.campaign-coin-fields{display:grid;grid-template-columns:repeat(5,minmax(45px,1fr));gap:8px;max-width:480px}
+.campaign-coin-fields input{width:100%;min-width:0;box-sizing:border-box}
+.campaign-grant{border:1px solid var(--hair);margin:0 0 var(--gap);padding:var(--gap)}
+.campaign-grant legend{font:600 14px var(--display);padding:0 5px}
+.campaign-grant small{font:400 12px/1.5 var(--body);color:var(--gray)}
+.campaign-spell-catalog{max-height:240px;overflow:auto}
+.campaign-spell-catalog dl{display:grid;grid-template-columns:1fr 1fr;font-size:12px;gap:8px;margin:0}
+.instance-id{display:block;color:var(--gray);overflow-wrap:anywhere;font-size:10px}
+.campaign-item-detail{display:block;font-size:12px;margin-top:5px}
+.campaign-shell [hidden]{display:none!important}
+.campaign-shell :focus-visible{outline:2px solid var(--stamp);outline-offset:3px}
+@media(max-width:760px){.campaign-columns{grid-template-columns:1fr}.campaign-shell .gbody{padding:12px}.campaign-nav{gap:16px}.campaign-shell th,.campaign-shell td{padding:8px 5px}.campaign-heading h1{font-size:32px}.campaign-sheet-frame{height:75vh}}
+@media print{.campaign-nav,.campaign-actions,.campaign-shell form{display:none}.campaign-shell .group{break-inside:avoid}.campaign-shell .scroll{max-height:none;overflow:visible}}

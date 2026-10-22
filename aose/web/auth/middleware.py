@@ -1,9 +1,16 @@
 from __future__ import annotations
 
+from contextlib import asynccontextmanager
+from html import unescape
+import re
+import sqlite3
+
+from starlette.concurrency import run_in_threadpool
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
-from starlette.responses import RedirectResponse, Response
+from starlette.responses import JSONResponse, RedirectResponse, Response
 
+from aose.characters.storage import CharacterRulesConflict
 from aose.web.auth.workspace import resolve_workspace
 
 _PUBLIC_PREFIXES = ("/login", "/logout", "/static", "/healthz", "/robots.txt", "/share")
@@ -12,6 +19,83 @@ _PUBLIC_PREFIXES = ("/login", "/logout", "/static", "/healthz", "/robots.txt", "
 def _is_public(path: str) -> bool:
     return any(path == p or path.startswith(p + "/")
                for p in _PUBLIC_PREFIXES)
+
+
+@asynccontextmanager
+async def _mutation(database):
+    # Acquire the write lock away from the event loop: a second request must
+    # never block the first request while it is awaiting its body or renderer.
+    with database.connect() as conn:
+        await run_in_threadpool(conn.execute, "BEGIN IMMEDIATE")
+        try:
+            yield conn
+        except BaseException:
+            conn.rollback()
+            raise
+        else:
+            conn.commit()
+
+
+_CHARACTER_PATH = re.compile(r"^/character/([^/]+)(?:/|$)")
+_FORM = re.compile(r"<form\b[^>]*>", re.IGNORECASE)
+_ACTION = re.compile(r"\baction\s*=\s*([\"'])(.*?)\1", re.IGNORECASE)
+_POST = re.compile(r"\bmethod\s*=\s*([\"'])post\1", re.IGNORECASE)
+
+
+async def _owner_response(request, call_next):
+    owner = request.state.characters_dir
+    match = _CHARACTER_PATH.match(request.url.path)
+    if request.method == "POST" and match:
+        try:
+            row = owner.row(match[1])
+        except FileNotFoundError:
+            return JSONResponse({"detail": "Character not found"}, status_code=404)
+        # Cache bytes first so downstream Form parameters can still read them.
+        await request.body()
+        form = await request.form()
+        try:
+            expected = int(form.get("revision", ""))
+        except (ValueError, TypeError):
+            expected = None
+        if expected != row["revision"] or form.get("character_identity") != row["id"]:
+            return JSONResponse({"detail": "This character has changed. Refresh and try again."}, status_code=409)
+
+    response = await call_next(request)
+    response.headers["Cache-Control"] = "private, no-store"
+    if "text/html" not in response.headers.get("content-type", ""):
+        return response
+    # Templates can share arbitrary owner forms. Add versions at one boundary
+    # so sheet drawers and future forms cannot omit one. Use the revision read
+    # with the displayed spec, even if another writer commits before rendering.
+    body = b"".join([chunk async for chunk in response.body_iterator])
+    versions = {}
+
+    def versioned_form(found):
+        opening = found.group(0)
+        if not _POST.search(opening):
+            return opening
+        action = _ACTION.search(opening)
+        target = _CHARACTER_PATH.match(unescape(action[2])) if action else None
+        if not target:
+            return opening
+        slug = target[1]
+        if slug not in versions:
+            try:
+                if slug in owner.loaded_revisions:
+                    versions[slug] = (owner.loaded_identities[slug], owner.loaded_revisions[slug])
+                else:
+                    row = owner.row(slug)
+                    versions[slug] = (row["id"], row["revision"])
+            except FileNotFoundError:
+                return opening
+        identity, revision = versions[slug]
+        return (opening + f'<input type="hidden" name="revision" value="{revision}">'
+                + f'<input type="hidden" name="character_identity" value="{identity}">')
+
+    rendered = _FORM.sub(versioned_form, body.decode("utf-8")).encode("utf-8")
+    headers = dict(response.headers)
+    headers.pop("content-length", None)
+    return Response(rendered, status_code=response.status_code, headers=headers, background=response.background)
 
 
 class WorkspaceAuthMiddleware(BaseHTTPMiddleware):
@@ -26,6 +110,19 @@ class WorkspaceAuthMiddleware(BaseHTTPMiddleware):
         config = getattr(request.app.state, "auth_config", None)
         is_public = _is_public(request.url.path)
 
+        if config is not None and is_public and request.method == "POST" and request.url.path == "/login/session":
+            # First login seeds hosted characters; use the same nonblocking
+            # write boundary as authenticated routes.
+            try:
+                async with _mutation(request.app.state.database) as conn:
+                    response = await call_next(request)
+                    if response.status_code >= 400:
+                        conn.rollback()
+                    return response
+            except sqlite3.OperationalError as exc:
+                if "locked" not in str(exc).lower() and "busy" not in str(exc).lower():
+                    raise
+                return JSONResponse({"detail": "Storage is busy. Please try again."}, status_code=503)
         if config is not None and not is_public:
             uid = request.session.get("uid") if "session" in request.scope else None
             if not uid:
@@ -39,5 +136,26 @@ class WorkspaceAuthMiddleware(BaseHTTPMiddleware):
             request.state.drafts_dir = ws.drafts_dir
             request.state.settings_path = ws.settings_path
 
-        response: Response = await call_next(request)
-        return response
+        if config is not None and not is_public:
+            try:
+                if request.method == "POST":
+                    async with _mutation(request.app.state.database) as conn:
+                        response = await _owner_response(request, call_next)
+                        if response.status_code >= 400:
+                            conn.rollback()
+                        return response
+                return await _owner_response(request, call_next)
+            except CharacterRulesConflict as exc:
+                return JSONResponse({"detail": str(exc)}, status_code=409,
+                                    headers={"Cache-Control": "private, no-store"})
+            except ValueError as exc:
+                from aose.campaigns.content import CampaignContentError
+                if not isinstance(exc, CampaignContentError):
+                    raise
+                return JSONResponse({"detail": str(exc)}, status_code=403,
+                                    headers={"Cache-Control": "private, no-store"})
+            except sqlite3.OperationalError as exc:
+                if "locked" not in str(exc).lower() and "busy" not in str(exc).lower():
+                    raise
+                return JSONResponse({"detail": "Storage is busy. Please try again."}, status_code=503)
+        return await call_next(request)

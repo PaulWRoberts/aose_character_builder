@@ -1,6 +1,8 @@
 from pathlib import Path
 
 from fastapi.testclient import TestClient
+from aose.characters.database import HostedCharacters
+from aose.characters.storage import delete_character, list_character_ids, load_character, save_character
 
 from aose.web.app import create_app
 from aose.web.auth.config import AuthConfig
@@ -89,9 +91,14 @@ def _alice_with_a_character(tmp_path):
     client plus one of her character ids."""
     app, client = _make(tmp_path)
     client.post("/login/session", json={"idToken": "tok-alice"})
-    cids = sorted(p.stem for p in (tmp_path / "users/uid-alice/characters").glob("*.json"))
+    cids = list_character_ids(HostedCharacters(app.state.database, "uid-alice"))
     assert cids, "login should have seeded example characters"
     return app, client, cids[0]
+
+
+def _owner_form(app, cid, uid="uid-alice", **fields):
+    row = HostedCharacters(app.state.database, uid).row(cid)
+    return {"revision": row["revision"], "character_identity": row["id"], **fields}
 
 
 def test_unknown_token_is_404(tmp_path):
@@ -140,7 +147,7 @@ def test_link_to_a_deleted_character_404s_and_self_heals(tmp_path):
 
     app, _, cid = _alice_with_a_character(tmp_path)
     token = shares.mint(app.state.shares_path, "uid-alice", cid)
-    (tmp_path / f"users/uid-alice/characters/{cid}.json").unlink()
+    delete_character(cid, HostedCharacters(app.state.database, "uid-alice"))
 
     assert TestClient(app).get(f"/share/{token}").status_code == 404
     assert shares.resolve(app.state.shares_path, token) is None
@@ -198,7 +205,7 @@ def test_sharing_is_inert_when_auth_is_off(tmp_path):
 
 def test_deleting_a_never_shared_character_does_not_error(tmp_path):
     app, client, cid = _alice_with_a_character(tmp_path)
-    assert client.post(f"/character/{cid}/delete", follow_redirects=False).status_code == 303
+    assert client.post(f"/character/{cid}/delete", data=_owner_form(app, cid), follow_redirects=False).status_code == 303
 
 
 def test_a_link_holder_cannot_reach_the_owners_character_routes(tmp_path):
@@ -220,14 +227,14 @@ def test_another_signed_in_user_cannot_read_or_write_the_owners_character(tmp_pa
 
     app, _, cid = _alice_with_a_character(tmp_path)
     shares.mint(app.state.shares_path, "uid-alice", cid)
-    alice_file = tmp_path / f"users/uid-alice/characters/{cid}.json"
-    before = alice_file.read_text(encoding="utf-8")
+    owner = HostedCharacters(app.state.database, "uid-alice")
+    before = load_character(cid, owner).model_dump()
 
     bob = TestClient(app)
     bob.post("/login/session", json={"idToken": "tok-bob"})
-    bob.post(f"/character/{cid}/xp", data={"amount": "5000"})
+    bob.post(f"/character/{cid}/xp", data=_owner_form(app, cid, "uid-bob", amount="5000"))
 
-    assert alice_file.read_text(encoding="utf-8") == before
+    assert load_character(cid, owner).model_dump() == before
 
 
 def test_bob_cannot_revoke_alices_share(tmp_path):
@@ -238,7 +245,7 @@ def test_bob_cannot_revoke_alices_share(tmp_path):
 
     bob = TestClient(app)
     bob.post("/login/session", json={"idToken": "tok-bob"})
-    bob.post(f"/character/{cid}/share/disable")
+    bob.post(f"/character/{cid}/share/disable", data=_owner_form(app, cid, "uid-bob"))
 
     assert shares.resolve(app.state.shares_path, token) is not None
 
@@ -249,7 +256,7 @@ def test_deleting_a_character_revokes_its_share(tmp_path):
     app, client, cid = _alice_with_a_character(tmp_path)
     token = shares.mint(app.state.shares_path, "uid-alice", cid)
 
-    client.post(f"/character/{cid}/delete")
+    client.post(f"/character/{cid}/delete", data=_owner_form(app, cid))
 
     assert shares.resolve(app.state.shares_path, token) is None
     assert TestClient(app).get(f"/share/{token}").status_code == 404
@@ -258,13 +265,13 @@ def test_deleting_a_character_revokes_its_share(tmp_path):
 def test_enable_then_view_then_disable_round_trip(tmp_path):
     app, client, cid = _alice_with_a_character(tmp_path)
 
-    client.post(f"/character/{cid}/share/enable")
+    client.post(f"/character/{cid}/share/enable", data=_owner_form(app, cid))
     from aose.characters import shares
     token = shares.token_for(app.state.shares_path, "uid-alice", cid)
     assert token
 
     assert TestClient(app).get(f"/share/{token}").status_code == 200
-    client.post(f"/character/{cid}/share/disable")
+    client.post(f"/character/{cid}/share/disable", data=_owner_form(app, cid))
     assert TestClient(app).get(f"/share/{token}").status_code == 404
 
 
@@ -272,9 +279,9 @@ def test_enabling_twice_keeps_the_same_url(tmp_path):
     from aose.characters import shares
 
     app, client, cid = _alice_with_a_character(tmp_path)
-    client.post(f"/character/{cid}/share/enable")
+    client.post(f"/character/{cid}/share/enable", data=_owner_form(app, cid))
     first = shares.token_for(app.state.shares_path, "uid-alice", cid)
-    client.post(f"/character/{cid}/share/enable")
+    client.post(f"/character/{cid}/share/enable", data=_owner_form(app, cid))
     assert shares.token_for(app.state.shares_path, "uid-alice", cid) == first
 
 
@@ -325,12 +332,12 @@ def test_index_badges_only_the_shared_character(tmp_path):
     app, client, cid = _alice_with_a_character(tmp_path)
     # examples/ ships a single character, so make a second one to prove the
     # badge is scoped to the shared character rather than painted on every row.
-    chars = tmp_path / "users/uid-alice/characters"
-    (chars / "second.json").write_bytes((chars / f"{cid}.json").read_bytes())
+    chars = HostedCharacters(app.state.database, "uid-alice")
+    save_character("second", load_character(cid, chars), chars)
     shares.mint(app.state.shares_path, "uid-alice", cid)
 
     body = client.get("/").text
-    assert len(list(chars.glob("*.json"))) == 2
+    assert len(list_character_ids(chars)) == 2
     assert body.count("char-shared") == 1
 
 

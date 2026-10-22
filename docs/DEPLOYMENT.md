@@ -206,8 +206,8 @@ machine get confirmed for real:
    ```bash
    docker compose logs -f app | grep "sign-in rejected"
    ```
-3. Confirm the character list loads with the seeded example characters —
-   this confirms the per-user workspace was created under
+3. Confirm the character list loads with seeded examples. Hosted characters
+   live in `deploy/data/aose.sqlite3`; per-user drafts/settings remain under
    `deploy/data/users/<uid>/`.
 4. Confirm no-index headers are present:
 
@@ -221,6 +221,13 @@ machine get confirmed for real:
 
 ## 11. Updating
 
+Campaign management uses a fresh hosted SQLite store. Existing hosted character
+JSON and `shares.json` are left untouched but are not imported or read as a
+fallback; old public links are inactive. New logins seed examples once per user
+in the database. Local auth-off JSON characters are unaffected. Export/import
+remains the portable character format, without campaign membership or share
+tokens. Campaigns are available only with `AOSE_AUTH=1`.
+
 No registry, no CI — the box builds from its own checkout:
 
 ```bash
@@ -231,8 +238,13 @@ docker compose up -d --build
 
 ## 12. Backups
 
-`deploy/backup.sh` tars `deploy/data/` nightly, keeps 14 days locally, and
-optionally copies to S3. Install the cron job:
+`deploy/backup.sh` archives `deploy/data/` nightly, keeps 14 days locally, and
+optionally copies to S3. `backup_state.py` first uses SQLite's online backup
+facility and checks the resulting snapshot. The tarball includes that complete
+`data/aose.sqlite3` snapshot and other state files; live database/WAL/SHM/journal
+files are excluded. The helper needs host Python 3.10+ with sqlite3 (no external
+packages); set `AOSE_BACKUP_PYTHON` to its executable if it is not `python3`.
+Install the cron job:
 
 ```bash
 crontab -e
@@ -247,10 +259,12 @@ To also copy off-instance, set `AOSE_BACKUP_S3=s3://your-bucket/aose` in
 that bucket. The AWS CLI must be installed (`sudo apt-get install -y
 awscli`).
 
-**Restoring** (stop the stack first):
+**Restoring** (stop the stack first, preserve the previous state separately,
+and extract into a clean directory so stale database sidecars cannot survive):
 
 ```bash
 docker compose down
+mv deploy/data deploy/data-before-restore
 tar -xzf /srv/aose/backups/aose-<timestamp>.tar.gz -C deploy/
 docker compose up -d
 ```

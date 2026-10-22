@@ -114,6 +114,22 @@ def _set_gold(spec, amount: int) -> None:
 templates = make_templates(str(TEMPLATES_DIR))
 
 
+def _campaign_assignments(request):
+    """Owner-only assignment labels for the character index and sheet."""
+    uid = current_uid(request)
+    if uid is None:
+        return {}
+    from aose.campaigns.service import CampaignService
+    CampaignService(request.app.state.database)
+    with request.app.state.database.connect() as conn:
+        rows = conn.execute(
+            'SELECT ch.slug,a.id,a.campaign_id,a.peer_shared,c.name,c.ruleset AS campaign_ruleset FROM assignments a '
+            'JOIN characters ch ON ch.id=a.character_id JOIN campaigns c ON c.id=a.campaign_id '
+            "WHERE ch.owner_uid=? AND c.status='active'", (uid,),
+        ).fetchall()
+    return {r['slug']: dict(r) for r in rows}
+
+
 def _enchant_choices(game_data, ruleset=None):
     """Picker data: each enchantment with its compatible base items, sorted by kind then id."""
     from aose.engine.enchant import compatible_bases
@@ -170,8 +186,16 @@ async def index(request: Request):
     characters = _character_summaries(
         request.state.characters_dir, request.app.state.game_data, shared_ids
     )
+    assignments = _campaign_assignments(request)
+    for character in characters:
+        character['campaign_assignment'] = assignments.get(character['id'])
+    if uid is not None:
+        from aose.web.campaign_routes import csrf_token
+        campaign_csrf = csrf_token(request)
+    else:
+        campaign_csrf = None
     return templates.TemplateResponse(
-        request, "index.html", {"characters": characters}
+        request, "index.html", {"characters": characters, "campaign_csrf": campaign_csrf}
     )
 
 
@@ -185,6 +209,28 @@ async def character_sheet(request: Request, character_id: str):
         raise HTTPException(status_code=404, detail=f"Character '{character_id}' not found")
     game_data = request.app.state.game_data
     sheet = build_sheet(spec, game_data)
+    campaign_assignment = _campaign_assignments(request).get(character_id)
+    if campaign_assignment:
+        from aose.models import RuleSet
+        policy = RuleSet.model_validate_json(campaign_assignment['campaign_ruleset'])
+        # Effective rules keep prior choices playable. New-choice pickers use
+        # the GM's canonical policy; the repository independently enforces it.
+        groups = {group.id: group for entry in spec.classes
+                  for group in game_data.classes[entry.class_id].feature_choices}
+        sheet.level_choices = [cap for cap in sheet.level_choices
+            if (cap.kind != 'proficiency' or policy.weapon_proficiency)
+            and (cap.kind != 'talent' or not groups.get(cap.group_id)
+                 or not groups[cap.group_id].requires_rule
+                 or getattr(policy, groups[cap.group_id].requires_rule, False))]
+        for group_id, options in sheet.talent_options.items():
+            group = groups.get(group_id)
+            if group is not None:
+                allowed = {option.id for option in group.options
+                           if not (option.excluded_when_rule and getattr(policy, option.excluded_when_rule, False))}
+                sheet.talent_options[group_id] = [option for option in options if option['id'] in allowed]
+        for block in sheet.spells:
+            if not policy.cantrips:
+                block.learnable = [spell for spell in block.learnable if spell.level != 0]
     uid = current_uid(request)
     share_token = (
         shares.token_for(request.app.state.shares_path, uid, character_id)
@@ -200,6 +246,7 @@ async def character_sheet(request: Request, character_id: str):
             "character_id": character_id,
             "sharing_available": uid is not None,
             "share_token": share_token,
+            "campaign_assignment": campaign_assignment,
             # Equipment partial context (sheet-side: no starting-gold reroll).
             "gold": _get_gold(spec),
             "gold_locked": True,

@@ -1,0 +1,274 @@
+"""Campaign HTTP boundaries, including the complete referee/player flow."""
+import re
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+
+from aose.web.app import create_app
+from aose.web.auth.config import AuthConfig
+from aose.web.auth.verify import FakeVerifier, VerifiedUser
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+@pytest.fixture
+def hosted(tmp_path):
+    whitelist = tmp_path / 'whitelist.txt'
+    whitelist.write_text('alice@example.org\nbob@example.org\neve@example.org', encoding='utf-8')
+    cfg = AuthConfig(session_secret='campaign-http-tests', whitelist_path=whitelist,
+                     users_root=tmp_path / 'users', firebase_project_id='demo',
+                     firebase_api_key='k', firebase_auth_domain='demo.firebaseapp.com',
+                     use_emulator=True, emulator_host='localhost:9099', cookie_secure=False)
+    tokens = {name: VerifiedUser(uid=f'uid-{name}', email=f'{name}@example.org', email_verified=True)
+              for name in ('alice', 'bob', 'eve')}
+    app = create_app(data_dir=ROOT / 'data', auth_config=cfg,
+                     auth_verifier=FakeVerifier(tokens), examples_dir=ROOT / 'examples')
+    clients = {name: TestClient(app, follow_redirects=False) for name in tokens}
+    for name, client in clients.items():
+        assert client.post('/login/session', json={'idToken': name}).status_code == 200
+    return app, clients
+
+
+def csrf(client, url='/campaigns'):
+    response = client.get(url)
+    assert response.status_code == 200, response.text
+    return re.search(r'name="csrf" value="([^"]+)"', response.text).group(1)
+
+
+def create_campaign(client):
+    response = client.post('/campaigns', data={'csrf': csrf(client), 'name': 'The Black March',
+                                              'display_name': 'Referee'})
+    assert response.status_code == 303, response.text
+    return response.headers['location']
+
+
+def complete_created_character(app, campaign_id, uid, slug):
+    """Fixture seam for the internal, transactional wizard completion hook."""
+    from aose.campaigns.service import CampaignService
+    from aose.characters.database import HostedCharacters
+    from aose.characters.storage import load_character, save_character
+    service = CampaignService(app.state.database, app.state.game_data)
+    owner = HostedCharacters(app.state.database, uid)
+    policy = service.creation_rules(campaign_id, uid)
+    spec = load_character(slug, owner)
+    spec.ruleset = policy['ruleset']
+    with app.state.database.transaction() as conn:
+        identity = save_character(slug, spec, owner)
+        return service.complete_creation(conn, campaign_id, uid, identity, policy['rules_revision'])
+
+
+def test_campaigns_require_auth_and_are_absent_locally(tmp_path):
+    local = TestClient(create_app(data_dir=ROOT / 'data', characters_dir=tmp_path / 'characters',
+                                  examples_dir=tmp_path / 'empty', seed_from_examples=False))
+    assert local.get('/campaigns').status_code == 404
+    assert 'href="/campaigns"' not in local.get('/').text
+
+
+def test_csrf_and_membership_boundaries(hosted):
+    app, clients = hosted
+    alice, bob = clients['alice'], clients['bob']
+    assert alice.post('/campaigns', data={'name': 'Forgery', 'display_name': 'A'}).status_code == 403
+    campaign = create_campaign(alice)
+    assert alice.get(campaign).headers['cache-control'] == 'private, no-store'
+    assert bob.get(campaign).status_code == 404
+    response = bob.post(campaign + '/archive', data={'csrf': csrf(bob)})
+    assert response.status_code == 404
+    assert response.headers['cache-control'] == 'private, no-store'
+
+
+def test_invitation_get_does_not_admit_and_full_award_workflow(hosted):
+    from aose.characters.database import HostedCharacters
+    from aose.characters.storage import load_character, save_character
+
+    app, clients = hosted
+    alice, bob = clients['alice'], clients['bob']
+    campaign = create_campaign(alice)
+    response = alice.post(campaign + '/invitations', data={'csrf': csrf(alice)})
+    assert response.status_code == 200
+    invitation = re.search(r'data-invitation-path="([^"]+)"', response.text).group(1)
+    assert bob.get(invitation).status_code == 200
+    assert bob.get(campaign).status_code == 404
+    response = bob.post(invitation, data={'csrf': csrf(bob, invitation), 'display_name': 'Briar'})
+    assert response.status_code == 303
+    html = alice.get(campaign).text
+    request_id = re.search(r'/requests/([^/]+)/approve', html).group(1)
+    assert alice.post(campaign + f'/requests/{request_id}/approve',
+                      data={'csrf': csrf(alice)}).status_code == 303
+    bob_store = HostedCharacters(app.state.database, 'uid-bob')
+    spec = load_character('thorin', bob_store)
+    spec.notes = 'SECRET PERSONAL DIARY'
+    save_character('thorin', spec, bob_store)
+    assert bob.post(campaign + '/assign', data={'csrf': csrf(bob), 'slug': 'thorin'}).status_code == 404
+    complete_created_character(app, campaign.rsplit('/', 1)[-1], 'uid-bob', 'thorin')
+    roster = alice.get(campaign).text
+    assignment_id = re.search(r'/characters/([^/" ]+)"', roster).group(1)
+    sheet = alice.get(campaign + '/characters/' + assignment_id)
+    assert sheet.status_code == 200
+    assert 'SECRET PERSONAL DIARY' not in sheet.text
+    assert '/notes/set' not in sheet.text
+    assert 'uid-bob' not in roster
+    assert 'bob@example.org' not in roster
+    assert bob.post(campaign + '/archive', data={'csrf': csrf(bob)}).status_code == 403
+    assert alice.get(campaign + '/awards/new').status_code == 200
+    assert alice.post(campaign + '/awards/allocate', data={
+        'csrf': csrf(alice), 'recipient': assignment_id,
+    }).status_code == 200
+    response = alice.post(campaign + '/awards/preview', data={
+        'csrf': csrf(alice), 'recipient': assignment_id, 'xp_mode': 'each', 'xp_amount': '100',
+        'coin_mode': 'each', 'coin_gp': '12', 'session_label': 'Session 1', 'reason': 'The crypt',
+    })
+    assert response.status_code == 303, response.text
+    preview_url = response.headers['location']
+    assert '100' in alice.get(preview_url).text
+    op = preview_url.rsplit('/', 1)[-1]
+    response = alice.post(campaign + f'/awards/{op}/confirm', data={'csrf': csrf(alice)})
+    assert response.status_code == 303, response.text
+    receipt_url = response.headers['location']
+    assert alice.get(receipt_url).status_code == 200
+    assert bob.get(receipt_url).status_code == 200
+    after = load_character('thorin', bob_store)
+    assert sum(c.count for c in after.coins if c.denom == 'gp') >= 12
+    assert alice.post(campaign + f'/awards/{op}/confirm', data={'csrf': csrf(alice)}).status_code == 303
+    assert load_character('thorin', bob_store) == after
+    assert bob.post(campaign + '/leave', data={'csrf': csrf(bob), 'confirm_exit': 'yes'}).status_code == 303
+    assert bob.get(campaign).status_code == 404
+    assert bob.get(receipt_url).status_code == 200
+
+
+def test_party_xp_requires_explicit_remainder(hosted):
+    app, clients = hosted
+    alice = clients['alice']
+    campaign = create_campaign(alice)
+    from aose.characters.database import HostedCharacters
+    from aose.characters.storage import list_character_ids, load_character, save_character
+    owner = HostedCharacters(app.state.database, 'uid-alice')
+    second = load_character('thorin', owner)
+    second.name = 'Second Adventurer'
+    save_character('second', second, owner)
+    slugs = list_character_ids(owner)[:2]
+    assert len(slugs) == 2
+    for slug in slugs:
+        complete_created_character(app, campaign.rsplit('/', 1)[-1], 'uid-alice', slug)
+    with app.state.database.connect() as conn:
+        ids = [r['id'] for r in conn.execute('SELECT id FROM assignments')]
+    data = {'csrf': csrf(alice), 'recipient': ids, 'xp_mode': 'party', 'xp_amount': '5'}
+    assert alice.post(campaign + '/awards/preview', data=data).status_code == 400
+    data['xp_extra_' + ids[0]] = '1'
+    assert alice.post(campaign + '/awards/preview', data=data).status_code == 303
+
+
+def test_referee_hp_is_versioned_and_deduplicated(hosted):
+    import uuid
+    from aose.campaigns.service import CampaignService
+    from aose.characters.database import HostedCharacters
+    from aose.characters.storage import load_character
+    app, clients = hosted
+    alice = clients['alice']
+    service = CampaignService(app.state.database)
+    campaign = service.create('uid-alice', 'Health test', 'Referee')['id']
+    assignment = complete_created_character(app, campaign, 'uid-alice', 'thorin')['id']
+    owner = HostedCharacters(app.state.database, 'uid-alice')
+    revision = owner.revision('thorin')
+    data = {'csrf': csrf(alice), 'action': 'damage', 'amount': '2',
+            'revision': revision, 'operation_id': uuid.uuid4().hex}
+    target = f'/campaigns/{campaign}/characters/{assignment}/hp'
+    response = alice.post(target, data=data)
+    assert response.status_code == 303
+    assert 'Health receipt' in alice.get(response.headers['location']).text
+    assert load_character('thorin', owner).damage_taken == 2
+    assert alice.post(target, data=data).status_code == 303
+    assert load_character('thorin', owner).damage_taken == 2
+    data['operation_id'] = uuid.uuid4().hex
+    assert alice.post(target, data=data).status_code == 409
+    assert load_character('thorin', owner).damage_taken == 2
+
+
+def test_peer_view_and_index_sharing_are_owner_controlled(hosted):
+    from aose.campaigns.service import CampaignService
+    app, clients = hosted
+    alice, bob, eve = (clients[name] for name in ('alice', 'bob', 'eve'))
+    service = CampaignService(app.state.database)
+    cid = service.create('uid-alice', 'Privacy test', 'Referee')['id']
+    token = service.invite(cid, 'uid-alice')['token']
+    for name in ('bob', 'eve'):
+        request = service.request_join(token, f'uid-{name}', name.capitalize())
+        service.review_join(cid, 'uid-alice', request['id'], True)
+    aid = complete_created_character(app, cid, 'uid-bob', 'thorin')['id']
+    url = f'/campaigns/{cid}/characters/{aid}'
+    assert eve.get(url).status_code == 403
+    assert 'Private' in eve.get('/campaigns/' + cid).text
+    index = bob.get('/').text
+    assert 'Privacy test' in index and 'Share with players' in index
+    assert bob.post(url + '/sharing', data={'csrf': csrf(bob), 'shared': '1'}).status_code == 303
+    assert eve.get(url).status_code == 200
+    assert eve.get(url + '?print=1').status_code == 200
+    assert eve.post(url + '/sharing', data={'csrf': csrf(eve), 'shared': '0'}).status_code == 403
+    assert bob.post(url + '/withdraw', data={'csrf': csrf(bob)}).status_code == 400
+    assert 'Danger' in bob.get(url + '/withdraw').text
+    assert bob.post(url + '/withdraw', data={'csrf': csrf(bob), 'confirm_exit': 'yes'}).status_code == 303
+    assert eve.get(url).status_code == 404
+
+
+def test_award_item_bundle_form_and_reversal(hosted):
+    from aose.campaigns.service import CampaignService
+    from aose.characters.database import HostedCharacters
+    from aose.characters.storage import load_character
+    app, clients = hosted
+    alice = clients['alice']
+    service = CampaignService(app.state.database)
+    cid = service.create('uid-alice', 'Treasure', 'Referee')['id']
+    aid = complete_created_character(app, cid, 'uid-alice', 'thorin')['id']
+    owner = HostedCharacters(app.state.database, 'uid-alice')
+    before = load_character('thorin', owner)
+    item = next(i for i in app.state.game_data.items.values()
+                if i.item_type == 'ammunition' and getattr(i, 'bundle_count', 1) > 1)
+    prefix = f'grant_{aid}_'
+    response = alice.post(f'/campaigns/{cid}/awards/preview', data={
+        'csrf': csrf(alice), 'recipient': aid, 'xp_mode': 'each', 'xp_amount': '0',
+        prefix + 'kind': 'item', prefix + 'catalog_id': item.id,
+        prefix + 'quantity': '2', prefix + 'unit': 'bundles',
+    })
+    assert response.status_code == 303, response.text
+    preview = alice.get(response.headers['location'])
+    assert item.name in preview.text
+    operation_id = response.headers['location'].rsplit('/', 1)[-1]
+    confirmed = alice.post(f'/campaigns/{cid}/awards/{operation_id}/confirm', data={'csrf': csrf(alice)})
+    assert confirmed.status_code == 303
+    after = load_character('thorin', owner)
+    count = lambda spec: sum(i.count for i in spec.items if i.catalog_id == item.id)
+    assert count(after) - count(before) == 2 * item.bundle_count
+    html = alice.get(confirmed.headers['location']).text
+    reversal_id = re.search(r'name="reversal_id" value="([^"]+)"', html).group(1)
+    reversed_award = alice.post(f'/campaigns/{cid}/awards/{operation_id}/reverse', data={
+        'csrf': csrf(alice), 'reversal_id': reversal_id,
+    })
+    assert reversed_award.status_code == 303, reversed_award.text
+    assert load_character('thorin', owner) == before
+
+
+def test_preview_displays_resolved_charges_values_and_scroll_contents(hosted):
+    from aose.campaigns.service import CampaignService
+    from aose.campaigns.awards import AwardsService
+    app, clients = hosted
+    alice = clients['alice']
+    service = CampaignService(app.state.database)
+    cid = service.create('uid-alice', 'Exact preview', 'Referee')['id']
+    aid = complete_created_character(app, cid, 'uid-alice', 'thorin')['id']
+    data = app.state.game_data
+    wand = next(i for i in data.items.values() if getattr(i, 'charge_dice', None))
+    spell = next(s for s in data.spells.values() if s.level > 0 and any(
+        data.spell_lists[lid].caster_type == 'arcane' for lid in s.spell_lists if lid in data.spell_lists))
+    preview = AwardsService(app.state.database, data).preview(cid, 'uid-alice', [{
+        'assignment_id': aid, 'grants': [
+            {'kind': 'gem', 'value': 50}, {'kind': 'jewellery', 'value': 700, 'damaged': True},
+            {'kind': 'magic_item', 'catalog_id': wand.id},
+            {'kind': 'spell_source', 'source_kind': 'scroll', 'caster_type': 'arcane', 'spell_ids': [spell.id]},
+        ],
+    }])
+    body = alice.get(f'/campaigns/{cid}/awards/' + preview['id']).text
+    assert '50 GP per piece' in body
+    assert '700 GP per piece' in body and 'damaged' in body
+    resolved = next(i for i in preview['recipients'][0]['details']['items'] if i.get('charges_max') is not None)
+    assert f'Charges: {resolved["charges_remaining"]} / {resolved["charges_max"]}' in body
+    assert 'Spells: ' + spell.id in body

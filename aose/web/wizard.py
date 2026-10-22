@@ -112,7 +112,7 @@ def _wizard_steps(draft: dict[str, Any]) -> list[str]:
     class step (race-as-class mode), so it drops out of the breadcrumb.
     """
     rs = _ruleset_of(draft)
-    steps = ["rules", "abilities"]
+    steps = ["abilities"] if draft.get("campaign_id") else ["rules", "abilities"]
     if rs.separate_race_class:
         steps.append("race")
     steps += ["class", "adjust", "class_setup", "identity", "equipment", "review"]
@@ -134,9 +134,30 @@ def _characters_dir(request: Request) -> Path:
 
 def _load(request: Request, draft_id: str) -> dict[str, Any]:
     try:
-        return load_draft(draft_id, _drafts_dir(request))
+        draft = load_draft(draft_id, _drafts_dir(request))
     except FileNotFoundError:
         raise HTTPException(404, f"Draft '{draft_id}' not found")
+    if draft.get("campaign_id"):
+        policy = _campaign_rules(request, draft["campaign_id"])
+        if (draft.get("campaign_rules_revision") != policy["rules_revision"]
+                or _ruleset_of(draft) != policy["ruleset"]):
+            raise HTTPException(409, "The GM changed this campaign's rules. Start a new campaign character.")
+        draft["campaign_name"] = policy["name"]
+    return draft
+
+
+def _campaign_rules(request: Request, campaign_id: str):
+    from aose.campaigns.service import CampaignError, CampaignService
+    from aose.characters.database import HostedCharacters
+    from aose.web.auth.workspace import current_uid
+    owner = _characters_dir(request)
+    uid = current_uid(request)
+    if not isinstance(owner, HostedCharacters) or uid is None:
+        raise HTTPException(404, "Campaign not found")
+    try:
+        return CampaignService(owner.database).creation_rules(campaign_id, uid)
+    except CampaignError as exc:
+        raise HTTPException(exc.status, exc.message)
 
 
 def _has_class_pick(draft: dict[str, Any]) -> bool:
@@ -286,6 +307,8 @@ def _base_context(request: Request, draft_id: str, draft: dict, current_step: st
         "wizard_steps": steps,
         "step_labels": STEP_LABELS,
         "step_states": step_states,
+        "campaign_name": draft.get("campaign_name"),
+        "campaign_id": draft.get("campaign_id"),
     }
 
 
@@ -345,13 +368,35 @@ def _seed_draft_abilities(draft: dict[str, Any]) -> None:
 
 
 @router.get("/new")
-async def new_wizard(request: Request):
-    draft_id = new_draft_id()
-    ruleset = load_settings(request.state.settings_path)
+async def new_wizard(request: Request, campaign_id: str | None = None):
+    from aose.characters.database import HostedCharacters
+    characters_dir = _characters_dir(request)
+    policy = None
+    if campaign_id:
+        if ("session" not in request.scope
+                or request.session.pop("campaign_wizard_start", None) != campaign_id):
+            raise HTTPException(403, "Start character creation from the campaign page.")
+        policy = _campaign_rules(request, campaign_id)
+    while True:
+        draft_id = new_draft_id()
+        if (_drafts_dir(request) / f"{draft_id}.json").exists():
+            continue
+        if isinstance(characters_dir, HostedCharacters):
+            with characters_dir.database.connect() as conn:
+                used = conn.execute("""SELECT 1 FROM hosted_finalizations
+                    WHERE owner_uid = ? AND draft_id = ?""", (characters_dir.uid, draft_id)).fetchone()
+            if used:
+                continue
+        break
+    ruleset = policy["ruleset"] if policy else load_settings(request.state.settings_path)
     # Abilities are rolled by the player on the abilities step, not here.
     draft: dict[str, Any] = {"ruleset": ruleset.model_dump()}
+    if policy:
+        draft.update(campaign_id=policy["id"], campaign_name=policy["name"],
+                     campaign_rules_revision=policy["rules_revision"], rules_confirmed=True)
     save_draft(draft_id, draft, _drafts_dir(request))
-    return _redirect(f"/wizard/{draft_id}/rules")
+    first_step = "abilities" if policy else "rules"
+    return _redirect(f"/wizard/{draft_id}/{first_step}")
 
 
 # ── Per-character ruleset (always the first step) ─────────────────────────
@@ -359,6 +404,8 @@ async def new_wizard(request: Request):
 @router.get("/{draft_id}/rules", response_class=HTMLResponse)
 async def get_rules(request: Request, draft_id: str):
     draft = _load(request, draft_id)
+    if draft.get("campaign_id"):
+        return _redirect(f"/wizard/{draft_id}/abilities")
     blocked = _strict_back_gate(draft, "rules", draft_id)
     if blocked:
         return blocked
@@ -462,6 +509,8 @@ def _apply_rule_changes(draft: dict[str, Any], old_rs: RuleSet, new_rs: RuleSet,
 @router.post("/{draft_id}/rules")
 async def post_rules(request: Request, draft_id: str):
     draft = _load(request, draft_id)
+    if draft.get("campaign_id"):
+        raise HTTPException(403, "Campaign rules are controlled by the GM.")
     blocked = _strict_back_gate(draft, "rules", draft_id)
     if blocked:
         return blocked
@@ -631,6 +680,8 @@ async def post_race(request: Request, draft_id: str, race_id: str = Form(...)):
     if race_id not in data.races:
         raise HTTPException(400, f"Unknown race '{race_id}'")
     race = data.races[race_id]
+    if draft.get("campaign_id") and not race_available(race, _ruleset_of(draft)):
+        raise HTTPException(403, "This race is disabled by the campaign's GM.")
     if not _meets_ability_requirements(race.ability_requirements, draft["abilities"]):
         raise HTTPException(400, f"Abilities do not meet {race.name} requirements")
     if draft.get("race_id") != race_id:
@@ -751,6 +802,8 @@ async def post_class(request: Request, draft_id: str):
     for cid in ids:
         if cid not in data.classes:
             raise HTTPException(400, f"Unknown class '{cid}'")
+        if draft.get("campaign_id") and (cid == "normal_human" or not class_available(data.classes[cid], ruleset)):
+            raise HTTPException(403, "This class is disabled by the campaign's GM.")
 
     is_multi = len(ids) > 1
     if is_multi:
@@ -1720,10 +1773,22 @@ async def post_equipment_roll_gold(request: Request, draft_id: str):
     return _redirect(f"/wizard/{draft_id}/equipment")
 
 
+def _require_campaign_catalog_item(draft, item):
+    """Pickers and forged POSTs apply the same campaign source availability."""
+    if not draft.get("campaign_id") or item is None:
+        return
+    category = ("magic_items" if getattr(item, "item_type", None) == "magic"
+                or getattr(item, "magic", False) else "equipment")
+    sources = [item.source, *getattr(item, "additional_sources", [])]
+    if not any(content_enabled(source, category, _ruleset_of(draft)) for source in sources):
+        raise HTTPException(403, "This item is disabled by the campaign's GM.")
+
+
 @router.post("/{draft_id}/equipment/buy")
 async def post_equipment_buy(request: Request, draft_id: str, item_id: str = Form(...)):
     draft = _load(request, draft_id)
     data = request.app.state.game_data
+    _require_campaign_catalog_item(draft, data.items.get(item_id))
     try:
         spec = _draft_to_spec(draft, data)
         shop_buy_item(spec, item_id, data)
@@ -1747,6 +1812,7 @@ async def post_equipment_add(request: Request, draft_id: str, item_id: str = For
     draft = _load(request, draft_id)
     data = request.app.state.game_data
     item = data.items.get(item_id)
+    _require_campaign_catalog_item(draft, item)
     try:
         if needs_instance(item):
             magic_items = add_free_magic_item(_draft_magic(draft), item_id, data)
@@ -2104,9 +2170,46 @@ async def get_review(request: Request, draft_id: str):
 
 @router.post("/{draft_id}/finalize")
 async def post_finalize(request: Request, draft_id: str):
+    from aose.characters.database import HostedCharacters
+    characters_dir = _characters_dir(request)
+    if isinstance(characters_dir, HostedCharacters):
+        # Persist the result before removing the file. A failed commit keeps
+        # the draft; a failed cleanup or response retry reuses the same UUID.
+        with characters_dir.database.transaction() as conn:
+            previous = conn.execute("""SELECT f.character_id, c.slug
+                FROM hosted_finalizations f LEFT JOIN characters c ON c.id = f.character_id
+                WHERE f.owner_uid = ? AND f.draft_id = ?""",
+                (characters_dir.uid, draft_id)).fetchone()
+            if previous:
+                if previous["slug"] is None:
+                    raise HTTPException(409, "The character created from this draft has been deleted.")
+                char_id = previous["slug"]
+            else:
+                draft = _load(request, draft_id)
+                spec = _draft_to_spec(draft, request.app.state.game_data)
+                if draft.get("campaign_id"):
+                    from aose.campaigns.content import CampaignContentError, validate_campaign_creation
+                    try:
+                        validate_campaign_creation(spec, _ruleset_of(draft), request.app.state.game_data)
+                    except CampaignContentError as exc:
+                        raise HTTPException(403, str(exc))
+                char_id = unique_character_id(slugify(spec.name), characters_dir)
+                immutable_id = save_character(char_id, spec, characters_dir)
+                if draft.get("campaign_id"):
+                    from aose.campaigns.service import CampaignError, CampaignService
+                    try:
+                        CampaignService(characters_dir.database, request.app.state.game_data).complete_creation(
+                            conn, draft["campaign_id"], characters_dir.uid, immutable_id,
+                            draft["campaign_rules_revision"])
+                    except CampaignError as exc:
+                        raise HTTPException(exc.status, exc.message)
+                conn.execute("""INSERT INTO hosted_finalizations(owner_uid, draft_id, character_id)
+                    VALUES (?, ?, ?)""", (characters_dir.uid, draft_id, immutable_id))
+            drafts_dir = _drafts_dir(request)
+            characters_dir.database.after_commit(lambda: delete_draft(draft_id, drafts_dir))
+        return _redirect(f"/character/{char_id}")
     draft = _load(request, draft_id)
     spec = _draft_to_spec(draft, request.app.state.game_data)
-    characters_dir = _characters_dir(request)
     char_id = unique_character_id(slugify(spec.name), characters_dir)
     save_character(char_id, spec, characters_dir)
     delete_draft(draft_id, _drafts_dir(request))

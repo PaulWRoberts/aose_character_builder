@@ -13,6 +13,15 @@
             <a href="/character/{{ c.id }}">{{ c.name }}</a>
             <span class="char-meta">{{ c.class_name }}{% if c.separate_race_class %} · {{ c.race_name }}{% endif %}</span>
             {% if c.shared %}<span class="char-shared" title="A read-only share link is active">Shared</span>{% endif %}
+            {% if c.campaign_assignment %}
+            {% set assignment = c.campaign_assignment %}
+            <span class="char-meta">Campaign: <a href="/campaigns/{{ assignment.campaign_id }}">{{ assignment.name }}</a></span>
+            <form method="post" action="/campaigns/{{ assignment.campaign_id }}/characters/{{ assignment.id }}/sharing">
+                <input type="hidden" name="csrf" value="{{ campaign_csrf }}">
+                <input type="hidden" name="shared" value="{{ '0' if assignment.peer_shared else '1' }}">
+                <button type="submit">{{ 'Stop sharing with players' if assignment.peer_shared else 'Share with players' }}</button>
+            </form>
+            {% endif %}
             <a href="/character/{{ c.id }}/export" class="char-export">Export</a>
         </li>
         {% endfor %}

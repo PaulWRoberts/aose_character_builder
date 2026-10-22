@@ -7,7 +7,7 @@ DEFAULT_DRAFTS_DIR = Path("drafts")
 
 
 def new_draft_id() -> str:
-    return secrets.token_hex(4)
+    return secrets.token_hex(16)
 
 
 def load_draft(draft_id: str, drafts_dir: Path = DEFAULT_DRAFTS_DIR) -> dict[str, Any]:

@@ -6,6 +6,7 @@ from starlette.requests import Request
 from aose.web.auth.config import AuthConfig
 from aose.web.auth.middleware import WorkspaceAuthMiddleware
 from aose.web.auth.workspace import Workspace, resolve_workspace
+from aose.characters.database import Database, HostedCharacters
 
 
 def _fake_request(app_state: dict, session: dict | None = None) -> Request:
@@ -62,6 +63,7 @@ def _auth_state(tmp_path):
     )
     return {
         "auth_config": cfg,
+        "database": Database(tmp_path / "aose.sqlite3"),
         "characters_dir": tmp_path / "characters",
         "drafts_dir": tmp_path / "drafts",
         "settings_path": tmp_path / "settings.json",
@@ -73,9 +75,11 @@ def test_resolve_workspace_auth_on_is_per_user(tmp_path):
     state = _auth_state(tmp_path)
     ws_a = resolve_workspace(_fake_request(state, session={"uid": "uid-alice"}))
     ws_b = resolve_workspace(_fake_request(state, session={"uid": "uid-bob"}))
-    assert ws_a.characters_dir.is_relative_to(tmp_path / "users")
+    assert isinstance(ws_a.characters_dir, HostedCharacters)
+    assert ws_a.characters_dir.uid == "uid-alice"
     assert ws_a.settings_path.name == "settings.json"
-    assert ws_a.characters_dir.parent != ws_b.characters_dir.parent
+    assert ws_a.characters_dir.uid != ws_b.characters_dir.uid
+    assert ws_a.characters_dir.database is ws_b.characters_dir.database
 
 
 def test_resolve_workspace_rejects_unsafe_uid(tmp_path):

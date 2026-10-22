@@ -1,7 +1,7 @@
 """Read-only share links: token -> (owner uid, character id).
 
-One registry file for the whole deployment, so resolving a link is a single
-lookup rather than a scan of every user's workspace.
+Hosted links live beside their immutable character targets in SQLite. Path
+registries remain available for the local storage API.
 
 Share state deliberately lives outside :class:`CharacterSpec`: a character's
 exported JSON must never carry a live share token, or mailing someone your
@@ -17,6 +17,8 @@ import secrets
 from dataclasses import dataclass
 from pathlib import Path
 
+from aose.characters.database import Database, HostedCharacters
+
 log = logging.getLogger(__name__)
 
 # 32 bytes -> 256 bits of entropy, ~43 URL-safe characters.
@@ -25,10 +27,11 @@ _TOKEN_BYTES = 32
 
 @dataclass(frozen=True)
 class ShareTarget:
-    """Where a share token points. Both fields are untrusted until validated."""
+    """Owner slug plus the hosted immutable identity the token authorizes."""
 
     uid: str
     character_id: str
+    immutable_id: str | None = None
 
 
 def _read(registry_path: Path) -> dict[str, object]:
@@ -72,6 +75,12 @@ def _matches(entry: object, uid: str, character_id: str) -> bool:
 
 def token_for(registry_path: Path, uid: str, character_id: str) -> str | None:
     """The character's live token, or ``None`` if it is not shared."""
+    if isinstance(registry_path, Database):
+        with registry_path.connect() as conn:
+            row = conn.execute("""SELECT p.token FROM public_shares p
+                JOIN characters c ON c.id = p.character_id
+                WHERE c.owner_uid = ? AND c.slug = ?""", (uid, character_id)).fetchone()
+            return row[0] if row else None
     for token, entry in _read(registry_path).items():
         if _matches(entry, uid, character_id):
             return token
@@ -83,6 +92,16 @@ def mint(registry_path: Path, uid: str, character_id: str) -> str:
 
     Idempotent, so re-clicking Share never invalidates a URL already sent.
     """
+    if isinstance(registry_path, Database):
+        with registry_path.transaction() as conn:
+            row = HostedCharacters(registry_path, uid).row(character_id)
+            existing = token_for(registry_path, uid, character_id)
+            if existing:
+                return existing
+            token = secrets.token_urlsafe(_TOKEN_BYTES)
+            conn.execute("INSERT INTO public_shares(token, character_id) VALUES (?, ?)",
+                         (token, row["id"]))
+            return token
     shares = _read(registry_path)
     for token, entry in shares.items():
         if _matches(entry, uid, character_id):
@@ -95,6 +114,11 @@ def mint(registry_path: Path, uid: str, character_id: str) -> str:
 
 def revoke(registry_path: Path, uid: str, character_id: str) -> None:
     """Drop the character's share, if any. Safe to call on an unshared character."""
+    if isinstance(registry_path, Database):
+        with registry_path.transaction() as conn:
+            conn.execute("""DELETE FROM public_shares WHERE character_id IN (
+                SELECT id FROM characters WHERE owner_uid = ? AND slug = ?)""", (uid, character_id))
+        return
     shares = _read(registry_path)
     remaining = {t: e for t, e in shares.items() if not _matches(e, uid, character_id)}
     if len(remaining) != len(shares):
@@ -103,6 +127,10 @@ def revoke(registry_path: Path, uid: str, character_id: str) -> None:
 
 def drop_token(registry_path: Path, token: str) -> None:
     """Remove one token by value — used to self-heal an entry whose target is gone."""
+    if isinstance(registry_path, Database):
+        with registry_path.transaction() as conn:
+            conn.execute("DELETE FROM public_shares WHERE token = ?", (token,))
+        return
     shares = _read(registry_path)
     if shares.pop(token, None) is not None:
         _write(registry_path, shares)
@@ -111,6 +139,11 @@ def drop_token(registry_path: Path, token: str) -> None:
 def resolve(registry_path: Path, token: str) -> ShareTarget | None:
     """Look a token up. ``None`` covers unknown, revoked, and malformed alike —
     callers must not distinguish them to a viewer."""
+    if isinstance(registry_path, Database):
+        with registry_path.connect() as conn:
+            row = conn.execute("""SELECT c.owner_uid, c.slug, c.id FROM public_shares p
+                JOIN characters c ON c.id = p.character_id WHERE p.token = ?""", (token,)).fetchone()
+            return ShareTarget(row[0], row[1], row[2]) if row else None
     entry = _read(registry_path).get(token)
     if not isinstance(entry, dict):
         return None
@@ -125,6 +158,11 @@ def shared_character_ids(registry_path: Path, uid: str) -> frozenset[str]:
 
     One file read for a whole index page, rather than one per character.
     """
+    if isinstance(registry_path, Database):
+        with registry_path.connect() as conn:
+            return frozenset(row[0] for row in conn.execute("""SELECT c.slug
+                FROM public_shares p JOIN characters c ON c.id = p.character_id
+                WHERE c.owner_uid = ?""", (uid,)))
     return frozenset(
         entry["character_id"]
         for entry in _read(registry_path).values()

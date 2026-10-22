@@ -1,0 +1,20 @@
+{% macro token() %}<input type="hidden" name="csrf" value="{{ csrf }}">{% endmacro %}
+{% macro award_details(recipients) %}
+{% for recipient in recipients %}
+<section class="group award-recipient"><div class="bar">{{ recipient.name }}</div><div class="gbody">
+{% set details = recipient.details %}
+{% if details.base_xp %}<p>Base XP: <strong>{{ details.base_xp }}</strong></p>{% endif %}
+{% if details.xp %}<table><caption>Experience after class division and bonuses</caption><thead><tr><th>Class</th><th>Before</th><th>Change</th><th>After</th></tr></thead><tbody>{% for entry in details.xp %}<tr><td>{{ entry.name or entry.class_id }}</td><td>{{ entry.before }}</td><td>{{ '%+d'|format(entry.delta) }}</td><td>{{ entry.after }}</td></tr>{% endfor %}</tbody></table>{% endif %}
+{% if details.hp %}<p>HP: {{ details.hp.before }} → {{ details.hp.after }} ({{ '%+d'|format(details.hp.delta) }})</p>{% endif %}
+{% if details.coins %}<table><caption>Carried coins</caption><thead><tr><th>Denomination</th><th>Before</th><th>Change</th><th>After</th></tr></thead><tbody>{% for denom, amount in details.coins.items() %}<tr><td>{{ denom.upper() }}</td><td>{{ details.coin_values[denom].before }}</td><td>{{ '%+d'|format(amount) }}</td><td>{{ details.coin_values[denom].after }}</td></tr>{% endfor %}</tbody></table>{% endif %}
+{% for grant in details.grants if grant.bundles %}<p>{{ grant.quantity }} bundles × {{ grant.bundle_count }} per bundle = <strong>{{ grant.units }} units</strong>.</p>{% endfor %}
+{% if details['items'] %}<table><caption>Items and treasure</caption><thead><tr><th>Item</th><th>Before</th><th>Change</th><th>After</th></tr></thead><tbody>{% for item in details['items'] %}<tr><td>{{ item.name }}
+{% if item.value is defined %}<span class="campaign-item-detail">{{ item.value }} GP per piece{% if item.damaged %} · damaged{% endif %}</span>{% endif %}
+{% if item.charges_remaining is defined and item.charges_remaining is not none %}<span class="campaign-item-detail">Charges: {{ item.charges_remaining }} / {{ item.charges_max }}</span>{% endif %}
+{% if item.spell_ids is defined %}<span class="campaign-item-detail">Spells: {{ item.spell_ids|join(', ') }}</span>{% endif %}
+{% for modifier in item.extra_modifiers|default([]) %}<span class="campaign-item-detail">{{ modifier.target }}: {{ modifier.op }} {{ modifier.value }}{% if modifier.condition %} ({{ modifier.condition }}){% endif %}</span>{% endfor %}
+{% if item.instance_id %}<small class="instance-id">{{ item.instance_id }}</small>{% endif %}</td><td>{{ item.before_count }}</td><td>{{ '%+d'|format(item.delta) }}</td><td>{{ item.after_count }}</td></tr>{% endfor %}</tbody></table>{% endif %}
+{% if details.encumbrance %}<p class="campaign-meta">Carried weight: {{ details.encumbrance.before }} → {{ details.encumbrance.after }} cn. Movement: {{ details.encumbrance.movement_before }} → {{ details.encumbrance.movement_after }}.</p>{% endif %}
+</div></section>
+{% endfor %}
+{% endmacro %}

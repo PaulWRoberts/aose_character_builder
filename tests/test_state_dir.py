@@ -62,3 +62,12 @@ def test_auth_config_resolves_whitelist_and_users_under_state_dir(monkeypatch, t
     assert cfg is not None
     assert cfg.whitelist_path == tmp_path / "whitelist.txt"
     assert cfg.users_root == tmp_path / "users"
+
+
+def test_hosted_database_stays_at_state_root_with_custom_users_directory(monkeypatch, tmp_path):
+    monkeypatch.setenv('AOSE_STATE_DIR', str(tmp_path))
+    monkeypatch.setenv('AOSE_AUTH', '1')
+    monkeypatch.setenv('AOSE_SESSION_SECRET', 'test-secret')
+    monkeypatch.setenv('AOSE_USERS_DIR', 'workspaces/users')
+    app = create_app(data_dir=DATA_DIR, seed_from_examples=False, auth_verifier=object())
+    assert app.state.database.path == tmp_path / 'aose.sqlite3'

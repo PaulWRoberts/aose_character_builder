@@ -9,6 +9,7 @@ from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from aose.web.auth.identity import normalise_email, safe_uid
 from aose.web.auth.verify import TokenError
 from aose.web.auth.workspace import seed_user_workspace
+from aose.characters.database import HostedCharacters
 from aose.web.templating import make_templates
 
 router = APIRouter()
@@ -61,7 +62,8 @@ async def login_session(request: Request):
     cfg = request.app.state.auth_config
     uid = safe_uid(user.uid)
     user_base = cfg.users_root / uid
-    seed_user_workspace(user_base, user_base / "characters", getattr(request.app.state, "examples_dir", None))
+    seed_user_workspace(user_base, HostedCharacters(request.app.state.database, uid, request.app.state.game_data),
+                        getattr(request.app.state, "examples_dir", None))
     return JSONResponse({"ok": True})
 
 

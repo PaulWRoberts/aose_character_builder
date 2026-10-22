@@ -875,18 +875,27 @@ change. Auth is enabled by setting `AOSE_AUTH=1`.
 - **`AuthConfig.from_env()`** (`aose/web/auth/`) returns `None` (auth off) or an
   `AuthConfig` instance (auth on). The `create_app()` factory accepts an optional
   `auth_verifier` keyword for testing; production uses `GoogleIdTokenVerifier`.
-- **`WorkspaceAuthMiddleware`** is the single integration point. It resolves
-  `request.state.{characters_dir, drafts_dir, settings_path}` from
-  `resolve_workspace(request)`. Auth-off: mirrors the global root dirs
-  (`characters/`, `drafts/`, `settings.json`). Auth-on: derives
-  `users/<uid>/characters/`, `users/<uid>/drafts/`, `users/<uid>/settings.json`
-  from the session cookie. All route handlers read these three state attrs and
-  never touch the raw filesystem paths directly.
-- **Per-user workspace** — `users/<uid>/` at the project root mirrors the root
-  layout (characters/, drafts/, settings.json). Keyed by GCIP uid;
-  `safe_uid(uid)` strips any path-traversal characters before the directory is
-  created. First login is seeded with example characters via
-  `seed_user_workspace(uid)`.
+- **`WorkspaceAuthMiddleware`** resolves `request.state.{characters_dir,
+  drafts_dir, settings_path}` from the session. Local mode uses the existing
+  JSON directories. Hosted `characters_dir` is an owner-scoped
+  `HostedCharacters(database, uid)` handle; existing storage helpers dispatch
+  through it for index, wizard, import/export, print/PDF and every owner edit.
+  Hosted POSTs acquire `BEGIN IMMEDIATE` before reading mutable character state;
+  nested service calls reuse that connection. Busy acquisition runs away from
+  the event loop, has a bounded wait, and returns recoverable 503 on contention.
+  Owner character forms carry immutable UUID and revision, captured with the
+  rendered spec; missing/stale versions return 409. This also prevents an old
+  form changing a replacement character with the same slug.
+  Hosted wizard completion stores a durable draft-to-character UUID marker
+  in the same transaction and removes the draft only after commit; failed
+  commits preserve the draft and repeated completion returns the saved result.
+- **Hosted state** — one `state_dir()/aose.sqlite3` stores character UUID,
+  owner UID, local slug, validated `CharacterSpec` JSON and revision (unique
+  owner/slug). Drafts/settings remain under `users/<uid>/`. `safe_uid` validates
+  the session before path construction. Examples seed once per user using a
+  database marker, even if legacy hosted files exist. Legacy JSON is neither
+  imported nor read as fallback, and is never deleted by initialization.
+  Local JSON storage and the portable export format remain unchanged.
 - **GCIP Google-only sign-in** — the `/login` page loads the Firebase JS SDK
   from CDN (the one exception to the server-rendered-only ethos) and triggers a
   Google OAuth pop-up. The resulting ID token is POSTed to `/login/session`,
@@ -929,20 +938,20 @@ change. Auth is enabled by setting `AOSE_AUTH=1`.
 Read-only unlisted links let an owner hand out a view of one character without
 an account or a whitelist entry on the viewer's side.
 
-- **`shares.py`** (`aose/characters/`) is the registry: a `shares.json` under
-  `state_dir()` mapping `token → {uid, character_id}`. It is deliberately kept
-  outside `CharacterSpec` — a token living on the model would mean it rides
-  along in every export, handing a live share link to anyone who receives the
-  file.
-- **`GET /share/{token}`** (`aose/web/share_routes.py`) is the only route in the
-  app that reads outside the caller's own workspace. It is GET-only, resolves
-  the token to an owner's directory in a local variable, and renders
+- **`shares.py`** (`aose/characters/`) dispatches hosted sharing to SQLite's
+  `public_shares` table, referencing immutable character UUIDs with deletion
+  cascades. Tokens stay outside `CharacterSpec` and exports. The standalone
+  JSON registry helpers remain available for local storage tests; hosted
+  rendering never falls back to an old registry.
+- **`GET /share/{token}`** (`aose/web/share_routes.py`) is GET-only, resolves
+  the token to an owner-scoped repository and verifies immutable identity in
+  the same row read, then renders
   `sheet_print.html` — a template with zero `<form>` elements and zero `href`
   attributes — so a viewer has no control to press and no way back into the
   app. It never assigns to `request.state.characters_dir`, so nothing
   downstream can mistake the owner's workspace for the caller's.
 - This upholds the same mutation invariant as everything else in this section:
-  **no mutating route takes an owner or uid parameter.** `share_enable` and
+  **owner routes never accept a destination owner or UID.** `share_enable` and
   `share_disable` are ordinary owner-scoped POSTs that derive the uid from the
   session via `current_uid(request)` and write through
   `request.state.characters_dir`, exactly like every other route.
@@ -963,6 +972,74 @@ an account or a whitelist entry on the viewer's side.
   `shared_view=True`) adds a read-only banner as its one addition to that
   template, so a viewer always knows they're looking at someone else's sheet.
 
+### Campaign management
+
+- **Hosted only.** `/campaigns` registers only with authentication enabled.
+  `aose/campaigns/service.py` handles invitations (hashed tokens, seven-day
+  expiry), referee-approved admission, opaque member/assignment IDs, one
+  assignment per character, owner-controlled peer sharing, withdrawal,
+  removal, archive and accepted referee handover. One referee UID on the
+  campaign is the role's source of truth. Nominations expire after seven days;
+  handover/archive revoke invitations and previews. Assignment deletion
+  invalidates previews, including character deletion via foreign-key cascade.
+- **GM policy and character origin.** Campaigns store a canonical `RuleSet`
+  and separate `rules_revision`. A CSRF-protected campaign action grants a
+  one-use wizard start; the bound draft inherits those rules and skips rule
+  editing. Every draft load checks active membership and policy freshness;
+  finalization creates the PC and private assignment in one transaction.
+  Completed/imported characters cannot be attached. The GM can edit policy;
+  `policy.py` applies changes to every assigned character atomically, preserving
+  required existing race/class/spell/feature choices via server-managed
+  `rules_overrides`. Original equipment IDs preserve removed optional wield
+  permissions without allowing later purchases to gain those permissions.
+  Character revisions and previews are invalidated together. `content.py`
+  separately validates new choices/acquisition deltas against canonical policy,
+  allowing old possessions to be moved, used or removed. Established
+  grandfathered classes retain normal progression and their normal spell lists;
+  new optional choices and physical acquisitions still follow canonical policy.
+  Owner saves cannot
+  replace effective campaign rules; forged wizard source IDs are rejected.
+- **Authorization and privacy.** Every service resolves membership/role again
+  inside its transaction. Unrelated users receive 404; members lacking a
+  capability receive 403. Minimal rosters show character and campaign display
+  names, never account IDs/emails or private statistics. `projection.py`
+  explicitly allowlists gameplay fields and recursively excludes personal and
+  nested notes before sheet rendering. Peers can view only shared assignments;
+  referees can view all assigned game sheets and change HP, while full owner
+  controls remain owner-scoped. Campaign POSTs require session-bound CSRF;
+  campaign responses, including errors, are private/no-store.
+- **Play actions.** `awards.py` reuses the HP, XP, storage, enchantment, magic,
+  spell-source and valuables engines. HP submissions carry revision and a
+  single-use operation ID. Awards select explicit recipients, allocate XP
+  (each/party total/individual) and coins (each/pool), assign remainders and
+  specify each recipient's item quantities. Units and catalog bundles are
+  explicit. Source restrictions apply independently to each recipient;
+  possession does not imply class eligibility to wield. Awards arrive Carried
+  and unequipped, with no automatic treasure XP or level-up.
+- **Atomic preview and history.** Thirty-minute previews persist exact resolved
+  instances/random charges, campaign revision and recipient revisions. Confirm
+  checks current authority, assignments, content and versions, then updates all
+  characters and immutable operation/recipient receipts in one transaction.
+  Operation IDs deduplicate retries across restart. Stale previews return 409.
+  Referees see campaign history; players see only their own entries, including
+  personal receipts after departure. Mixed receipts never include other
+  owners' entries or aggregate awards. Conservative reversal requires all
+  assignments active and every target still at its exact post-award revision;
+  it restores stored pre-award state atomically and appends a linked reversal.
+  Reads use coherent deferred snapshots, avoiding unnecessary writer locks.
+- **Web surfaces.** `campaign_routes.py` and `templates/campaigns/` provide the
+  roster, campaign creation/sharing controls, GM policy forms, HP forms, invitations/settings,
+  allocation/preview/receipt pages and activity. Character index/sheet link to
+  their campaigns; the index exposes owner sharing controls. Pages reuse the
+  zine tokens and self-hosted fonts. Explicit roster refresh replaces live
+  push. Campaign print/detail views supplement the ordinary print sheet with
+  current HP, full spell/slot and document state, magic charges and other play
+  data using the sanitized projection. Public/owner print defaults are unchanged.
+  No party bank, item transfers, calendar, chat, or retainer awards.
+  Character withdrawal and member departure use a danger confirmation; an
+  exited character retains its saved state/effective rules independently and
+  cannot be re-added. Players can create another campaign character instead.
+
 ---
 
 ## Deployment
@@ -972,7 +1049,7 @@ host (`git pull && docker compose up -d --build`) — no registry, no CI.
 
 - **`aose/paths.py`** — `state_dir()` returns `AOSE_STATE_DIR` or, unset, the
   project root. Every mutable path (`characters/`, `drafts/`, `settings.json`,
-  `users/`, `whitelist.txt`) hangs off it, so one volume mount persists all
+  `users/`, `whitelist.txt`, `aose.sqlite3`) hangs off it, so one volume mount persists all
   state. `data/` and `examples/` stay anchored to the source tree: they are
   read-only content that ships with the code.
 - **`create_app()` defaults are resolved at call time**, not as function default
@@ -996,8 +1073,11 @@ host (`git pull && docker compose up -d --build`) — no registry, no CI.
   Registered last in `create_app`, so it is outermost and also covers auth
   redirects and `/static`. Kept in the app rather than the proxy so the
   guarantee travels to any host.
-- **`deploy/backup.sh`** — nightly tarball of the state dir, 14-day rotation,
-  optional S3 copy via `AOSE_BACKUP_S3`.
+- **`deploy/backup.sh` + `backup_state.py`** — SQLite online backup and integrity
+  check before adding a standalone database snapshot to the nightly state
+  tarball; live database/sidecars are excluded. Local files are archived too.
+  Fourteen-day rotation and optional S3 copy via `AOSE_BACKUP_S3` remain in
+  the shell wrapper. Restore into a clean state directory with the app stopped.
 
 The operator runbook is [`DEPLOYMENT.md`](DEPLOYMENT.md).
 

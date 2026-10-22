@@ -12,6 +12,7 @@
     <a href="/character/{{ character_id }}/print" target="_blank" class="button primary">Print / Save PDF</a>
     <a href="/character/{{ character_id }}/pdf" class="button">Download PDF</a>
     <a href="/" class="button">Back</a>
+    {% if campaign_assignment %}<a href="/campaigns/{{ campaign_assignment.campaign_id }}" class="button">{{ campaign_assignment.name }}</a><a href="/campaigns/{{ campaign_assignment.campaign_id }}/rules" class="button">GM rules &amp; grandfathered choices</a>{% endif %}
     {% if sharing_available %}
     <div class="share-control">
         {% if share_token %}

@@ -1,13 +1,12 @@
 """Public read-only share links.
 
-``GET /share/{token}`` is the only route in the app that reads outside the
-caller's own workspace. Three properties keep that safe, and each has a test:
+``GET /share/{token}`` reads a public capability outside the caller's own
+workspace. Three properties keep that safe, and each has a test:
 
-1. It is GET-only. Every mutating route in the app resolves storage through
-   ``request.state.characters_dir`` and takes no owner parameter, so no write
-   can be aimed at another user's directory.
-2. It never assigns the owner's directory to ``request.state``. The path lives
-   in a local variable and goes straight to ``load_character``.
+1. It is GET-only. Owner mutations resolve their own repository through
+   ``request.state.characters_dir``; campaign writes have a separate service.
+2. It never assigns the owner's repository to ``request.state``. Its local
+   handle loads exactly the immutable character identity that was shared.
 3. It renders ``sheet_print.html``, which has no form and no link. A viewer has
    nothing to press.
 
@@ -20,6 +19,7 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 
 from aose.characters import shares
+from aose.characters.database import HostedCharacters
 from aose.characters.storage import InvalidCharacterId, load_character
 from aose.sheet.view import build_sheet
 from aose.web.auth.identity import safe_uid
@@ -61,8 +61,8 @@ async def shared_sheet(request: Request, token: str):
         shares.drop_token(state.shares_path, token)
         return _gone()
     try:
-        owner_characters = state.auth_config.users_root / uid / "characters"
-        spec = load_character(target.character_id, owner_characters)
+        owner_characters = HostedCharacters(state.database, uid)
+        spec = load_character(target.character_id, owner_characters, identity=target.immutable_id)
     except (FileNotFoundError, InvalidCharacterId):
         # Deleted target, or a registry entry with a malformed character id.
         # Drop the dead entry so the registry does not accumulate them.

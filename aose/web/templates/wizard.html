@@ -12,6 +12,9 @@
     </div>
     <header class="wizard-header">
         <h1>New Character</h1>
+        {% if campaign_name %}
+        <p><strong>{{ campaign_name }}</strong> · Optional rules and content are controlled by the GM.</p>
+        {% endif %}
         <ol class="wizard-steps">
             {% for s in step_states %}
             <li class="{{ s.state }}">

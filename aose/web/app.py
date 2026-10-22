@@ -6,6 +6,7 @@ from starlette.middleware.sessions import SessionMiddleware
 from starlette.types import Scope
 
 from aose.data.loader import GameData
+from aose.characters.database import Database
 from aose.paths import PROJECT_ROOT, state_dir
 
 from .auth.config import AuthConfig
@@ -63,6 +64,7 @@ def create_app(
     seed_from_examples: bool = True,
     auth_config: "AuthConfig | None" = None,
     auth_verifier=None,
+    database_path: Path | None = None,
 ) -> FastAPI:
     # None means "derive from the environment"; explicit arguments always win,
     # which is what lets tests inject tmp_path.
@@ -82,11 +84,19 @@ def create_app(
     app.state.settings_path = settings_path
     app.state.shares_path = shares_path
     app.state.game_data = GameData.load(data_dir)
+    injected_auth_config = auth_config is not None
     if auth_config is None:
         auth_config = AuthConfig.from_env(state_root)
     app.state.auth_config = auth_config
+    app.state.database = None
 
     if auth_config is not None:
+        # Injected configs keep test/custom repositories beside their workspace;
+        # environment-configured deployments always keep the DB at the state
+        # root so the standard backup includes it even with AOSE_USERS_DIR set.
+        database_root = auth_config.users_root.parent if injected_auth_config else state_root
+        app.state.database = Database(database_path or database_root / "aose.sqlite3")
+        app.state.shares_path = app.state.database
         app.state.auth_whitelist = Whitelist(auth_config.whitelist_path)
         app.state.auth_verifier = auth_verifier or build_verifier(auth_config)
 
@@ -107,6 +117,8 @@ def create_app(
         app.include_router(auth_router)
         # Sharing needs a stable uid to own a link, so it exists only with auth on.
         app.include_router(share_router)
+        from .campaign_routes import router as campaign_router
+        app.include_router(campaign_router)
 
     # Registered last => outermost, so it also stamps auth redirects and /static.
     app.add_middleware(SecurityHeadersMiddleware)

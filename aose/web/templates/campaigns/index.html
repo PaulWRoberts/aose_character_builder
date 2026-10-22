@@ -1,0 +1,17 @@
+{% extends "campaigns/base.html" %}{% from "campaigns/_forms.html" import token with context %}
+{% block title %}Campaigns — AOSE{% endblock %}
+{% block campaign_content %}
+<header class="campaign-heading"><h1>Campaigns</h1><p>Your parties, their adventures, and the referee's ledger.</p></header>
+<div class="campaign-columns">
+<section class="group"><div class="bar">Your campaigns</div><div class="gbody">
+{% if campaigns %}<ul class="campaign-list">{% for campaign in campaigns %}<li><a href="/campaigns/{{ campaign.id }}">{{ campaign.name }}</a><span class="tag">{% if campaign.status == 'archived' %}Archived{% elif campaign.is_referee %}Referee{% else %}Player{% endif %}</span></li>{% endfor %}</ul>
+{% else %}<p>Create a campaign to referee a party, or open an invitation from your referee to request membership.</p>{% endif %}
+</div></section>
+<section class="group"><div class="bar">Start a campaign</div><div class="gbody">
+<form method="post" action="/campaigns" class="campaign-form">{{ token() }}
+<label>Campaign name<input name="name" maxlength="120" required autocomplete="off"></label>
+<label>Your name in this campaign<input name="display_name" maxlength="80" required autocomplete="nickname"></label>
+<input type="hidden" name="ruleset_form" value="1"><details><summary>Optional rules and available content</summary>{% include "_ruleset_fields.html" %}</details>
+<p class="campaign-meta">You become its referee. Players join after you approve their requests.</p><button class="btn dark">Create campaign</button>
+</form></div></section></div>
+{% endblock %}

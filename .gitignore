@@ -48,3 +48,6 @@ users/
 # Deployment secrets and live state
 .env
 /deploy/data/
+/aose.sqlite3*
+/.test-runs/
+/.pytest-hosted-*/
