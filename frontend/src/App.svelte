@@ -5,12 +5,15 @@
   import { installGlobalHandlers } from './lib/events.js';
   import { pages } from './pages/registry.js';
   import NotFound from './pages/NotFound.svelte';
+  import { seedFrom, tornPolygon } from './lib/sheaf.js';
 
   let { initial = null } = $props();
   // svelte-ignore state_referenced_locally
   init(initial);
 
   const Page = $derived(pages[app.page] ?? NotFound);
+  const tear = $derived(tornPolygon(seedFrom(app.page ?? 'page')));
+  let menu = $state();
 
   onMount(() => {
     const uninstall = installGlobalHandlers();
@@ -19,21 +22,37 @@
   });
 </script>
 
-<header class="topbar">
-  <a href="/" class="brand">AOSE Character Builder</a>
+<div class="glow" aria-hidden="true"></div>
+<header class="plaque">
+  <a class="brass" href="/">AOSE Character Builder</a>
   <nav>
-    {#if app.session.uid}<a href="/campaigns">Campaigns</a>{/if}
-    <a href="/settings">Settings</a>
-    {#if app.session.email}
-      <a href="/logout" class="logout-link">Sign out ({app.session.email})</a>
-    {/if}
+    {#snippet links()}
+      {#if app.session.uid}<a href="/campaigns" class={app.page?.startsWith('campaigns/') ? 'on' : null}>Campaigns</a>{/if}
+      <a href="/settings" class={app.page === 'settings' ? 'on' : null}>Settings</a>
+      {#if app.session.email}
+        <a href="/logout" class="logout-link">Sign out <span class="who">({app.session.email})</span></a>
+      {/if}
+    {/snippet}
+    {@render links()}
+    <details class="menu" bind:this={menu}>
+      <summary aria-label="Menu">☰</summary>
+      <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+      <div class="menu-list parch" onclick={() => (menu.open = false)}>{@render links()}</div>
+    </details>
   </nav>
 </header>
-<main class="page">
-  {#key app.pageKey}
-    <Page data={app.data} />
-  {/key}
-</main>
+<div class="page-lay">
+  <div class="page-paper lay" aria-hidden="true"><div class="parch" style="clip-path:{tear}"></div></div>
+  <main class="page">
+    {#key app.pageKey}
+      <Page data={app.data} />
+    {/key}
+  </main>
+</div>
+<footer class="credits">
+  Fonts: Uncial Antiqua, IM Fell English, Alegreya (SIL OFL) · Icons: <a href="https://game-icons.net">game-icons.net</a>
+  by Lorc &amp; Delapouite (CC BY 3.0) · Desk: Poly Haven (CC0) · Illustration: Howard Pyle, 1903 (public domain)
+</footer>
 
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
 <div class="scrim" id="scrim" class:on={overlay.id !== null} onclick={() => closeOverlay()}></div>

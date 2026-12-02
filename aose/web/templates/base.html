@@ -11,20 +11,31 @@
     {% block head %}{% endblock %}
 </head>
 <body>
-    <header class="topbar">
-        <a href="/" class="brand">AOSE Character Builder</a>
+    <div class="glow" aria-hidden="true"></div>
+    {% set session_uid = request.scope.get("session", {}).get("uid") %}
+    {% set session_email = request.scope.get("session", {}).get("email", "") %}
+    {% macro plaque_links() %}
+        {% if session_uid %}<a href="/campaigns">Campaigns</a>{% endif %}
+        <a href="/settings">Settings</a>
+        {% if session_email %}<a href="/logout" class="logout-link">Sign out <span class="who">({{ session_email }})</span></a>{% endif %}
+    {% endmacro %}
+    <header class="plaque">
+        <a class="brass" href="/">AOSE Character Builder</a>
         <nav>
-            {% if request.scope.get("session", {}).get("uid") %}<a href="/campaigns">Campaigns</a>{% endif %}
-            <a href="/settings">Settings</a>
-            {% set session_email = request.scope.get("session", {}).get("email", "") %}
-            {% if session_email %}
-              <a href="/logout" class="logout-link">Sign out ({{ session_email }})</a>
-            {% endif %}
+            {{ plaque_links() }}
+            <details class="menu"><summary aria-label="Menu">☰</summary><div class="menu-list parch">{{ plaque_links() }}</div></details>
         </nav>
     </header>
-    <main class="page">
-        {% block content %}{% endblock %}
-    </main>
+    <div class="page-lay">
+        <div class="page-paper lay" aria-hidden="true"><div class="parch"></div></div>
+        <main class="page">
+            {% block content %}{% endblock %}
+        </main>
+    </div>
+    <footer class="credits">
+        Fonts: Uncial Antiqua, IM Fell English, Alegreya (SIL OFL) · Icons: <a href="https://game-icons.net">game-icons.net</a>
+        by Lorc &amp; Delapouite (CC BY 3.0) · Desk: Poly Haven (CC0) · Illustration: Howard Pyle, 1903 (public domain)
+    </footer>
     {% block scripts %}{% endblock %}
 </body>
 </html>

@@ -96,3 +96,62 @@ def test_print_hides_desk_chrome_and_reduced_motion_stops_flicker():
     css = _css().replace(" ", "").replace("\n", "")
     assert re.search(r"@mediaprint\{[^@]*\.plaque[^}]*display:none", css)
     assert re.search(r"@media\(prefers-reduced-motion:reduce\)\{[^@]*\.glow\{animation:none", css)
+
+
+# ── Task 4: desk, plaque, parchment page, credits ───────────────────────────
+
+def test_spa_shell_has_plaque_parchment_page_and_credits(client):
+    html = client.get("/").text
+    assert 'class="plaque"' in html and 'class="brass" href="/"' in html
+    assert re.search(r'class="page-paper lay"[^>]*>\s*<div class="parch" style="clip-path:\s*polygon\(', html)
+    assert re.search(r'<main class="page"', html)
+    assert "game-icons.net" in html and "CC BY 3.0" in html and "Howard Pyle" in html
+    assert 'class="topbar"' not in html
+
+
+def test_current_page_is_marked_in_the_plaque(client):
+    html = client.get("/settings").text
+    assert re.search(r'<a href="/settings" class="on"', html)
+
+
+def test_phone_menu_is_present(client):
+    html = client.get("/settings").text
+    assert '<details class="menu">' in html and 'aria-label="Menu"' in html
+
+
+def test_page_wrapper_never_traps_fixed_overlays():
+    # Overlays live inside <main>; a filter/clip-path/z-index on <main> or its
+    # wrapper would clip them or sink them below the scrim.
+    css = _css().replace(" ", "")
+    for sel in (r"main\.page[^{,]*", r"\.page-lay"):
+        for block in re.findall(sel + r"\{([^}]*)\}", css.split("@mediaprint")[0]):
+            assert "filter:" not in block and "clip-path:" not in block and "z-index:" not in block, block
+
+
+def test_jinja_shell_matches(tmp_path):
+    html = _auth_client(tmp_path).get("/login").text
+    assert 'class="plaque"' in html and 'class="page-paper lay"' in html
+    assert '<main class="page"' in html and "CC BY 3.0" in html
+    assert 'class="topbar"' not in html
+
+
+# ── Task 5: overlays are torn parchment cards ───────────────────────────────
+
+def test_overlays_render_as_torn_parchment_cards(client):
+    html = client.get("/character/thorin").text
+    card = re.search(r'id="modal-rest"[^>]*>\s*<div class="ov-card parch" style="clip-path:\s*polygon\(', html)
+    assert card, "modal-rest should wrap its content in a torn .ov-card"
+
+
+def test_overlay_cards_keep_the_body_scrolling_and_seal_the_close():
+    css = _css().replace(" ", "").replace("\n", "")
+    assert re.search(r"\.ov-card\{[^}]*display:flex[^}]*flex-direction:column", css)
+    assert re.search(r"\.ov-body\{[^}]*min-height:0", css)
+    assert re.search(r"\.overlay\[data-close\]\.x\{[^}]*border-radius:50%", css) or \
+        re.search(r"\.ov-head\.x\{[^}]*border-radius:50%", css)
+
+
+def test_phone_overlays_go_full_screen():
+    css = _css().replace(" ", "").replace("\n", "")
+    phone = css.split("@media(max-width:900px)")[1:]
+    assert any(re.search(r"\.overlay\.modal[^{]*\{[^}]*inset:0", p) for p in phone)
