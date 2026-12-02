@@ -70,3 +70,33 @@
       A closed overlay must never catch a click, whatever its opacity. ── */
 .overlay{pointer-events:none}
 .overlay.on{pointer-events:auto}
+
+/* The panel itself is a transparent, shadowed frame; its .ov-card is the torn
+   parchment. The card is a flex column so .ov-head stays put and .ov-body scrolls. */
+.overlay.modal,.overlay.drawer,.overlay.popover{background:transparent;border:0;box-shadow:none;padding:0}
+.ov-card{display:flex;flex-direction:column;max-height:inherit;min-height:0;padding:8px 6px 10px}
+.overlay.popover .ov-card{padding:16px 20px 16px}
+.ov-head{background:none;color:var(--ink);border-bottom:2px solid var(--ink);margin:10px 18px 0;padding:6px 2px 6px}
+.ov-head::after{content:none}
+.ov-head h3{font-family:var(--unc);font-weight:400;font-size:24px;letter-spacing:0;text-transform:none;line-height:1.1}
+.ov-body{min-height:0;padding:12px 20px 14px}
+.ov-section > h4,.overlay.popover h4{font-family:var(--cap);font-weight:800;letter-spacing:.09em}
+
+/* close: a wax seal */
+.overlay [data-close].x{margin-left:auto;width:30px;height:30px;flex:none;border-radius:50%;border:0;padding:0;cursor:pointer;color:#f6d9c8;font-family:var(--unc);font-size:16px;line-height:30px;text-align:center;
+  background:radial-gradient(circle at 36% 32%,#e8584a 0,#b3180f 38%,#6d0a05 78%,#3c0402 100%);box-shadow:0 2px 3px rgba(0,0,0,.45),inset 0 -2px 3px rgba(0,0,0,.4)}
+.overlay [data-close].x:hover{filter:brightness(1.15)}
+
+/* drawers become a wide card in the middle of the desk, not a side panel */
+.overlay.drawer{top:50%;left:50%;right:auto;height:auto;max-height:88vh;width:min(860px,94vw);transform:translate(-50%,-48%) scale(.98);opacity:0;visibility:hidden;
+  transition:transform .16s ease,opacity .16s ease,visibility 0s linear .16s}
+.overlay.drawer.on{transform:translate(-50%,-50%);opacity:1;visibility:visible;transition:transform .16s ease,opacity .16s ease}
+.overlay.drawer .ov-card{height:auto}
+
+@media (max-width:900px){
+  /* phones: modals and drawers fill the screen; popovers sit along the bottom */
+  .overlay.modal,.overlay.drawer{inset:0;top:0;left:0;right:0;bottom:0;width:auto;max-height:none;height:auto;transform:none}
+  .overlay.modal.on,.overlay.drawer.on{transform:none}
+  .overlay.modal .ov-card,.overlay.drawer .ov-card{clip-path:none !important;height:100%;max-height:none}
+  .overlay.popover{left:8px !important;right:8px;bottom:8px;top:auto !important;width:auto;max-width:none}
+}
