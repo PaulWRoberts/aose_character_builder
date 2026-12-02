@@ -6,9 +6,11 @@ Local-only single-user by default; opt-in hosted multi-user via `AOSE_AUTH=1` (G
 per-user workspaces). Every route still mutates by URL: pages return a JSON
 payload to the Svelte app (or an HTML shell embedding it), POSTs still 303.
 
-**Doing any sheet/UI work?** Read `docs/STYLE-GUIDE.md` first — the OSR-zine
-design system (tokens, components, overlay model) plus hard-won invariants
-(closed-overlay `pointer-events`, variable-font self-hosting, `no-cache` static).
+**Doing any sheet/UI work?** Read `docs/STYLE-GUIDE.md` first — the sheaf design
+system (parchment sheets on a desk; stylesheets under `aose/web/static/sheaf/`;
+frozen reference `docs/redesign/glowup/c5-scrolls.html`) plus hard-won invariants
+(closed-overlay `pointer-events`, overlays outside the transformed stage, font
+coverage, `no-cache` static).
 
 **Working on a subsystem?** Read [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) —
 the living design of every subsystem (the modifier pipeline, magic items, spells,

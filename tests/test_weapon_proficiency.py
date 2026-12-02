@@ -361,7 +361,7 @@ def test_sheet_html_renders_per_weapon_section(client):
     r = client.post(f"/wizard/{draft_id}/finalize")
     char_id = r.headers["location"].split("/")[-1]
     r = client.get(f"/character/{char_id}")
-    assert "Weapon Proficiencies" in r.text
+    assert "Tongues, Trade &amp; Arms" in r.text
     assert "Sword" in r.text
     # New zine sheet uses Unicode minus (−) not HTML entity &minus;
     assert "−2" in r.text or "&minus;2" in r.text

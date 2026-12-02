@@ -469,6 +469,13 @@ def test_detailed_table_shape_and_current(data):
     assert len(current) == 1 and current[0].movements[0] == 90
 
 
+def test_table_carries_band_thresholds_for_the_bar(data):
+    """The sheet's encumbrance bar marks each band's upper limit (detailed) —
+    basic mode has no weight bands, so no marks."""
+    assert encumbrance_table(_spec(encumbrance="detailed"), data).thresholds == [400, 600, 800]
+    assert encumbrance_table(_spec(encumbrance="basic"), data).thresholds == []
+
+
 # ---------------------------------------------------------------------------
 # Task 10: sheet view wiring
 # ---------------------------------------------------------------------------

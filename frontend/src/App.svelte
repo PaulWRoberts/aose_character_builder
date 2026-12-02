@@ -41,7 +41,7 @@
     </details>
   </nav>
 </header>
-<div class="page-lay">
+<div class={['page-lay', (['sheet', 'index'].includes(app.page) || !pages[app.page]) && 'bare']}>
   <div class="page-paper lay" aria-hidden="true"><div class="parch" style="clip-path:{tear}"></div></div>
   <main class="page">
     {#key app.pageKey}

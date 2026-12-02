@@ -216,7 +216,8 @@ export function submit(form, submitter = null) {
     const query = new URLSearchParams(formData).toString();
     return visit(action.split('?')[0] + (query ? `?${query}` : ''));
   }
-  const inDrawer = !!form.closest('.overlay.drawer');
+  // drawers and keep-open cards (companion mini sheets) stay open across their own actions
+  const inDrawer = !!form.closest('.overlay.drawer, .overlay[data-keep-open]');
   return enqueue(async () => {
     stampVersion(formData, action);
     const res = await send(action, { method: 'POST', body: formData });

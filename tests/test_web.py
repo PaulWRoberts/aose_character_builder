@@ -115,7 +115,7 @@ def test_caster_has_spells_group(tmp_path):
 
     client = TestClient(app, follow_redirects=False)
     html = client.get("/character/mage").text
-    assert "Spells —" in html
+    assert ">Grimoire<" in html and "1st circle" in html and "Magic Missile" in html
 
 
 def test_sheet_per_spell_modal_with_cast_forms(tmp_path):

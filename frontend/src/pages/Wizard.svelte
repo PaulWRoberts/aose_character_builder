@@ -17,38 +17,45 @@
 
   let { data } = $props();
   const Step = $derived(STEPS[data.current_step]);
+  const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'];
 </script>
 
 <svelte:head><title>New Character - AOSE Character Builder</title></svelte:head>
 
-<div class="wizard">
-  <header class="wizard-header">
-    <h1>New Character</h1>
-    {#if data.campaign_name}
-      <p><strong>{data.campaign_name}</strong> · Optional rules and content are controlled by the GM.</p>
-    {/if}
-    <ol class="wizard-steps">
+<div class="leafpage wizard-page">
+  <header class="wiz-head">
+    <div class="strip">
+      <h1>New Character</h1>
+      <span class="of">a record being written</span>
+      {#if data.campaign_name}
+        <span class="r"><span class="seal" aria-hidden="true"></span><span><strong>{data.campaign_name}</strong> · Optional rules and content are controlled by the GM.</span></span>
+      {/if}
+    </div>
+    <ol class="wizard-steps" aria-label="Steps">
       {#each data.step_states as s, i (s.id)}
         <li class={s.state}>
           {#if s.state === 'done'}
             <a href="/wizard/{data.draft_id}/{s.id}" class="step-link">
-              <span class="step-num">{i + 1}</span>
+              <span class="step-num">{ROMAN[i] ?? i + 1}</span>
               <span class="step-label">{s.label}</span>
             </a>
           {:else}
-            <span class="step-num">{i + 1}</span>
-            <span class="step-label">{s.label}</span>
+            <span class="tabface" aria-current={s.state === 'current' ? 'step' : undefined}>
+              {#if s.state === 'locked'}<span class="seal" title="Locked by a roll"></span>{/if}
+              <span class="step-num">{ROMAN[i] ?? i + 1}</span>
+              <span class="step-label">{s.label}</span>
+            </span>
           {/if}
         </li>
       {/each}
     </ol>
   </header>
-  <section class="wizard-step">
+  <section class="wiz-body">
     {#key data.current_step}<Step {data} />{/key}
   </section>
-  <footer class="wizard-footer">
+  <footer class="wiz-foot">
     <form method="post" action="/wizard/{data.draft_id}/cancel">
-      <button type="submit" class="link-button">Cancel and discard draft</button>
+      <button type="submit" class="mini danger"><span class="gem"></span>Cancel and discard draft</button>
     </form>
   </footer>
 </div>

@@ -424,7 +424,7 @@ def test_sheet_shows_level_up_button_when_ready(client):
     _seed(client, level=1, xp=2500)
     r = client.get("/character/test")
     # Header trigger button shows "Level Up →" only when can_level.
-    assert "Level Up →" in r.text
+    assert "Level up → 2" in r.text
     assert 'data-modal="modal-levelup-fighter"' in r.text
 
 
@@ -433,7 +433,7 @@ def test_sheet_omits_level_up_button_when_short(client):
     r = client.get("/character/test")
     # "Level Up →" text (with the arrow) only appears on the header trigger
     # button which is hidden when XP is short.
-    assert "Level Up →" not in r.text
+    assert "Level up →" not in r.text
 
 
 def test_sheet_shows_max_level_label(client):
@@ -448,7 +448,7 @@ def test_sheet_shows_prime_req_xp_bonus(client):
     spec = _reeve_spec(con=14, wis=18)
     save_character("reeve", spec, client._characters_dir)
     r = client.get("/character/reeve")
-    assert "+10% XP" in r.text
+    assert "+10% prime req." in r.text
 
 
 def test_grant_xp_form_present(client):

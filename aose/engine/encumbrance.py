@@ -228,6 +228,7 @@ class EncumbranceTable(BaseModel):
     columns: list[str]        # header labels for `movements`
     rows: list[ThresholdRow]
     current_col: int | None   # basic: active treasure column; detailed: None
+    thresholds: list[int] = []  # detailed: each mobile band's upper cn limit below the max
 
 
 _BASIC_ROWS = [("Unarmoured", "none"), ("Light armour", "leather"),
@@ -266,4 +267,5 @@ def encumbrance_table(spec: CharacterSpec, data: GameData) -> EncumbranceTable |
         for b in range(4)
     ]
     return EncumbranceTable(mode="detailed", columns=["Movement"],
-                            rows=rows, current_col=None)
+                            rows=rows, current_col=None,
+                            thresholds=[u for u in _BAND_UPPER if u < MAX_LOAD])

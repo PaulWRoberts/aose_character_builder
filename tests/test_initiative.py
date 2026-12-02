@@ -162,7 +162,7 @@ def test_sheet_renders_init_box_only_when_rule_on(tmp_path):
                  _spec("human", "fighter", 13, individual_init=True), "pip_on")
     assert on.status_code == 200
     assert 'id="modal-init"' in on.text
-    assert ">INIT" in on.text          # the INIT tab label
+    assert ">Initiative" in on.text    # the initiative ring label
 
     off = _render(tmp_path / "off",
                   _spec("human", "fighter", 13, individual_init=False), "pip_off")

@@ -20,19 +20,6 @@
     if (!confirm(`Energy drain ${levels} level(s)? This is permanent.`)) event.preventDefault();
   }
 
-  // Delete: the typed name must match; cleared whenever the modal closes.
-  let deleteName = $state('');
-  let deleteError = $state(false);
-  $effect(() => {
-    if (overlay.id !== 'modal-delete') { deleteName = ''; deleteError = false; }
-  });
-  function confirmDelete(event) {
-    if (deleteName.trim().toLowerCase() !== sheet.name.toLowerCase()) {
-      event.preventDefault();
-      deleteName = '';
-      deleteError = true;
-    }
-  }
 </script>
 
 {#snippet loadout()}
@@ -394,19 +381,4 @@
     <div class="inline-form"><input type="number" name="value" id="temp-mod-value" value={overlay.payload.tempDelta ?? 0} step="1"><button class="btn solid" data-close type="submit">Set</button></div>
   </form>
   <p class="hint" style="margin:4px 0 0">Signed, e.g. −2 for drain.</p>
-</Overlay>
-
-<Overlay id="modal-delete" label="Delete Character" data-character-name={sheet.name.toLowerCase()}>
-  <div class="ov-head"><h3>Delete Character</h3><button class="x" data-close>×</button></div>
-  <div class="ov-body">
-    <p class="muted small">This is permanent and cannot be undone. Type the character's name to confirm.</p>
-    <p id="delete-name-error" class="muted small" style="color:var(--stamp);margin-top:6px" style:display={deleteError ? null : 'none'}>That name didn't match — try again.</p>
-    <form id="delete-form" method="post" action="{base}/delete" style="margin-top:10px" onsubmit={confirmDelete}>
-      <div class="inline-form">
-        <input type="text" id="delete-confirm-input" name="confirm_name" bind:value={deleteName}
-               placeholder={sheet.name} autocomplete="off" style="flex:1">
-        <button class="btn danger" type="submit">Delete</button>
-      </div>
-    </form>
-  </div>
 </Overlay>

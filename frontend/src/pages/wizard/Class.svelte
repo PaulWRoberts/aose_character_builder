@@ -1,6 +1,6 @@
 <script>
   import AbilitySummary from './AbilitySummary.svelte';
-  import CardGrid from './CardGrid.svelte';
+  import SelectOne from './SelectOne.svelte';
   let { data } = $props();
   const items = $derived(data.classes.map((c) => ({
     ...c, enabled: !!c.available, reason: c.select_reason || '',
@@ -12,7 +12,7 @@
   <p class="muted">Race-as-Class mode is active &mdash; demihumans are full classes.
      Picking one (e.g. <em>Dwarf</em>) sets both class and race in one step.</p>
 {:else}
-  <p class="muted">Filtered by your race ({data.race_name}) and ability scores. Click a card to read the entry, then Select.</p>
+  <p class="muted">Filtered by your race ({data.race_name}) and ability scores. Highlight a class to read its entry.</p>
 {/if}
 
 {#if data.multiclass_enabled}
@@ -24,21 +24,17 @@
 <AbilitySummary rows={data.ability_summary} />
 
 <form method="post" action="/wizard/{data.draft_id}/class" class="step-form">
-  <CardGrid {items} inputName="class_id" multi={!!data.multiclass_enabled} cap={data.max_classes}
-            required={!data.multiclass_enabled}>
-    {#snippet card(cls)}
-      <div class="card-name">
-        {cls.name}
-        {#if cls.race_locked}
-          <span class="rule-pending" title="Race-as-class entry — selecting this also locks your race.">demihuman</span>
-        {/if}
-      </div>
-      <div class="card-detail">HD: {cls.hit_die}</div>
-      <div class="card-detail">Prime: {cls.prime_requisites.join(', ')}</div>
-      {#if cls.level_cap}
-        <div class="card-detail">{data.race_name} max level: {cls.level_cap}</div>
+  <SelectOne {items} inputName="class_id" multi={!!data.multiclass_enabled} cap={data.max_classes}
+             required={!data.multiclass_enabled} label={data.multiclass_enabled ? 'Select classes' : 'Select one class'}>
+    {#snippet sub(cls)}HD {cls.hit_die}{#if cls.race_locked} · demihuman{/if}{/snippet}
+    {#snippet facts(cls)}
+      {#if cls.race_locked}
+        <span class="rule-pending" title="Race-as-class entry — selecting this also locks your race.">demihuman — sets your race too</span>
       {/if}
+      <span class="card-detail">HD: {cls.hit_die}</span>
+      <span class="card-detail">Prime: {cls.prime_requisites.join(', ')}</span>
+      {#if cls.level_cap}<span class="card-detail">{data.race_name} max level: {cls.level_cap}</span>{/if}
     {/snippet}
-  </CardGrid>
-  <button type="submit" class="primary">Next: Adjustments &rarr;</button>
+  </SelectOne>
+  <div class="form-actions"><button type="submit" class="gbtn"><span class="gem"></span>Next: Adjustments ☞</button></div>
 </form>

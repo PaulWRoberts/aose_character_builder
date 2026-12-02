@@ -4,10 +4,12 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{% block title %}AOSE Character Builder{% endblock %}</title>
-    <link rel="stylesheet" href="/static/sheet.css">
+    <link rel="stylesheet" href="/static/sheaf/components.css">
     <link rel="stylesheet" href="/static/sheaf/tokens.css">
     <link rel="stylesheet" href="/static/sheaf/chrome.css">
     <link rel="stylesheet" href="/static/sheaf/parts.css">
+    <link rel="stylesheet" href="/static/sheaf/sheet.css">
+    <link rel="stylesheet" href="/static/sheaf/pages.css">
     {% block head %}{% endblock %}
 </head>
 <body>
@@ -26,7 +28,7 @@
             <details class="menu"><summary aria-label="Menu"><span class="burger" aria-hidden="true"></span></summary><div class="menu-list parch">{{ plaque_links() }}</div></details>
         </nav>
     </header>
-    <div class="page-lay">
+    <div class="page-lay{% block lay_class %}{% endblock %}">
         <div class="page-paper lay" aria-hidden="true"><div class="parch"></div></div>
         <main class="page">
             {% block content %}{% endblock %}

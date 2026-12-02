@@ -1,14 +1,17 @@
 <script>
+  // Rules of the Table: the default ruleset for new independent characters
+  // and new campaign setup. One sheet, the shared RulesetFields, ink checkboxes.
   import RulesetFields from '../components/RulesetFields.svelte';
   let { data } = $props();
 </script>
 
 <svelte:head><title>Settings - AOSE Character Builder</title></svelte:head>
 
-<section class="panel">
-  <div class="panel-header">
-    <h1>Ruleset Settings</h1>
-    <a href="/" class="button">Back</a>
+<section class="leafpage rules-page">
+  <div class="strip">
+    <h1>Rules of the Table</h1>
+    <span class="of">Ruleset Settings</span>
+    <span class="r"><a href="/" class="mini"><span class="gem"></span>Back</a></span>
   </div>
 
   <p class="muted settings-intro">
@@ -18,14 +21,14 @@
   </p>
 
   {#if data.saved}
-    <div class="flash flash-success">Settings saved.</div>
+    <p class="flash-slip flash flash-success">Settings saved.</p>
   {/if}
 
   <form method="post" action="/settings" class="settings-form">
     <RulesetFields {data} />
     <div class="form-actions">
-      <button type="submit" class="button primary">Save Settings</button>
-      <a href="/" class="button">Cancel</a>
+      <button type="submit" class="gbtn"><span class="gem"></span>Save Settings</button>
+      <a href="/" class="mini"><span class="gem"></span>Cancel</a>
     </div>
   </form>
 </section>

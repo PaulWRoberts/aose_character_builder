@@ -226,8 +226,9 @@ def test_sheet_subtitle_omits_race_for_race_as_class(rac_client):
     # i.e. no double Dwarf when race_as_class is true.
     # In the new zine design the race pill is omitted when race_as_class is true.
     # Narrow to just the .tags div (not the full header — the XP track also shows adv.name).
-    tags_start = r.text.index('class="tags"')
-    tags_end = r.text.index('</div>', tags_start)
+    # The sheaf identity row (class / level / race / alignment) omits Race then.
+    tags_start = r.text.index('class="f4"')
+    tags_end = r.text.index('class="xprow"', tags_start)
     tags = r.text[tags_start:tags_end]
     assert tags.count("Dwarf") == 1
 

@@ -55,7 +55,7 @@ def _css():
 
 def test_sheaf_stylesheets_load_last_on_spa_pages(client):
     html = client.get("/").text
-    positions = [html.index(href) for href in ["/static/sheet.css", *SHEAF]]
+    positions = [html.index(href) for href in ["/static/sheaf/components.css", *SHEAF]]
     assert positions == sorted(positions)
 
 

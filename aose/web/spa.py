@@ -31,8 +31,9 @@ SPA_HEADER = "x-aose-spa"
 APP_DIR = Path(__file__).parent / "static" / "app"
 
 _STYLESHEETS = (
-    "/static/sheet.css", "/static/wizard_cards.css", "/static/campaigns.css",
+    "/static/sheaf/components.css",
     "/static/sheaf/tokens.css", "/static/sheaf/chrome.css", "/static/sheaf/parts.css",
+    "/static/sheaf/sheet.css", "/static/sheaf/pages.css", "/static/sheaf/ledger.css",
 )
 
 _NOT_BUILT = (

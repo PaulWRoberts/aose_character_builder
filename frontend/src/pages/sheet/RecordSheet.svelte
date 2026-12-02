@@ -1,0 +1,201 @@
+<script>
+  // Sheet I · The Record: identity, XP, abilities, saves, combat, arms, movement.
+  import { payload } from '../../lib/overlay.svelte.js';
+  import { signed } from '../../lib/format.js';
+  import { toHitRow } from '../../lib/sheaf.js';
+
+  let { data } = $props();
+  const sheet = $derived(data.sheet);
+  const base = $derived(`/character/${data.character_id}`);
+  const asc = $derived(sheet.use_ascending);
+  const cond = 'Conditional — touch to read';
+  const SEGS = 20;
+
+  function filled(adv) {
+    if (adv.at_max) return SEGS;
+    const span = adv.next_threshold - adv.current_threshold;
+    if (span <= 0) return 0;
+    const r = (adv.current_xp - adv.current_threshold) / span;
+    return Math.max(0, Math.min(SEGS, Math.floor(r * SEGS)));
+  }
+  const abbr = (a) => a.charAt(0) + a.slice(1, 3).toLowerCase();
+  const prime = (ab) => ab.table.some((c) => /xp/i.test(c.label));
+  const neg = (v) => /^[−-]\d/.test(String(v));
+  const rules = $derived(sheet.enabled_optional_rules);
+  const choices = $derived(sheet.level_choices.reduce((n, c) => n + (c.remaining ?? 1), 0));
+</script>
+
+<div class="idrow">
+  <div>
+    <div class="namebox"><h1 class="cname"><span>{sheet.name.charAt(0)}</span>{sheet.name.slice(1)}</h1></div>
+    <div class="f4">
+      <div class="f"><span class="k">Class:</span><span class="v">{sheet.advancement.map((a) => a.name).join(' / ')}</span></div>
+      <div class="f"><span class="k">Level:</span><span class="v num">{sheet.advancement.map((a) => a.current_level).join(' / ')}</span></div>
+      {#if !sheet.race_as_class}<div class="f"><span class="k">Race:</span><span class="v">{sheet.race_name}</span></div>{/if}
+      <div class="f"><span class="k">Align.:</span><span class="v">{sheet.alignment}</span></div>
+    </div>
+    <div class="xprow">
+      <div class={['xps', sheet.advancement.length > 1 && 'multi']}>
+        {#each sheet.advancement as adv (adv.class_id)}
+          {@const n = filled(adv)}
+          <div class="xp-track" data-class={adv.class_id}>
+            <div class="f"><span class="k">{sheet.advancement.length > 1 ? `${adv.name}:` : 'Experience:'}</span>
+              <span class="v"><span class="num">{adv.current_xp.toLocaleString('en-GB')}</span>
+                <i class="of">{#if adv.at_max}maximum level{:else}of {(adv.next_threshold || 0).toLocaleString('en-GB')}{/if}{#if adv.xp_bonus_pct} · <span title="Prime-requisite experience adjustment">{signed(adv.xp_bonus_pct)}% prime req.</span>{/if}</i></span></div>
+            <div class="xpline" aria-hidden="true">{#each { length: SEGS } as _, i (i)}<i class={i < n ? 'f' : undefined}></i>{/each}</div>
+            {#if adv.at_max}
+              <span class="levelup max"><span class="seal dull"></span>Max</span>
+            {:else if adv.can_level}
+              <button type="button" class="levelup live" data-modal="modal-levelup-{adv.class_id}"><span class="seal"></span>Level up → {adv.next_level}</button>
+            {:else}
+              <span class="levelup" title="The seal breaks once experience reaches the next level"><span class="seal dull"></span>Level up</span>
+            {/if}
+          </div>
+        {/each}
+      </div>
+      <div class="xpgrant">
+        <form method="post" action="{base}/xp" data-reset>
+          <input class="ink num" type="number" name="amount" value="100" step="50" aria-label="Experience to grant">
+          <button class="mini" type="submit"><span class="gem"></span>Grant</button>
+        </form>
+        <button type="button" class="mini danger" data-modal="modal-drain">Drain</button>
+        {#if choices}
+          <button type="button" class="levelup live choices" data-modal="modal-levelchoices" title="Unspent level-up choices">
+            <span class="seal"><b>{choices}</b></span>Choices
+          </button>
+        {/if}
+      </div>
+    </div>
+  </div>
+  <div class="metab">
+    <div class="corner">
+      <a class="mini" href="{base}/print" target="_blank"><span class="gem"></span>Print</a>
+      <a class="mini" href="{base}/pdf"><span class="gem"></span>PDF</a>
+      {#if data.sharing_available}<button type="button" class="mini" data-pop="pop-share"><span class="gem"></span>Share</button>{/if}
+    </div>
+    {#if data.campaign_assignment}
+      <div class="f"><span class="k">Campaign:</span><span class="v"><a href="/campaigns/{data.campaign_assignment.campaign_id}">{data.campaign_assignment.name} ☞</a></span></div>
+      <div class="f"><span class="k"></span><span class="v small"><a href="/campaigns/{data.campaign_assignment.campaign_id}/rules">GM rules &amp; grandfathered choices</a></span></div>
+    {/if}
+    <button type="button" class="f hot" data-modal="modal-rules">
+      <span class="k">Rules:</span>
+      <span class="v">{#if rules.length}{rules[0]}{#if rules.length > 1} · {rules.length - 1} more{/if}{:else}by the book{/if} ☞</span>
+    </button>
+  </div>
+</div>
+
+<hr class="hr">
+
+<div class="core">
+  <div>
+    <h2 class="sech">Abilities</h2>
+    {#each sheet.abilities as ab (ab.ability)}
+      <div class="abrow">
+        <span class="L" title={prime(ab) ? 'Prime requisite' : undefined}>{abbr(ab.ability)}{#if prime(ab)}<sup>✓</sup>{/if}</span>
+        <button type="button" class="score num hot" data-modal="modal-ability-{ab.ability}" aria-label="{ab.ability} {ab.score} — breakdown">
+          {ab.score}{#if ab.has_conditional}<span class="dag" title={cond}>†</span>{/if}{#if ab.score !== ab.base_score}<sub>{ab.base_score}</sub>{/if}
+        </button>
+        <div class="subs" style="--cells:{ab.table.length + 1}">
+          {#each ab.table as c (c.label)}
+            <div><span class="cap">{c.label}</span><span class={['num', neg(c.value) && 'neg', c.value.length > 4 && 'long']}>{c.value === 'None' ? '±0' : c.value}</span></div>
+          {/each}
+          <button type="button" class="tmp hot" data-pop="pop-temp" data-ability={ab.ability}
+                  {@attach payload({ ability: ab.ability, tempDelta: ab.temp_delta })}>
+            <span class="cap">Temp. adj.</span><span class={['num', ab.temp_delta < 0 && 'neg']}>{ab.temp_delta === 0 ? '—' : signed(ab.temp_delta)}</span>
+          </button>
+        </div>
+      </div>
+    {/each}
+  </div>
+
+  <div>
+    <h2 class="sech">Saving Throws</h2>
+    {#each sheet.saves as s (s.name)}
+      {@const c = s.lines.some((l) => l.conditional)}
+      <button type="button" class="sv" data-modal="modal-save-{s.name}">
+        <span class="n">{s.label}{#if c} <span class="dag" title={cond}>†</span>{/if}{#if s.modified !== s.base}<i>base {s.base}</i>{/if}</span>
+        <span class="circ num">{s.modified}</span>
+      </button>
+    {/each}
+    {#each sheet.situational_saves as sn, i (i)}
+      <div class="hint sit"><span class="dag">†</span> {signed(sn.bonus)} vs {sn.vs} <span class="src">({sn.source})</span></div>
+    {/each}
+  </div>
+
+  <div class="combat">
+    <h2 class="sech">Combat <button type="button" class="mini" data-modal="modal-rest"><span class="gem"></span>Rest</button></h2>
+    <div class="vit">
+      <button type="button" class="cwrap acw" data-modal="modal-ac">
+        <span class="acshield"><span class="num">{asc ? sheet.ac_ascending : sheet.ac_descending}</span></span>
+        <span class="cap">Armour class{#if sheet.ac_has_conditional} <span class="dag" title={cond}>†</span>{/if}</span>
+        <span class="hint">unarmoured {asc ? sheet.unarmored_ac_ascending : sheet.unarmored_ac_descending}</span>
+      </button>
+      {#if sheet.individual_initiative}
+        <button type="button" class="cwrap" data-modal="modal-init">
+          <span class="ring num">{signed(sheet.initiative_modifier)}</span>
+          <span class="cap">Initiative{#if sheet.initiative_has_conditional} <span class="dag" title={cond}>†</span>{/if}</span>
+        </button>
+      {/if}
+      <button type="button" class="cwrap hpw" data-pop="pop-hp">
+        <span class="trap"><span class="num">{sheet.current_hp}<small>/{sheet.max_hp}</small></span></span>
+        <span class="cap">Hit points</span>
+        <span class="hint">touch to wound or heal</span>
+      </button>
+    </div>
+    {#if sheet.is_dead}<div class="is-dead stamp" role="status">☠ Dead</div>{/if}
+  </div>
+</div>
+
+<hr class="hr">
+
+<div class="arms">
+  <div>
+    <table class="weap">
+      <thead>
+        <tr><th class="l">Weapon in hand</th><th>Dmg</th><th>{asc ? 'Hit' : 'THAC0'}</th><th colspan="10" class="span">Roll needed to hit armour class</th></tr>
+        <tr class="ac"><td></td><td></td><td></td>{#each toHitRow(sheet.thac0) as c (c.desc)}<td>{asc ? c.asc : c.desc}</td>{/each}</tr>
+      </thead>
+      <tbody>
+        {#each sheet.attacks as atk, i (i)}
+          {@const click = atk.manageable_item_id}
+          <tr class={['w', click && 'hot']} data-modal={click ? `modal-item-equipped-${click}` : 'modal-matrix'}>
+            <td class="l">{atk.name}{#if atk.count > 1} ×{atk.count}{/if}
+              {#if !atk.proficient && sheet.proficiencies}<em class="pen" title="Not proficient">non-prof. {sheet.proficiencies.penalty}</em>{/if}
+              {#if atk.specialised}<em>spec.</em>{/if}
+              {#if atk.hand === 'main'}<em>primary −2</em>{:else if atk.hand === 'off'}<em>off-hand −4</em>{/if}
+              {#if atk.unloaded}<em class="pen">unloaded</em>{:else if atk.loaded_ammo_name}<em>{atk.loaded_ammo_name}</em>{/if}
+              {#if atk.range_ft}<em>{atk.range_ft[0]}/{atk.range_ft[1]}/{atk.range_ft[2]}′</em>{/if}
+            </td>
+            <td class="m">{atk.damage}</td>
+            <td class="m">{asc ? signed(atk.to_hit_ascending) : atk.to_hit_thac0}</td>
+            {#each toHitRow(atk.to_hit_thac0) as c (c.desc)}<td class="m">{c.roll}</td>{/each}
+          </tr>
+        {/each}
+        {#each { length: Math.max(0, 3 - sheet.attacks.length) } as _, i (i)}
+          <tr class="blank"><td class="l">&nbsp;</td><td></td><td></td>{#each { length: 10 } as _c, j (j)}<td></td>{/each}</tr>
+        {/each}
+      </tbody>
+    </table>
+    <div class="under-table">
+      <button type="button" class="f hot" data-modal="modal-matrix">
+        <span class="k">{asc ? 'Attack:' : 'THAC0:'}</span>
+        <span class="v"><span class="num">{asc ? signed(sheet.attack_bonus) : sheet.thac0}</span>{#if sheet.attack_has_conditional} <span class="dag">†</span>{/if} <i class="of">· full matrix ☞</i></span>
+      </button>
+    </div>
+  </div>
+  <div>
+    <h2 class="sech small">Movement</h2>
+    <table class="mv">
+      <tbody>
+        <tr><td>Exploring, per turn</td><td class="m">{sheet.movement_base}′</td></tr>
+        <tr><td>Encounter, per round</td><td class="m">{sheet.movement_encounter}′</td></tr>
+        <tr><td>Overland, per day</td><td class="m">{sheet.movement_overland} mi</td></tr>
+        {#if sheet.movement_base === 0}
+          <tr><td colspan="2" class="over">Over-encumbered — drop or stash items to move.</td></tr>
+        {:else if sheet.encumbrance_table}
+          <tr class="hot" data-modal="modal-encumbrance"><td colspan="2" class="hint">{sheet.current_weight_band ?? 'encumbrance'}{#if sheet.carried_weight_cn !== null} · {sheet.carried_weight_cn} cn{/if} ☞</td></tr>
+        {/if}
+      </tbody>
+    </table>
+  </div>
+</div>

@@ -8,7 +8,7 @@
 <body{% if auto_print %} onload="window.print()"{% endif %}>
 
 {% if shared_view %}
-<p style="margin:0 0 8px;padding:6px 10px;border:1px solid #999;font-size:12px;text-align:center;">
+<p class="shared-note">
     Read-only shared view — changes can only be made by the character's owner.
 </p>
 {% endif %}
@@ -20,11 +20,9 @@
     </p>
 </header>
 
-<table class="sheet-layout"><tbody><tr>
-
-{# ── Left column ─────────────────────────────────────────── #}
-<td>
-
+<section class="pg" data-sheet="I">
+<h2 class="pg-title"><span>Sheet I</span> The Record</h2>
+<div class="pg-cols">
     <section class="section">
         <h2>Abilities</h2>
         <table class="abilities">
@@ -103,7 +101,7 @@
         <table>
             <tbody>
             {% for s in sheet.saves %}
-                <tr><td>{{ s.label }}</td><td class="num">{{ s.target }}</td></tr>
+                <tr><td>{{ s.label }}</td><td class="num">{{ s.modified }}</td></tr>
             {% endfor %}
             </tbody>
         </table>
@@ -139,32 +137,11 @@
         </div>
         {% endfor %}
     </section>
-
-    <section class="section">
-        <h2>Languages</h2>
-        <p style="margin:2pt 0; font-size:9pt;">{{ sheet.languages | join(", ") if sheet.languages else "—" }}</p>
-    </section>
-
-    {% if sheet.secondary_skills %}
-    <section class="section">
-        <h2>Secondary Skill</h2>
-        <p style="margin:2pt 0; font-size:9pt;">{{ sheet.secondary_skills | join(", ") }}</p>
-    </section>
-    {% endif %}
-
-    {% if sheet.weapon_proficiency_active and sheet.proficiencies and sheet.proficiencies.weapons %}
-    <section class="section">
-        <h2>Weapon Proficiencies</h2>
-        <p style="margin:2pt 0; font-size:9pt;">{% for w in sheet.proficiencies.weapons %}{{ w.name }}{% if w.specialised %} (specialised){% endif %}{% if not loop.last %}, {% endif %}{% endfor %}</p>
-        <p style="margin:2pt 0; font-size:8.5pt; color:#666;">Non-proficiency penalty: &minus;{{ -sheet.proficiencies.penalty }}</p>
-    </section>
-    {% endif %}
-
-</td>
-
-{# ── Right column ────────────────────────────────────────── #}
-<td>
-
+</div>
+</section>
+<section class="pg" data-sheet="II">
+<h2 class="pg-title"><span>Sheet II</span> Particulars</h2>
+<div class="pg-cols">
     <section class="section">
         <h2>Race Features</h2>
         {% if sheet.race_features %}
@@ -192,7 +169,36 @@
             <p class="muted" style="font-size:8.5pt; margin:2pt 0;">None</p>
         {% endif %}
     </section>
+    <section class="section">
+        <h2>Languages</h2>
+        <p style="margin:2pt 0; font-size:9pt;">{{ sheet.languages | join(", ") if sheet.languages else "—" }}</p>
+    </section>
 
+    {% if sheet.secondary_skills %}
+    <section class="section">
+        <h2>Secondary Skill</h2>
+        <p style="margin:2pt 0; font-size:9pt;">{{ sheet.secondary_skills | join(", ") }}</p>
+    </section>
+    {% endif %}
+
+    {% if sheet.weapon_proficiency_active and sheet.proficiencies and sheet.proficiencies.weapons %}
+    <section class="section">
+        <h2>Weapon Proficiencies</h2>
+        <p style="margin:2pt 0; font-size:9pt;">{% for w in sheet.proficiencies.weapons %}{{ w.name }}{% if w.specialised %} (specialised){% endif %}{% if not loop.last %}, {% endif %}{% endfor %}</p>
+        <p style="margin:2pt 0; font-size:8.5pt; color:#666;">Non-proficiency penalty: &minus;{{ -sheet.proficiencies.penalty }}</p>
+    </section>
+    {% endif %}
+    {% if sheet.notes and not campaign_view %}
+    <section class="section">
+        <h2>Notes</h2>
+        <p style="white-space: pre-wrap;">{{ sheet.notes }}</p>
+    </section>
+    {% endif %}
+</div>
+</section>
+<section class="pg" data-sheet="III">
+<h2 class="pg-title"><span>Sheet III</span> Possessions</h2>
+<div class="pg-cols">
     <section class="section">
         <h2>Equipment</h2>
         {% if sheet.inventory_groups is defined %}
@@ -257,7 +263,6 @@
         {% endif %}
         {% endif %}
     </section>
-
     {% if sheet.inventory_groups is defined %}
     {% set _has_coins = namespace(val=false) %}
     {% for group in sheet.inventory_groups %}{% if group.coins or group.treasure_gems or group.treasure_jewellery %}{% set _has_coins.val = true %}{% endif %}{% endfor %}
@@ -288,12 +293,7 @@
     </section>
     {% endif %}
 
-    {% if sheet.notes and not campaign_view %}
-    <section class="section">
-        <h2>Notes</h2>
-        <p style="white-space: pre-wrap;">{{ sheet.notes }}</p>
-    </section>
-    {% endif %}
+
 
     {% if sheet.companions %}
     <section class="section print-companions">
@@ -336,11 +336,38 @@
     </section>
     {% endif %}
 
-</td>
-</tr></tbody></table>
+</div>
+</section>
+{% if sheet.spell_lists or sheet.mental_powers %}
+<section class="pg" data-sheet="IV">
+<h2 class="pg-title"><span>Sheet IV</span> Grimoire</h2>
+<div class="pg-cols">
+    {% for block in sheet.spell_lists %}
+    <section class="section">
+        <h2>{{ block.caster_type | capitalize }} spells</h2>
+        {% for lvl in block.levels %}
+        <p class="spell-lvl"><strong>{% if lvl.level == 0 %}Cantrips{% else %}Level {{ lvl.level }}{% endif %}</strong>{% if lvl.cap %} · {{ lvl.used }} of {{ lvl.cap }} memorised{% endif %}</p>
+        <ul class="spell-list">
+            {% for row in lvl.rows %}<li>{{ row.display_name }}{% if row.ready %} ({{ row.ready }} ready){% endif %}{% if row.source_kind == "scroll" %} — scroll{% endif %}</li>{% else %}<li class="muted">none</li>{% endfor %}
+        </ul>
+        {% endfor %}
+    </section>
+    {% endfor %}
+    {% for block in sheet.mental_powers %}
+    <section class="section">
+        <h2>Mental Powers — {{ block.class_name }}</h2>
+        <ul class="spell-list">{% for pw in block.known %}<li>{{ pw.name }}</li>{% else %}<li class="muted">none known</li>{% endfor %}</ul>
+    </section>
+    {% endfor %}
+</div>
+</section>
+{% endif %}
 
 {% if campaign_view %}
+<section class="pg" data-sheet="ledger">
+<h2 class="pg-title"><span>Ledger</span> Campaign Ledger</h2>
 {% include 'campaigns/_sheet_gameplay.html' %}
+</section>
 {% endif %}
 
 <footer class="sheet-footer">

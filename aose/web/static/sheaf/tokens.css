@@ -1,8 +1,7 @@
 /* ============================================================
    The Sheaf — tokens and fonts.
-   Loads after the old zine sheets. Re-pointing the old tokens
-   (--sheet, --stamp, --display…) restyles every existing page;
-   stage 7 removes the aliases with the zine CSS.
+   Loads after components.css. The component token names
+   (--sheet, --stamp, --display…) are set here to the sheaf palette.
    Reference: docs/redesign/glowup/c5-scrolls.html
    ============================================================ */
 
@@ -53,7 +52,7 @@
   --arrow:url('/static/img/ink-arrow.svg');
   --knot:url('/static/img/ink-knot.svg');
 
-  /* aliases: the old zine tokens, re-pointed (removed in stage 7) */
+  /* component token names, set to the sheaf palette (used by components.css) */
   --sheet:var(--paper-hi);
   --box:#f8efd4;
   --box-sunk:#e3d0a0;

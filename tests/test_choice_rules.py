@@ -75,9 +75,8 @@ def test_sheet_html_renders_encumbrance_description(tmp_path):
     r = client.post(f"/wizard/{draft_id}/finalize")
     char_id = r.headers["location"].split("/")[-1]
     r = client.get(f"/character/{char_id}")
-    # New zine sheet shows the mode in the footer rather than the full description text.
-    assert "Encumbrance:" in r.text
-    assert "None" in r.text
+    # The sheaf lists the encumbrance mode under Rules in Play.
+    assert "<td>Encumbrance</td><td>None</td>" in r.text
 
 
 # ════════════════════════════════════════════════════════════════════════════

@@ -865,18 +865,45 @@ Illusionist/Magic-user/Thief). New languages: `hephaestan`, `language_of_wolves`
 - **Jinja that remains** — `sheet_print.html` (+ `campaigns/_sheet_gameplay.html`)
   for print/PDF, public shares and the read-only campaign sheet (embedded via
   `iframe srcdoc`), and `auth/login.html` (+ `base.html`).
+  `sheet_print.html` groups its sections into `.pg` sheets (`data-sheet` I The Record,
+  II Particulars, III Possessions, IV Grimoire when `spell_lists`/`mental_powers`, and
+  `ledger` — the Campaign Ledger, from `_sheet_gameplay.html` — in campaign view). Its
+  inlined `print.css` lays the sheets on the desk on screen (no tabs, no script) and
+  prints one landscape Letter page per sheet, ink only. Still no form, no link.
+- **Campaign ledger sheets** — `pages/campaigns/Shell.svelte` adds `.leafpage.ledger`;
+  `aose/web/static/sheaf/ledger.css` re-skins the existing campaign markup (`.group`
+  → banderole banner over ruled lines, `.btn` → gem action, ruled tables).
 
 ### Sheet
 
-- **Zine sheet** — `frontend/src/pages/Sheet.svelte`: identity band, 3-column grid
-  (combat+abilities, features+notes, spells/powers — column 3 opens for
-  `sheet.spell_lists or sheet.mental_powers`), full-width inventory/currency/treasure
-  group, footer. Groups have inked bars + internal scroll.
-- **Design system** — `aose/web/static/sheet.css` (Oswald + Bitter, self-hosted
-  woff2 under `aose/web/static/fonts/`); the shell also links `wizard_cards.css`
-  and `campaigns.css`. **Read `docs/STYLE-GUIDE.md` before any sheet/UI work** —
-  tokens, components, the overlay model, and hard-won invariants (closed-overlay
-  `pointer-events`, variable-font self-hosting, `no-cache` static).
+- **The sheaf** — `frontend/src/pages/Sheet.svelte` composes fixed 1100 × 850 sheets in
+  `components/sheaf/Sheaf.svelte`: I The Record (`pages/sheet/RecordSheet.svelte`), II
+  Particulars, III Possessions, IV Grimoire (only with `spell_lists` or `mental_powers`).
+  The stage (1180 × 890) is scaled by `fitScale` to the window; each sheet has its own
+  divider tab (`role=tab`, staggered); choosing one plays the C5 pull-out/lay-down
+  shuffle (WAAPI, with a timeout guard so a stalled timeline never locks the sheaf);
+  ←/→ PgUp/PgDn step in reading order; lower sheets are `inert`; `#sheet-n` opens a
+  sheet on load (read only, never written). Overlays stay outside the stage (it is
+  transformed). Lists whose length depends on play sit in `components/sheaf/ScrollArea.svelte`
+  (inked rail via `railState`; blank ruled lines fill the rest); banderole headings are
+  `Ribbon.svelte` (`lean`). Styles: `aose/web/static/sheaf/sheet.css`, every rule scoped
+  under `.sheaf`; the sheet page sets `.page-lay.bare` so the backing parchment hides.
+  Possessions reuses `InvPane` per location (all overlay ids unchanged); the purse shows
+  Carried coins only; the encumbrance bar marks `EncumbranceTable.thresholds`. Delete
+  lives on the roster (`components/DeleteCharacter.svelte`, `modal-delete-{id}`), not the sheet.
+  **Phones** (≤ 900px): the stage is untransformed, each folio scrolls itself with an
+  `InkRail` (`class=leafbar`) down its right edge, divider tabs sit along the bottom, grids
+  go single-column and list areas cap at six rows; `ScrollArea` measures the cap
+  (`capState`) and offers "… n more ☞", which opens the list full-screen (`.sa.open`).
+  **Company** (Possessions) is `pages/sheet/CompanyList.svelte`; each row lays a companion
+  mini sheet (`pages/sheet/CompanionSheets.svelte`, `modal-companion-{id}`, `data-keep-open`
+  so its HP/hull steppers post without closing it). Hiring is `modal-hire` (`HireRetainer bare`).
+- **Design system** — one language, the sheaf: stylesheets under
+  `aose/web/static/sheaf/` (`components.css`, `tokens.css`, `chrome.css`, `parts.css`,
+  `sheet.css`, `pages.css`, `ledger.css`), fonts self-hosted under
+  `aose/web/static/fonts/` (Uncial Antiqua, IM Fell English, Alegreya, Alegreya Sans SC).
+  The zine sheet, `wizard_cards.css`, `campaigns.css` and the Oswald/Bitter fonts are
+  gone. **Read `docs/STYLE-GUIDE.md` before any sheet/UI work.**
 - **Acquisition drawer** — `components/EquipmentUI.svelte` is acquisition-only: Shop
   (always, default open), Enchant (gated `magic_acquisition`), Scribe (gated
   `spell_sources`, `components/SpellSourceAdd.svelte`), Treasure (gated `valuables`;
@@ -921,13 +948,21 @@ Illusionist/Magic-user/Thief). New languages: `hephaestan`, `language_of_wolves`
   forms/buttons. `shop_categories` accepts `include_magic`, `allowed_weapons`,
   `allowed_armor`, and `allow_shields`; each `ShopItem` carries `class_allowed`
   (via `class_allows()`).
-- **Wizard card detail surfaces** — race/class cards (`pages/wizard/CardGrid.svelte`)
-  open a shared zine `#wizard-detail` overlay whose body is built by
-  `aose/web/book.py` (`class_entry`/`race_entry`/`spell_entry`) and rendered by
-  `components/BookEntry.svelte`. Modal Select checks the card and collapses the
-  grid; Clear restores it; multiclass grids collapse at the cap. The spells step
-  renders the same entries inline as expanders with a Learn/Forget toggle and slot
-  cap. Styles: `wizard_cards.css` (reuses zine tokens, wizard-only).
+- **Wizard "Select one" menus** — race/class choices (`pages/wizard/SelectOne.svelte`) are a
+  parchment list of radio (or checkbox, multiclass) rows with gem markers beside a sticky
+  detail card for the highlighted row; its body is built by `aose/web/book.py`
+  (`class_entry`/`race_entry`/`spell_entry`) and rendered by `components/BookEntry.svelte`.
+  Unavailable rows are struck through and carry their reason; a multiclass menu disables
+  the rest at the cap. On phones the card is hidden and a row opens `#wizard-detail` (a
+  modal with Select). The spells step renders the same entries inline as expanders with a
+  Learn/Forget toggle and slot cap.
+- **Other pages in the sheaf** — styles in `aose/web/static/sheaf/pages.css`, pages scoped
+  under `.leafpage`. The roster (`pages/Index.svelte`) is small sheafs on the bare desk
+  (`.page-lay.bare`) with New/Import on a slip; the wizard breadcrumb is divider tabs
+  (done → link, current → `aria-current="step"`, todo → blank, locked → wax seal); Settings
+  is "Rules of the Table" (shared `RulesetFields`, ink checkboxes); `NotFound.svelte` and
+  `auth/login.html` are single torn cards on the desk (`base.html` takes a `lay_class`
+  block). Login keeps Google's own white sign-in button.
 
 ---
 
@@ -1028,7 +1063,7 @@ an account or a whitelist entry on the viewer's side.
   on the session.
 - Sharing is inert with auth off: no Share control renders, and `/share/<token>`
   is unreachable (the router registers only when `auth_config is not None`).
-- **UI surface.** The owner's sheet (`Sheet.svelte`) shows a "Share read-only
+- **UI surface.** The owner's sheet (`Sheet.svelte`, Share gem → `pop-share`) shows a "Share read-only
   link" button that posts to `.../share/enable`, or, once shared, the link
   itself plus a "Stop sharing" button posting to `.../share/disable` — both
   owner-only and gated on auth being on. The index marks any currently-shared

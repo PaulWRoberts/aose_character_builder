@@ -2,7 +2,7 @@
   // "+ Hire a retainer…" (was the companions.js hire filter). The race filters
   // the class list and caps the level. Remounted on every data refresh by the
   // parent, so a finished hire starts from a clean, closed form like a reload.
-  let { sheet, base } = $props();
+  let { sheet, base, bare = false } = $props();
 
   // svelte-ignore state_referenced_locally
   const raceOptions = sheet.retainer_race_options ?? [];
@@ -19,8 +19,7 @@
   const levelValue = $derived(cap && level > cap ? cap : level);
 </script>
 
-<details class="retainer-add-wrap" bind:open>
-  <summary class="retainer-add-trigger">+ Hire a retainer…</summary>
+{#snippet hireForm()}
   <form method="post" action="{base}/retainer/add" class="retainer-add-expanded">
     <input type="text" name="name" placeholder="name" required>
     <select name="class_id" value={classId} onchange={(e) => { classPick = e.currentTarget.value; }}>
@@ -37,7 +36,16 @@
       </select>
     {/if}
     <input type="hidden" name="alignment" value="neutral">
-    <button class="btn solid" type="submit">Hire</button>
-    <button class="btn" type="button" onclick={() => { open = false; }}>Cancel</button>
+    <button class={bare ? 'gbtn' : 'btn solid'} type="submit">{#if bare}<span class="gem"></span>{/if}Hire</button>
+    {#if !bare}<button class="btn" type="button" onclick={() => { open = false; }}>Cancel</button>{/if}
   </form>
+{/snippet}
+
+{#if bare}
+  {@render hireForm()}
+{:else}
+<details class="retainer-add-wrap" bind:open>
+  <summary class="retainer-add-trigger">+ Hire a retainer…</summary>
+  {@render hireForm()}
 </details>
+{/if}

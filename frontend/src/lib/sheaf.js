@@ -54,3 +54,45 @@ export function railState(scrollTop, scrollHeight, clientHeight) {
     below: scrollTop < max - 2,
   };
 }
+
+/** Fit-to-window scale for the 1180 × 890 stage (spec §5.2), clamped to [0.8, 1.25]. */
+export function fitScale(width, height, plaque) {
+  const k = Math.min((width - 40) / 1180, (height - plaque - 34) / 890);
+  return Math.min(1.25, Math.max(0.8, k));
+}
+
+/** The sheet d steps from `top` in reading order, or null past either end. */
+export function stepSheet(ids, top, d) {
+  const j = ids.indexOf(top) + d;
+  return j >= 0 && j < ids.length ? ids[j] : null;
+}
+
+/** A `#sheet-n` fragment → that sheet's id, when n is in range. */
+export function sheetFromHash(hash, ids) {
+  const m = /^#sheet-(\d+)$/.exec(hash || '');
+  if (!m) return null;
+  const n = Number(m[1]);
+  return n >= 1 && n <= ids.length ? ids[n - 1] : null;
+}
+
+/** The pile with `id` laid on top; the others keep their relative order. */
+export function pileOrder(order, id) {
+  return order.includes(id) ? [id, ...order.filter((x) => x !== id)] : [...order];
+}
+
+/** Roll needed to hit descending AC 9..0 (ascending 10..19) for a THAC0. */
+export function toHitRow(thac0) {
+  return [9, 8, 7, 6, 5, 4, 3, 2, 1, 0].map((desc) => ({ desc, asc: 19 - desc, roll: thac0 - desc }));
+}
+
+/** Encumbrance threshold marks as percentages of the maximum load. */
+export function encMarks(limits, max) {
+  if (!(max > 0)) return [];
+  return limits.map((cn) => ({ cn, pct: Math.round((cn / max) * 1000) / 10 }));
+}
+
+/** Phone list cap: is the area clipped, and how many rows start at or below the clip line? */
+export function capState(scrollHeight, clientHeight, rowTops, limit) {
+  if (!(scrollHeight - clientHeight > 2)) return { capped: false, hidden: 0 };
+  return { capped: true, hidden: rowTops.filter((top) => top + 20 > limit).length };
+}
