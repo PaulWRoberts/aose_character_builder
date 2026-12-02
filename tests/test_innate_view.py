@@ -82,7 +82,7 @@ def test_innate_row_opens_dedicated_modal_with_use_form(tmp_path):
     """Regression: the innate Use/Restore actions must live in a dedicated,
     top-level overlay modal (spell style) — NOT nested inside the row's
     ``data-modal`` trigger. When nested, the global overlay click handler
-    (sheet_overlays.js) intercepts the button click with preventDefault and
+    (frontend/src/lib/events.js) intercepts the button click with preventDefault and
     opens the modal instead of submitting the form, so Use never fires and
     Restore stays permanently disabled."""
     client, characters_dir = _make_client(tmp_path)

@@ -24,3 +24,8 @@ import/
 docs/
 tests/
 tools/
+
+# Front end is rebuilt in the image's Node stage
+frontend/node_modules/
+frontend/dist-ssr/
+aose/web/static/app/

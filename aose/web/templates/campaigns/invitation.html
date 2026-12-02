@@ -1,6 +1,0 @@
-{% extends "campaigns/base.html" %}
-{% block campaign_content %}<header class="campaign-heading"><h1>Invite players</h1></header><section class="group"><div class="bar">Invitation link</div><div class="gbody">
-<p>Send this link to players already admitted to the site. You will approve each request before they join.</p>
-<label class="campaign-form">Copy invitation<input readonly data-invitation-path="{{ invitation_path }}" value="{{ request.url_for('invitation', token=invitation.token) }}" aria-label="Campaign invitation link"></label>
-<button class="btn" type="button" data-copy-invitation>Copy link</button><p class="campaign-meta">Expires {{ invitation.expires_at|campaign_time }}. You can revoke it on the roster.</p><a class="btn" href="/campaigns/{{ campaign_id }}">Back to roster</a>
-</div></section>{% endblock %}

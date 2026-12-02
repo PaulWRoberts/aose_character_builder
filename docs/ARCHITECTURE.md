@@ -138,7 +138,7 @@ a character has earned vs. spent for any pick-granting subsystem. Two providers:
 and `talent_capacities(spec, data)` (one entry per level-banded group whose rule is
 active). `all_capacities` aggregates both and returns only those with `remaining > 0`.
 The sheet exposes these as `level_choices`, with matching pickers rendered by
-`_levelup_choices.html` (proficiency: `POST /character/{id}/proficiency/add`;
+`pages/sheet/LevelupChoices.svelte` (proficiency: `POST /character/{id}/proficiency/add`;
 talent: `POST /character/{id}/talent/add`). The level-up modal shows a reminder
 note when any capacity is outstanding. `CharacterSheet.proficiency_weapon_options`
 and `talent_options` carry the selectable choices for the pickers.
@@ -610,24 +610,23 @@ Illusionist/Magic-user/Thief). New languages: `hephaestan`, `language_of_wolves`
   is visible in the accordion. All container/item/pointer-type moves go through the
   single route `POST /inventory/move`. Retainer containers are handled via
   `_find_container_anywhere` (searches `spec.containers` then all
-  `retainer.spec.containers`). Per-item modals (`item_modal` in `_inv_modals.html`)
+  `retainer.spec.containers`). Per-item modals (`pages/sheet/ItemModal.svelte`)
   expose **Sell ▾ + Drop** for the person buckets (carried/stashed) on top of the
   gated equip/move actions; carrier & retainer loose rows keep Move + their gated
   equip only.
 - **Coin / gem / jewellery modals** — coin stacks, gem stacks, and jewellery pieces
-  in the box are **clickable → per-stack modals** (`coin_modal` / `gem_modal` /
-  `jewellery_modal` in `_inv_modals.html`), rendered per non-retainer group in
-  `sheet.html`. Coin modal: Convert ▾ (`/coins/convert`), Move ▾ (`/inventory/move`),
+  in the box are **clickable → per-stack modals** (`CoinModal` / `GemModal` /
+  `JewelleryModal` in `pages/sheet/`), rendered per non-retainer group by
+  `InventoryModals.svelte`. Coin modal: Convert ▾ (`/coins/convert`), Move ▾ (`/inventory/move`),
   Adjust / Drop-all (`/coins/add`, signed). Gem modal: Sell one / Sell all
   (`/gems/sell`, `/gems/sell-all`), ±1 (`/gems/adjust`), Move ▾ (`/inventory/move`),
   Drop (`/gems/remove`). Jewellery modal: Mark damaged/intact
   (`/jewellery/toggle-damaged`), Sell (`/jewellery/sell`), Move ▾, Drop
-  (`/jewellery/remove`). All Move controls use the unified `act_move` macro from
-  `_actions.html`; destination list comes from `move_targets(spec, data)` (a flat
+  (`/jewellery/remove`). All Move controls use the unified `ActMove.svelte`; destination list comes from `move_targets(spec, data)` (a flat
   `[{kind, id, label}]` covering all carriers + containers + stash). Magic item modals
   also gain Move ▾ for unequipped/stowed items. Coin weight still appears only for
   Carried; the pane summary bar shows a `count denom` inline tally. The wizard box
-  passes `manage_treasure=False` to `inv_pane` (no draft-scoped treasure routes), so
+  passes `manageTreasure={false}` to `InvPane.svelte` (no draft-scoped treasure routes), so
   its treasure rows stay non-clickable. Retainer treasure stays display-only (lives in
   `retainer.spec`, no PC-scoped route).
 - **Action dispatcher** — `aose/engine/inventory_actions.py` is the single code path
@@ -635,23 +634,23 @@ Illusionist/Magic-user/Thief). New languages: `hephaestan`, `language_of_wolves`
   `enchanted`, `magic`). The five POST routes `/inventory/{equip,unequip,sell,charge,note}`
   (plus `/inventory/move`) are registered on both the character-sheet router and the
   wizard router; the old `/equipment/equip|unequip|equip-magic|…|equip-enchanted|…`
-  routes have been deleted. Templates post `category` + `instance_id` (+ `mode`/`op`/`note`);
+  routes have been deleted. Forms post `category` + `instance_id` (+ `mode`/`op`/`note`);
   the dispatcher branches on `category`. `consume_item` has its own `POST
   /inventory/consume` route (remove one unit of a stacking item). A contract test
-  (`tests/test_inventory_box_contract.py`) guards the template↔route field contract so
+  (`tests/test_inventory_box_contract.py`) guards the rendered-form↔route field contract so
   the silent-404 class of bug cannot recur; it also asserts that every per-instance
   action form rendered for container/animal/retainer contents carries a **non-empty**
   `instance_id`/`item_id`/`denom` (the regression guard for the bug where a contents row
   submitted `no item instance ''`).
-- **Single per-instance row + `stack_actions` macro** — `_instance_row(inst, data, …)`
+- **Single per-instance row + `StackActions` component** — `_instance_row(inst, data, …)`
   in `aose/sheet/view.py` is the *one* function that builds a per-instance row view; the
   same source feeds loose rows, carrier/retainer rows, and container contents, so equip
-  eligibility and action wiring are defined once. On the template side, `stack_actions`
-  (in `_actions.html`) is the canonical stackable UI: one qty number-box that JS copies
-  into the hidden `count` of the chosen action, then a Move dropdown (auto-submits) plus
+  eligibility and action wiring are defined once. On the client side, `pages/sheet/StackActions.svelte`
+  is the canonical stackable UI: one qty number-box bound into the hidden `count` of
+  the chosen action, then a Move dropdown (auto-submits) plus
   optional Sell / Drop / Consume forms. Items, ammo, coins, and gems all render through
   it — there is no per-substrate stack UI. **Known boundary:** gems support move-by-count
-  through `stack_actions`, but `/gems/sell` still sells the whole stack (the route takes
+  through `StackActions`, but `/gems/sell` still sells the whole stack (the route takes
   no `count`), so gem sell-by-count is not yet wired.
 - **Move-route robustness** — `_loc(kind, id)` in `routes.py` builds the
   `StorageLocation` for `POST /inventory/move` (and `/coins/add`, `/coins/convert`),
@@ -659,11 +658,10 @@ Illusionist/Magic-user/Thief). New languages: `hephaestan`, `language_of_wolves`
   surface as 500). The single `move_thing(spec, category, …)` dispatcher in
   `aose/engine/storage.py` handles all owned-thing categories (`item`, `container`,
   `coin`, `gem`, `jewellery`, `magic`, `enchanted`, `ammo`).
-- **Shared action controls** — `aose/web/templates/_actions.html` provides three
-  macros imported `with context` by every modal template: `act_button` (one-shot form
-  button with `.btn` size/variant classes), `act_move` (move-form using the flat
-  `move_targets` list from context), `act_stepper` (±1 stepper, two submit buttons on
-  one form). Button sizes follow a CSS scale: `.btn` (modal default 10px), `.btn-inline`
+- **Shared action controls** — `pages/sheet/ActMove.svelte` (move form over the flat
+  `move_targets` list from the sheet's `inv` context; auto-submits on pick, or a count
+  box + Move for stackables) and `MoveDest.svelte` (the destination picker). One-shot
+  buttons and ±1 steppers are plain inline forms. Button sizes follow a CSS scale: `.btn` (modal default 10px), `.btn-inline`
   (row/inline-form 9px), `.btn-tool` (toolbar 9px, light-on-dark), `.btn-cta` (wizard
   CTA 11px); `.btn.tool` is aliased to `.btn-tool` for call-site compatibility.
 
@@ -801,29 +799,82 @@ Illusionist/Magic-user/Thief). New languages: `hephaestan`, `language_of_wolves`
 
 ## Sheet & UI
 
-- **Zine sheet** — `aose/web/templates/sheet.html`: identity band, 3-column grid
+### Front end (Svelte, no page reloads)
+
+- **Shape** — every page is a Svelte 5 component in `frontend/src/pages/`
+  (`Sheet.svelte` + `pages/sheet/*`, `Wizard.svelte` + `pages/wizard/*`,
+  `pages/campaigns/*`, `Index`, `Settings`), registered by name in
+  `pages/registry.js`; shared pieces live in `frontend/src/components/`. Vite
+  builds the browser bundle straight into `aose/web/static/app/` (`app.js`,
+  `app.css`, fixed names — static is served `no-cache`) and a Node SSR module into
+  `frontend/dist-ssr/`. Both are build output (gitignored); the Docker image builds
+  them in a Node stage. Without a build the shell shows a "front end not built" notice.
+- **Server contract** (`aose/web/spa.py`) — routes keep their URLs and contexts
+  and call `page(request, name, context)` instead of a template. A request with
+  `X-AOSE-SPA: 1` gets the JSON payload `{page, url, data, session, versions}`;
+  anything else gets the HTML shell with that payload embedded
+  (`<script id="aose-initial">`), so first paint needs no second request.
+  Responses carry `Vary: X-AOSE-SPA` + `no-store` (Back must never resurrect JSON
+  as a document). POST routes still mutate and 303; `SpaRedirectMiddleware` turns a
+  3xx on an app request into `200 {"redirect": location}` so the client sees the
+  target and its `#modal-…` fragment. Payloads go through `jsonable_encoder`, which
+  drops plain `@property` values — expose derived model values as `computed_field`.
+- **Client cycle** (`frontend/src/lib/state.svelte.js`) — `visit(url)` GETs a
+  payload and pushes history; `submit(form)` POSTs `FormData`, follows the
+  redirect, and renders the result. Requests run one at a time through a queue,
+  and hosted forms are stamped with the character's `revision`/`identity` from
+  `versions` (optimistic concurrency without the old HTML rewriter).
+  `lib/events.js` installs the document listeners: same-origin links and every
+  form submit go through the cycle (a component vetoes with `preventDefault`,
+  e.g. a confirm), Back/Forward re-fetch. Native URLs — `/static`, login/logout,
+  `/share/…`, `…/export`, `…/pdf`, `…/print`, `?print=1` — load normally.
+- **Reload semantics** — the DOM persists across actions, so state the old full
+  reload reset is reset explicitly: `app.dataVersion` bumps on every payload and
+  pending picks (qty, move destination, sell mode, wizard card picks) are writable
+  `$derived`s keyed on it; forms with static defaults opt into `data-reset`
+  (`form.reset()` after success); a few forms remount under `{#key app.dataVersion}`.
+  A different page (name + path) remounts the page component and scrolls to top.
+- **Overlay controller** (`frontend/src/lib/overlay.svelte.js` +
+  `components/Overlay.svelte`) — single-open drawer/modal/popover, triggered by
+  `data-drawer`/`data-modal`/`data-pop`, dismissed by Esc/scrim/`data-close`.
+  After a successful submit a modal/popover closes (as the reload did) but a
+  **drawer stays open** at the same tab and scroll; a redirect fragment
+  (`#modal-levelup-fighter` after a level-up roll) reopens that overlay.
+- **Test-time SSR** (`aose/web/ssr.py`, `frontend/ssr-server.mjs`) — with
+  `AOSE_SSR=1` (set by `tests/conftest.py`) one long-lived Node process renders
+  each payload into the shell, so HTML assertions check the real components.
+  Hydration anchors are stripped. `conftest` rebuilds the bundle when any
+  front-end source is newer, so the suite needs Node/npm. Production never SSRs.
+  Svelte escapes only `&`, `"` and `<` in attributes (assert `&lt;table`, not
+  `&lt;table&gt;`).
+- **Jinja that remains** — `sheet_print.html` (+ `campaigns/_sheet_gameplay.html`)
+  for print/PDF, public shares and the read-only campaign sheet (embedded via
+  `iframe srcdoc`), and `auth/login.html` (+ `base.html`).
+
+### Sheet
+
+- **Zine sheet** — `frontend/src/pages/Sheet.svelte`: identity band, 3-column grid
   (combat+abilities, features+notes, spells/powers — column 3 opens for
   `sheet.spell_lists or sheet.mental_powers`), full-width inventory/currency/treasure
   group, footer. Groups have inked bars + internal scroll.
 - **Design system** — `aose/web/static/sheet.css` (Oswald + Bitter, self-hosted
-  woff2 under `aose/web/static/fonts/`). **Read `docs/STYLE-GUIDE.md` before any
-  sheet/UI work** — tokens, components, the overlay model, and hard-won invariants
-  (closed-overlay `pointer-events`, variable-font self-hosting, `no-cache` static).
-- **Overlay controller** — `aose/web/static/sheet_overlays.js`: single-open
-  drawer/modal/popover, dismissed by Esc/scrim/close.
-- **Acquisition drawer** — `_equipment_ui.html` is acquisition-only: Shop (always,
-  default open), Enchant (gated `magic_acquisition`), Scribe (gated `spell_sources`),
-  Treasure (gated `valuables`; **acquisition only** — Add-coins / Add-gem / Add-jewellery
-  forms; management of existing stacks moved to the box's per-stack modals).
+  woff2 under `aose/web/static/fonts/`); the shell also links `wizard_cards.css`
+  and `campaigns.css`. **Read `docs/STYLE-GUIDE.md` before any sheet/UI work** —
+  tokens, components, the overlay model, and hard-won invariants (closed-overlay
+  `pointer-events`, variable-font self-hosting, `no-cache` static).
+- **Acquisition drawer** — `components/EquipmentUI.svelte` is acquisition-only: Shop
+  (always, default open), Enchant (gated `magic_acquisition`), Scribe (gated
+  `spell_sources`, `components/SpellSourceAdd.svelte`), Treasure (gated `valuables`;
+  **acquisition only** — Add-coins / Add-gem / Add-jewellery forms; management of
+  existing stacks lives in the box's per-stack modals).
   An "Other Possessions" add-form in the Shop footer adds custom text items to Carried.
   All owned-item management (equip/stash/move/sell) is in the inventory box, not the
   drawer. The wizard equipment step renders the inventory box above the drawer and a
   "Next: Review" continue button below (only the Shop tab is available in the wizard).
-  The wizard shop is **buy-only** (`shop_allow_add=False` context flag suppresses the
-  free "add" button) and **hides magic items** (`include_magic=False` passed to
-  `shop_categories`). Both the wizard and live-sheet shop surface a `class_allowed`
-  "Not usable" indicator on equippable items the character's class cannot use (gated
-  by `shop_allow_add` in the shared `_equipment_ui.html` template).
+  The wizard shop is **buy-only** (`shop_allow_add=False` suppresses the free "add"
+  button) and **hides magic items** (`include_magic=False` passed to
+  `shop_categories`). Both shops surface a `class_allowed` "Not usable" indicator on
+  equippable items the character's class cannot use.
 - **Print sheet** — `sheet_print.html` mirrors the live sheet; conditional AC/
   attack/save lines and situational `vs:*` bonuses appear as footnotes.
 - **`build_sheet(spec, data) -> CharacterSheet`** (`aose/sheet/view.py`) assembles
@@ -833,36 +884,35 @@ Illusionist/Magic-user/Thief). New languages: `hephaestan`, `language_of_wolves`
   `spell_lists_view` returns one `SpellListBlock` per caster type (arcane/divine),
   merging class spells, scrolls, and spell-backed innate abilities into a single
   `SpellRow` list per level. Source labels show only when a block has 2+ distinct
-  sources (`show_labels`). The macros `spell_row`/`spell_modal` in
-  `aose/web/templates/_spells.html` render every row uniformly.
+  sources (`show_labels`). `pages/sheet/SpellRow.svelte` / `SpellModal.svelte`
+  render every row uniformly.
 - **Per-item modals** — every clickable entry in the inventory section (carried/
   stashed/equipped gear, containers, ammo, worn magic items) opens a dedicated
-  server-rendered `overlay modal` showing properties via `detail_card(row.detail)`
-  (i.e. `item_card()` stats + markdown description) and safe management actions
-  (equip/unequip, stow, stash/unstash, load/unload ammo, use-charge). Destructive
-  actions (drop/sell/refund) are **drawer-only** — never in a sheet modal.
-- **`show_remove` boundary** — `_inv_row_actions.html` accepts `show_remove=True`
-  (default). Sheet modals pass `False`; the management drawer uses the default.
+  `overlay modal` (`pages/sheet/InventoryModals.svelte` → `ItemModal`,
+  `ContainerModal`, `MagicModal`, `AmmoModal`, …) showing properties via
+  `components/DetailCard.svelte` (`item_card()` stats + markdown description) and
+  safe management actions (equip/unequip, stow, stash/unstash, load/unload ammo,
+  use-charge). Destructive actions (drop/sell/refund) are **drawer-only** — never in
+  a sheet modal.
+- **`showRemove` boundary** — `pages/sheet/InvRowActions.svelte` accepts
+  `showRemove` (default true). Sheet modals pass `false`; the management drawer uses
+  the default. Move/sell/drop/consume all ride `StackActions.svelte`.
 - **Launcher modals** — equipped weapons that accept ammo expose a Load
   `<select>` + Unload form in their modal, keyed by `manageable_item_id` /
   `ammo_load_options` (both use the plain catalog weapon id).
 - **Shop expander** — `ShopItem.detail` (populated by `item_card(i)` in
-  `shop_categories`) is rendered via `detail_card` in a `row-detail` expander row
-  toggled by `inventory.js` (same pattern as drawer inventory rows). Buy/add
-  controls are unaffected — the toggle ignores clicks inside forms/buttons.
-  `shop_categories` accepts `include_magic`, `allowed_weapons`, `allowed_armor`, and
-  `allow_shields`; each `ShopItem` carries a `class_allowed` flag (via `class_allows()`)
-  that the template uses to show a muted "Not usable" indicator for equippable items
-  the class cannot use.
-- **Wizard card detail surfaces** — race/class cards open a shared zine
-  `#wizard-detail` overlay (`wizard.html`) whose body is built by `aose/web/book.py`
-  (`class_entry`/`race_entry`/`spell_entry`) and rendered by the `book_entry` macro
-  (`_book_entry.html`). Modal Select drives client-side selection (radio/checkbox
-  check + grid collapse); Clear restores the grid; multiclass grid collapses at the
-  cap (`data-multi`/`data-cap`). The spells step renders the same `book_entry` inline
-  as per-card expanders with a Learn/Forget toggle and slot cap. Controller:
-  `aose/web/static/wizard_cards.js`; styles: `wizard_cards.css` (reuses zine tokens,
-  wizard-only).
+  `shop_categories`) renders in a `row-detail` expander row toggled locally (same
+  pattern as drawer inventory rows); the toggle ignores clicks inside
+  forms/buttons. `shop_categories` accepts `include_magic`, `allowed_weapons`,
+  `allowed_armor`, and `allow_shields`; each `ShopItem` carries `class_allowed`
+  (via `class_allows()`).
+- **Wizard card detail surfaces** — race/class cards (`pages/wizard/CardGrid.svelte`)
+  open a shared zine `#wizard-detail` overlay whose body is built by
+  `aose/web/book.py` (`class_entry`/`race_entry`/`spell_entry`) and rendered by
+  `components/BookEntry.svelte`. Modal Select checks the card and collapses the
+  grid; Clear restores it; multiclass grids collapse at the cap. The spells step
+  renders the same entries inline as expanders with a Learn/Forget toggle and slot
+  cap. Styles: `wizard_cards.css` (reuses zine tokens, wizard-only).
 
 ---
 
@@ -963,7 +1013,7 @@ an account or a whitelist entry on the viewer's side.
   on the session.
 - Sharing is inert with auth off: no Share control renders, and `/share/<token>`
   is unreachable (the router registers only when `auth_config is not None`).
-- **UI surface.** The owner's sheet (`sheet.html`) shows a "Share read-only
+- **UI surface.** The owner's sheet (`Sheet.svelte`) shows a "Share read-only
   link" button that posts to `.../share/enable`, or, once shared, the link
   itself plus a "Stop sharing" button posting to `.../share/disable` — both
   owner-only and gated on auth being on. The index marks any currently-shared
@@ -1056,9 +1106,13 @@ host (`git pull && docker compose up -d --build`) — no registry, no CI.
   arguments, because default arguments freeze at import and would capture the
   environment too early. Explicit arguments still win, which is what lets tests
   inject `tmp_path`.
-- **Image** (`Dockerfile`) — `python:3.12-slim`, single stage, editable install
-  so `PROJECT_ROOT` lands at `/app` and templates/static/data resolve normally.
-  Runs as uid 1000. `HEALTHCHECK` polls `/healthz`. WeasyPrint is deliberately
+- **Image** (`Dockerfile`) — a `node:22-slim` stage runs `npm ci` + `npm run
+  build:client` and the `python:3.12-slim` stage copies `aose/web/static/app/` in;
+  editable install so `PROJECT_ROOT` lands at `/app` and templates/static/data
+  resolve normally. Node is not in the runtime image.
+    Runs as uid 1000. `HEALTHCHECK` polls `/healthz`. The web extra installs
+    `google-auth[requests]` so production ID-token verification has its HTTP transport.
+    WeasyPrint is deliberately
   absent; server-side PDF stays dormant.
 - **uvicorn runs with `--proxy-headers`** so the app sees the real scheme behind
   a TLS-terminating proxy; the port is published only on `127.0.0.1`.
@@ -1135,17 +1189,16 @@ routes and the parallel vehicle set (hull, extra-animals toggle) handle play-sta
 mutation. All follow the standard `_load_spec_or_404` → mutate → `save_character`
 → 303 pattern.
 
-**Sheet UI** (`aose/web/templates/_companions.html`, included from `sheet.html`):
+**Sheet UI** (`frontend/src/pages/sheet/Companions.svelte`, rendered by `Sheet.svelte`):
 a zine `group full` ("Companions & Holdings" inked bar) rendered as a **collapsed
 ledger** — one `<details class="crow">` row per retainer/animal/vehicle, ordered
 Retainers → Animals → Vehicles (most-consulted first). The whole collapsed
 `<summary>` shows only at-a-glance fields (name, descriptor/species/kind, loyalty
 [red ≤ 4 via `.crow-loy-v.low`], and an HP/Hull stepper); the full stat block
 (AC, THAC0, all five saves, movement, morale, traits/gear, controls) lives in the
-`.crow-body` revealed on expand. The stepper `<form>` carries
-`onclick="event.stopPropagation()"` so +/− submits without toggling the
-disclosure. `static/companions.js` persists which rows are open across the
-full-page POST reloads via `localStorage`. Ledger CSS (`.crow*`, `.cstat*`,
+`.crow-body` revealed on expand. The stepper `<form>` stops click propagation so +/− submits without toggling the
+disclosure. The component keeps which rows are open in `localStorage`
+(`aose:companions:open`), so they survive a visit to another page. Ledger CSS (`.crow*`, `.cstat*`,
 `.csave*`, `.csubbar`) lives above the `LEGACY` banner in `sheet.css`; the old
 `.companion-*` card rules were removed. Print sheet includes a static text block
 in `sheet_print.html`.
@@ -1232,8 +1285,8 @@ wraps `companions_engine.clear_armor`, returning the barding to the PC's
 carried inventory (same as setting `armor_id=""` via the armor select form).
 
 **Live-sheet click-to-modal**: equipped rows in retainer and animal inventory
-panes are now clickable (was only the PC's carried pane). `_inv_pane.html`
-computes `eq_modal_prefix` per group kind (`"equipped"` for carried,
-`"retainer-{id}-eq"` / `"animal-{id}-eq"` otherwise). Modals are emitted in
-`sheet.html`; retainer loose-item modals use a per-retainer URL prefix so the
-Equip action in `_inv_row_actions.html` targets the retainer's equip route.
+panes are now clickable (was only the PC's carried pane). `InvPane.svelte`
+computes the equipped-modal prefix per group kind (`"equipped"` for carried,
+`"retainer-{id}-eq"` / `"animal-{id}-eq"` otherwise). Modals are emitted by
+`InventoryModals.svelte`; retainer loose-item modals use a per-retainer URL prefix so
+the Equip action in `InvRowActions.svelte` targets the retainer's equip route.

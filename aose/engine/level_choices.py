@@ -7,7 +7,7 @@ Cycle-free: imports models, the loader, and ``proficiency`` only.
 """
 from __future__ import annotations
 
-from pydantic import BaseModel
+from pydantic import BaseModel, computed_field
 
 from aose.data.loader import GameData
 from aose.engine.proficiency import slots_spent, total_proficiency_slots
@@ -21,6 +21,7 @@ class Capacity(BaseModel):
     earned: int
     spent: int
 
+    @computed_field  # serialised for the Svelte sheet's level-up pickers
     @property
     def remaining(self) -> int:
         return max(0, self.earned - self.spent)

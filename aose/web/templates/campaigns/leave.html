@@ -1,8 +1,0 @@
-{% extends "campaigns/base.html" %}{% from "campaigns/_forms.html" import token with context %}
-{% block title %}Danger — Leave campaign{% endblock %}
-{% block campaign_content %}<header class="campaign-heading"><h1>Danger: {{ 'Withdraw ' + character.name if character else 'leave campaign' }}</h1><p>{{ campaign.name }}</p></header>
-<section class="group"><div class="bar">Confirm campaign exit</div><div class="gbody">
-{% if character %}<p>{{ character.name }} will become an independent character. Their saved items, XP, health, and current effective rules remain.</p>{% else %}<p>All your campaign characters will become independent characters. You will lose campaign access. Your personal award receipts remain available.</p>{% endif %}
-<p>A character that exits cannot be re-added. To play in a campaign again, create a new character for that campaign.</p>
-{% if not character and campaign.is_referee and campaign.status == 'active' %}<p>Hand over the GM role or archive the campaign before leaving. You can withdraw your own character while remaining GM.</p>{% else %}<form method="post" action="{{ action }}" class="campaign-form">{{ token() }}<label class="campaign-check"><input type="checkbox" name="confirm_exit" value="yes" required>I understand this character exit cannot be undone.</label><button class="btn danger">{{ 'Withdraw character' if character else 'Leave campaign and withdraw my characters' }}</button></form>{% endif %}
-<a href="/campaigns/{{ campaign.id }}" class="btn">Keep campaign membership</a></div></section>{% endblock %}

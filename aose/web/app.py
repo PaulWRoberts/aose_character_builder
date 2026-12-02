@@ -18,6 +18,7 @@ from .ops_routes import router as ops_router
 from .routes import router
 from .security_headers import SecurityHeadersMiddleware
 from .settings_routes import router as settings_router
+from .spa import SpaRedirectMiddleware
 from .share_routes import router as share_router
 from .wizard import router as wizard_router
 
@@ -120,6 +121,9 @@ def create_app(
         from .campaign_routes import router as campaign_router
         app.include_router(campaign_router)
 
+    # Outside session + auth so the Svelte app sees every redirect (including the
+    # auth gate's /login) as JSON, with any session cookie preserved.
+    app.add_middleware(SpaRedirectMiddleware)
     # Registered last => outermost, so it also stamps auth redirects and /static.
     app.add_middleware(SecurityHeadersMiddleware)
 

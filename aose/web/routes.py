@@ -4,7 +4,7 @@ from pathlib import Path
 
 from fastapi import APIRouter, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
-from aose.web.templating import make_templates
+from aose.web.spa import page
 
 from aose.characters import shares
 from aose.characters.storage import InvalidCharacterId, delete_character, list_character_ids, load_character, save_character, slugify, unique_character_id
@@ -73,7 +73,6 @@ from aose.web.print_render import render_print_sheet
 
 router = APIRouter()
 
-TEMPLATES_DIR = Path(__file__).parent / "templates"
 
 # ---------------------------------------------------------------------------
 # Carried-gp shims: bridge the old single-int gold API until all call sites
@@ -111,7 +110,6 @@ def _set_gold(spec, amount: int) -> None:
     if amount > 0:
         spec.coins.append(_CoinStack(denom="gp", count=amount))
 
-templates = make_templates(str(TEMPLATES_DIR))
 
 
 def _campaign_assignments(request):
@@ -194,9 +192,7 @@ async def index(request: Request):
         campaign_csrf = csrf_token(request)
     else:
         campaign_csrf = None
-    return templates.TemplateResponse(
-        request, "index.html", {"characters": characters, "campaign_csrf": campaign_csrf}
-    )
+    return page(request, "index", {"characters": characters, "campaign_csrf": campaign_csrf})
 
 
 # ── Character sheet ────────────────────────────────────────────────────────
@@ -240,8 +236,8 @@ async def character_sheet(request: Request, character_id: str):
     from aose.engine import storage as _storage
     classes = [game_data.classes[e.class_id] for e in spec.classes
                if e.class_id in game_data.classes]
-    return templates.TemplateResponse(
-        request, "sheet.html", {
+    return page(
+        request, "sheet", {
             "sheet": sheet,
             "character_id": character_id,
             "sharing_available": uid is not None,

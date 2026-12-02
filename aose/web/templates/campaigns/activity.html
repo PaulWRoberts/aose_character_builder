@@ -1,4 +1,0 @@
-{% extends "campaigns/base.html" %}
-{% block title %}{{ 'My receipts' if personal else 'Campaign activity' }} — AOSE{% endblock %}
-{% block campaign_content %}<header class="campaign-heading"><h1>{{ 'My receipts' if personal else 'Activity' }}</h1>{% if campaign %}<p>{{ campaign.name }}</p><a class="btn" href="/campaigns/{{ campaign.id }}">Back to roster</a>{% endif %}</header>
-<section class="group"><div class="bar">{{ 'Your character history' if personal else 'Campaign ledger' }}</div><div class="gbody"><ul class="campaign-list">{% for entry in entries %}<li><a href="/campaigns/receipts/{{ entry.id }}">{{ entry.created_at|campaign_time }} · {{ entry.kind|capitalize }}{% if entry.session_label %} · {{ entry.session_label }}{% endif %}</a><span>{% for recipient in entry.recipients %}{{ recipient.name }}{% if not loop.last %}, {% endif %}{% endfor %}</span></li>{% else %}<li>No recorded actions yet.</li>{% endfor %}</ul></div></section>{% endblock %}

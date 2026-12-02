@@ -1,6 +1,7 @@
 """Demonic Grimoire catalog coverage and real acquisition/derivation behavior."""
 from pathlib import Path
 import random
+import re
 
 import pytest
 
@@ -170,33 +171,44 @@ def test_existing_magic_ammunition_can_be_granted_in_enchant_picker(data):
     assert enchant.new_enchanted_instance("arrow", "arrows_plus_1", data).count == 1
 
 
+def _magic_modal(tmp_path, inst):
+    """The rendered sheet's modal for one magic item (its row actions)."""
+    from fastapi.testclient import TestClient
+    from aose.characters import save_character
+    from aose.web.app import create_app
+    (tmp_path / "examples").mkdir(parents=True, exist_ok=True)
+    app = create_app(data_dir=ROOT / "data", characters_dir=tmp_path / "characters",
+                     drafts_dir=tmp_path / "drafts", examples_dir=tmp_path / "examples",
+                     settings_path=tmp_path / "settings.json")
+    save_character("magic", pc(magic_items=[inst]), tmp_path / "characters")
+    html = TestClient(app).get("/character/magic").text
+    start = html.index(f'id="modal-magic-{inst.instance_id}"')
+    end = html.find('class="overlay', start)
+    return html[start:end if end != -1 else len(html)]
+
+
 @pytest.mark.parametrize("item_id", ["rod_chains", "staff_hellfire", "wand_slime"])
-def test_nonwearable_charged_items_have_usable_controls(data, item_id):
-    from aose.sheet.view import magic_items_view
-    from aose.web.routes import templates
+def test_nonwearable_charged_items_have_usable_controls(data, item_id, tmp_path):
+    from aose.models.storage import StorageLocation
     inst = magic.new_magic_instance(item_id, data)
-    row = magic_items_view([inst], [], data)[0]
-    render = templates.env.get_template("_inv_row_actions.html").module.inv_row_actions
-    html = render(row, "/character/magic/inventory", "carried")
+    html = _magic_modal(tmp_path / "full", inst)
     assert "/inventory/equip" not in html
     assert "/inventory/charge" in html
     assert "Use one" in html
     assert 'name="op" value="reset"' in html
-    row.charges_remaining = 0
-    assert 'disabled>Use one' in render(row, "/character/magic/inventory", "carried")
-    assert "Use one" not in render(row, "/character/magic/inventory", "stashed")
+    inst.charges_remaining = 0
+    assert re.search(r"disabled[^>]*>Use one", _magic_modal(tmp_path / "empty", inst))
+    stashed = magic.new_magic_instance(item_id, data)
+    stashed.location = StorageLocation(kind="stashed")
+    assert "Use one" not in _magic_modal(tmp_path / "stashed", stashed)
 
 
-def test_daily_use_can_be_reset_after_spending(data):
-    from aose.sheet.view import magic_items_view
-    from aose.web.routes import templates
+def test_daily_use_can_be_reset_after_spending(data, tmp_path):
     inst = magic.new_magic_instance("ring_venom", data)
     inst.equipped = True
     inst.charges_remaining = 0
-    row = magic_items_view([inst], [], data)[0]
-    render = templates.env.get_template("_inv_row_actions.html").module.inv_row_actions
-    html = render(row, "/character/magic/inventory", "carried", equipped=True)
-    assert 'disabled>Use one' in html
+    html = _magic_modal(tmp_path, inst)
+    assert re.search(r"disabled[^>]*>Use one", html)
     assert 'name="op" value="reset"' in html
 
 

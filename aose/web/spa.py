@@ -1,0 +1,141 @@
+"""Page negotiation for the Svelte front end.
+
+Every page route keeps its URL and builds the same context it always did, then
+hands it to :func:`page` instead of a Jinja template. ``page`` answers in one of
+two shapes:
+
+* ``X-AOSE-SPA: 1`` request (the running Svelte app) → JSON page payload
+  ``{"page", "data", "session", "versions"}``.
+* Anything else (a browser typing the URL, a test client) → the HTML shell that
+  boots the app, with the same payload embedded so the first paint needs no
+  second request. Under ``AOSE_SSR=1`` (the test suite) the shell also carries
+  the Svelte components rendered to HTML, so HTML assertions keep working.
+
+POST routes are unchanged: they still mutate and 303-redirect.
+:class:`SpaRedirectMiddleware` turns that redirect into ``{"redirect": url}`` for
+app requests, so ``fetch`` can see the target (including any ``#modal-…``
+fragment) instead of silently following it.
+"""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Any
+
+from fastapi.encoders import jsonable_encoder
+from starlette.middleware.base import BaseHTTPMiddleware
+from starlette.requests import Request
+from starlette.responses import HTMLResponse, JSONResponse, Response
+
+SPA_HEADER = "x-aose-spa"
+APP_DIR = Path(__file__).parent / "static" / "app"
+
+_STYLESHEETS = ("/static/sheet.css", "/static/wizard_cards.css", "/static/campaigns.css")
+
+_NOT_BUILT = (
+    '<main class="page"><section class="panel"><h1>Front end not built</h1>'
+    "<p>The Svelte bundle is missing. From the project root run:</p>"
+    "<pre>npm --prefix frontend install\nnpm --prefix frontend run build</pre>"
+    "</section></main>"
+)
+
+
+def wants_json(request: Request) -> bool:
+    return request.headers.get(SPA_HEADER) == "1"
+
+
+def _session(request: Request) -> dict[str, Any]:
+    session = request.scope.get("session") or {}
+    return {"uid": session.get("uid"), "email": session.get("email", "")}
+
+
+def _versions(request: Request) -> dict[str, dict[str, Any]]:
+    """Hosted owner characters loaded while building this page, with the
+    revision the page was built from. The app sends these back on every
+    ``/character/{slug}/…`` POST — the same optimistic-concurrency contract the
+    auth middleware used to stamp into server-rendered forms."""
+    owner = getattr(request.state, "characters_dir", None)
+    revisions = getattr(owner, "loaded_revisions", None) or {}
+    identities = getattr(owner, "loaded_identities", None) or {}
+    return {slug: {"revision": rev, "identity": identities[slug]}
+            for slug, rev in revisions.items() if slug in identities}
+
+
+def build_payload(request: Request, name: str, context: dict[str, Any] | None) -> dict[str, Any]:
+    data = {k: v for k, v in (context or {}).items() if k != "request"}
+    url = request.url.path + (f"?{request.url.query}" if request.url.query else "")
+    return {
+        "page": name,
+        "url": url,
+        "data": jsonable_encoder(data),
+        "session": _session(request),
+        "versions": _versions(request),
+    }
+
+
+def _script_json(payload: dict[str, Any]) -> str:
+    """JSON safe to inline in a <script> element (no ``</script>``, no form tags
+    for the hosted-revision rewriter to match)."""
+    return (json.dumps(payload)
+            .replace("<", "\\u003c").replace(">", "\\u003e").replace("&", "\\u0026"))
+
+
+def render_shell(payload: dict[str, Any]) -> str:
+    from aose.web import ssr
+
+    head = body = ""
+    if ssr.enabled():
+        head, body = ssr.render(payload)
+    elif not (APP_DIR / "app.js").exists():
+        body = _NOT_BUILT
+    links = "".join(f'<link rel="stylesheet" href="{href}">' for href in _STYLESHEETS)
+    if (APP_DIR / "app.css").exists():
+        links += '<link rel="stylesheet" href="/static/app/app.css">'
+    title = "" if "<title" in head else "<title>AOSE Character Builder</title>"
+    return (
+        '<!DOCTYPE html>\n<html lang="en">\n<head>\n<meta charset="UTF-8">\n'
+        '<meta name="viewport" content="width=device-width, initial-scale=1.0">\n'
+        f"{title}{links}{head}\n</head>\n<body>\n"
+        f'<div id="app">{body}</div>\n'
+        f'<script id="aose-initial" type="application/json">{_script_json(payload)}</script>\n'
+        '<script type="module" src="/static/app/app.js"></script>\n'
+        "</body>\n</html>\n"
+    )
+
+
+def _no_store(response: Response) -> Response:
+    # One URL answers with HTML or JSON depending on the header. Without Vary
+    # and no-store, Back can resurrect a JSON body as the document.
+    response.headers["Vary"] = "X-AOSE-SPA"
+    response.headers.setdefault("Cache-Control", "no-store")
+    return response
+
+
+def page(request: Request, name: str, context: dict[str, Any] | None = None,
+         status_code: int = 200) -> Response:
+    """Render page ``name`` (a key in the Svelte page registry) from ``context``."""
+    payload = build_payload(request, name, context)
+    if wants_json(request):
+        return _no_store(JSONResponse(payload, status_code=status_code))
+    return _no_store(HTMLResponse(render_shell(payload), status_code=status_code))
+
+
+class SpaRedirectMiddleware(BaseHTTPMiddleware):
+    """For app requests, replace a 3xx with ``200 {"redirect": location}``.
+
+    Registered outside the session and auth middleware so it also catches the
+    auth gate's redirect to ``/login`` and keeps any session ``Set-Cookie``.
+    """
+
+    async def dispatch(self, request: Request, call_next):  # type: ignore[override]
+        response = await call_next(request)
+        if not wants_json(request) or not (300 <= response.status_code < 400):
+            return response
+        location = response.headers.get("location")
+        if location is None:
+            return response
+        converted = JSONResponse({"redirect": location})
+        for key, value in response.raw_headers:
+            if key.lower() == b"set-cookie":
+                converted.raw_headers.append((key, value))
+        return _no_store(converted)

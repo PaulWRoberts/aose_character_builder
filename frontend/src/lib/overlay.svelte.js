@@ -1,0 +1,92 @@
+// One overlay open at a time — drawer, modal, or popover — mirroring the old
+// sheet_overlays.js contract (STYLE-GUIDE §5). Markup stays attribute-driven:
+// any element with data-drawer / data-modal / data-pop opens the overlay with
+// that id; [data-close], the scrim, and Esc dismiss it. The global listeners
+// live in lib/events.js; panels render through components/Overlay.svelte.
+
+class OverlayState {
+  /** id of the open overlay, or null */
+  id = $state(null);
+  /** 'drawer' | 'modal' | 'pop' */
+  kind = $state(null);
+  /** trigger data (dataset + any attached payload) for templated panels */
+  payload = $state.raw({});
+}
+
+export const overlay = new OverlayState();
+
+let lastTrigger = null;
+
+/** Attach structured data to a trigger element: {@attach payload({...})}. */
+export function payload(data) {
+  return (node) => {
+    node.__aosePayload = data;
+  };
+}
+
+function collect(trigger) {
+  if (!trigger) return {};
+  return { ...trigger.dataset, ...(trigger.__aosePayload || {}) };
+}
+
+function place(panel, trigger) {
+  const r = trigger.getBoundingClientRect();
+  panel.style.visibility = 'hidden';
+  panel.classList.add('on');
+  const pw = panel.offsetWidth;
+  const ph = panel.offsetHeight;
+  panel.classList.remove('on');
+  panel.style.visibility = '';
+  let left = r.left;
+  let top = r.bottom + 6;
+  if (left + pw > innerWidth - 10) left = innerWidth - pw - 10;
+  if (left < 10) left = 10;
+  if (top + ph > innerHeight - 10) top = Math.max(10, r.top - ph - 6);
+  panel.style.left = left + 'px';
+  panel.style.top = top + 'px';
+}
+
+export function kindOf(el) {
+  if (el.classList.contains('drawer')) return 'drawer';
+  if (el.classList.contains('popover')) return 'pop';
+  return 'modal';
+}
+
+export function openOverlay(id, kind, trigger = null) {
+  const panel = document.getElementById(id);
+  if (!panel) return;
+  overlay.id = null;
+  lastTrigger = trigger;
+  overlay.payload = collect(trigger);
+  overlay.kind = kind;
+  if (kind === 'pop' && trigger) place(panel, trigger);
+  overlay.id = id;
+  if (kind !== 'pop') {
+    const field = panel.querySelector('input:not([type=hidden]),select,textarea,button:not(.x)');
+    if (field) setTimeout(() => { try { field.focus({ preventScroll: true }); } catch { /* detached */ } }, 60);
+  }
+}
+
+export function closeOverlay({ restoreFocus = true } = {}) {
+  if (overlay.id === null) return;
+  overlay.id = null;
+  overlay.kind = null;
+  if (restoreFocus && lastTrigger && lastTrigger.isConnected) {
+    try { lastTrigger.focus({ preventScroll: true }); } catch { /* ignore */ }
+  }
+  lastTrigger = null;
+}
+
+/** After a data refresh: an overlay whose panel no longer exists is closed. */
+export function dropOrphanOverlay() {
+  if (overlay.id !== null && !document.getElementById(overlay.id)) {
+    closeOverlay({ restoreFocus: false });
+  }
+}
+
+export function resetOverlay() {
+  overlay.id = null;
+  overlay.kind = null;
+  overlay.payload = {};
+  lastTrigger = null;
+}

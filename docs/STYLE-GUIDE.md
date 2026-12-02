@@ -2,7 +2,10 @@
 
 > For any session adding or changing UI. The **character sheet** uses the
 > **OSR-zine** design system documented here. Read this before touching
-> `aose/web/templates/sheet.html`, `_equipment_ui.html`, or `sheet.css`.
+> `frontend/src/pages/Sheet.svelte` (+ `pages/sheet/*`),
+> `frontend/src/components/EquipmentUI.svelte`, or `sheet.css`. Pages are Svelte
+> components; how they load and submit without reloads is in `docs/ARCHITECTURE.md`
+> (Sheet & UI → Front end).
 >
 > Canonical visual reference (frozen, do not edit): `docs/redesign/character-sheet-prototype-3.html`.
 > Design spec: `docs/superpowers/specs/2026-06-04-character-sheet-redesign-design.md`.
@@ -15,7 +18,7 @@ The app has **two** visual systems living in the same `sheet.css`:
 
 | Surface | Design language | Palette | Notes |
 |---|---|---|---|
-| **Character sheet** (`sheet.html`, `_equipment_ui.html`) | **Zine (this guide)** | `--ink`/`--paper`/etc. tokens | Oswald + Bitter, inked bars |
+| **Character sheet** (`Sheet.svelte`, `EquipmentUI.svelte`) | **Zine (this guide)** | `--ink`/`--paper`/etc. tokens | Oswald + Bitter, inked bars |
 | **Wizard / settings / index** | **Legacy site chrome** | brown `#4a3728` on white | Bottom of `sheet.css`, marked `LEGACY / SITE-WIDE` |
 
 When you build sheet UI, use the **zine** system below. Do **not** bleed the
@@ -24,7 +27,7 @@ unless that's the explicit task. The legacy block starts at the
 `/* LEGACY / SITE-WIDE styles ... */` banner in `sheet.css` — keep new zine
 rules **above** it.
 
-`_equipment_ui.html` is **shared** by both the sheet (full zine drawer) and the
+`EquipmentUI.svelte` is **shared** by both the sheet (full zine drawer) and the
 wizard (plain). See §7.
 
 ---
@@ -135,8 +138,9 @@ Conventions baked into the components:
 
 ## 5. Overlays & interaction model
 
-One vanilla-JS controller: `aose/web/static/sheet_overlays.js`. **One surface
-open at a time.** Dismiss = scrim click, `[data-close]` (the × in `.ov-head`),
+One controller: `frontend/src/lib/overlay.svelte.js` (open state) +
+`lib/events.js` (event-delegated triggers) + `components/Overlay.svelte` (the panel).
+**One surface open at a time.** Dismiss = scrim click, `[data-close]` (the × in `.ov-head`),
 or `Esc`.
 
 Three surface types, all children of the same model:
@@ -149,30 +153,33 @@ Three surface types, all children of the same model:
 
 To add an overlay:
 1. Add the trigger: `<button class="btn tool" data-modal="modal-foo">…</button>`.
-2. Add the panel markup at the overlay block near the bottom of `sheet.html`:
-   `<div class="overlay modal" id="modal-foo" role="dialog" aria-label="Foo">`
+2. Add the panel in `pages/sheet/SheetModals.svelte` (or the component that owns it):
+   `<Overlay id="modal-foo" label="Foo">` (`kind="drawer"` / `"pop"` for the others)
    with an `.ov-head` (title + `<button class="x" data-close>×</button>`) and
-   `.ov-body`. No JS wiring needed — the controller is event-delegated.
-3. Real `<form action="/character/{{ character_id }}/…">` inside; never leave an
-   empty `action`.
+   `.ov-body`. No wiring needed — triggers are event-delegated.
+3. Real `<form method="post" action="/character/{id}/…">` inside; never leave an
+   empty `action`. The app submits it by fetch; after success a modal/popover
+   closes and a drawer stays open (tab and scroll kept). Add `data-reset` when the
+   form's inputs have static defaults that should clear after submitting.
 
-**Templated detail modal:** `modal-feature` is filled from the trigger's `data-title` /
-`data-text` by the controller (`[data-role="title"]`, `[data-role="text"]`).
+**Templated detail modal:** `modal-feature` renders from the opening trigger's
+`data-title` / `data-text` (or structured data attached with
+`{@attach payload({...})}`), exposed as `overlay.payload`.
 
-**Per-spell and per-item modals** are rendered server-side (one per row) and carry their
-own cast/restore/clear or equip/stash/drop forms. The "Manage" drawers keep the bulk
-operations (memorise/forget/learn, shop, grants). To add a per-item modal: render it in
-the overlay block of `sheet.html` using the `item_modal` macro; for spells the loop in
-the `{% if sheet.spellbook %}` block already handles new rows automatically.
+**Per-spell and per-item modals** are rendered one per row and carry their own
+cast/restore/clear or equip/stash/drop forms. The "Manage" drawers keep the bulk
+operations (memorise/forget/learn, shop, grants). To add a per-item modal: render it
+from `pages/sheet/InventoryModals.svelte` (see `ItemModal.svelte`); spell rows are
+handled automatically by `SpellRow.svelte` / `SpellModal.svelte`.
 
 **Roll → Confirm at level-up.** Sub-name-level advancement is a deliberate two-step:
 a `POST …/level-up/{class_id}/roll` stores the HP in `CharacterSpec.pending_level_up`,
 then `POST …/confirm` commits it and bumps the level. Under Strict Mode the pending roll
 locks after one press; Strict off allows re-roll before confirm. At/beyond name level the
 roll step is skipped entirely — only `/confirm` is shown. Mirrors the wizard's L1 HP step.
-Per-class `modal-levelup-{class_id}` modals are rendered in the overlay block of
-`sheet.html` via `{% for m in sheet.level_up_modals %}`; `LevelUpModal` is built in
-`aose/sheet/view.py`.
+Per-class `modal-levelup-{class_id}` modals are rendered by `SheetModals.svelte` from
+`sheet.level_up_modals`; `LevelUpModal` is built in `aose/sheet/view.py`. The roll
+route redirects to `#modal-levelup-{class_id}`, which reopens the modal after the roll.
 
 ---
 
@@ -199,10 +206,16 @@ These caused real bugs. Don't regress them.
    shown. The separate `sheet_print.html` route is untouched by sheet changes.
 6. **Don't break the legacy block.** Keep new zine rules above the
    `LEGACY / SITE-WIDE` banner; the wizard/settings/index depend on what's below.
+7. **Nothing reloads, so nothing resets by itself.** The DOM survives every
+   action. Local picks (a qty, a move destination, a select) must re-derive from
+   `app.dataVersion` (a writable `$derived`), or the form opts into `data-reset`;
+   otherwise a stale pick from the last action carries into the next one. Svelte
+   sets `value` as a DOM property, so never call `form.reset()` on a form whose
+   inputs have data-driven values — it blanks them.
 
 ---
 
-## 7. The shared equipment partial (`_equipment_ui.html`)
+## 7. The shared equipment component (`EquipmentUI.svelte`)
 
 Used by **both** the sheet drawer and the wizard equipment step. New
 tabs/sections are **gated on context presence** so the wizard (which passes none
@@ -211,9 +224,9 @@ of that context) shows only **Carried + Shop**:
 | Tab | Gate |
 |---|---|
 | Carried | always |
-| Magic | `{% if magic_acquisition %}` |
-| Documents (spell books/scrolls) | `{% if spell_sources is defined %}` |
-| Treasure (gems/jewellery) | `{% if valuables is defined %}` |
+| Magic | `data.magic_acquisition` truthy |
+| Documents (spell books/scrolls) | `data.spell_sources !== undefined` |
+| Treasure (gems/jewellery) | `data.valuables !== undefined` |
 | Shop | always |
 
 If you add a sheet-only section here, gate it the same way and confirm

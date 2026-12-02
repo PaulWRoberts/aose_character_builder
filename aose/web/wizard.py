@@ -4,7 +4,7 @@ from typing import Any
 
 from fastapi import APIRouter, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
-from aose.web.templating import make_templates
+from aose.web.spa import page
 
 from aose.web.book import class_entry, race_entry, spell_entry
 from aose.characters import (
@@ -84,8 +84,6 @@ from aose.web.settings_routes import (
 
 router = APIRouter(prefix="/wizard")
 
-TEMPLATES_DIR = Path(__file__).parent / "templates"
-templates = make_templates(str(TEMPLATES_DIR))
 
 STEP_LABELS = {
     "rules": "Rules",
@@ -412,7 +410,7 @@ async def get_rules(request: Request, draft_id: str):
     ruleset = _ruleset_of(draft)
     ctx = _base_context(request, draft_id, draft, "rules")
     ctx.update(_ruleset_view_context(request, ruleset))
-    return templates.TemplateResponse(request, "wizard.html", ctx)
+    return page(request, "wizard", ctx)
 
 
 def _apply_rule_changes(draft: dict[str, Any], old_rs: RuleSet, new_rs: RuleSet, data=None) -> None:
@@ -564,7 +562,7 @@ async def get_abilities(request: Request, draft_id: str):
         ctx.update(warn)  # subpar, rock_bottom
         hopeless = warn["subpar"] or bool(warn["rock_bottom"])
         ctx["can_reroll"] = (not _ruleset_of(draft).strict_mode) or hopeless
-    return templates.TemplateResponse(request, "wizard.html", ctx)
+    return page(request, "wizard", ctx)
 
 
 @router.post("/{draft_id}/abilities")
@@ -667,7 +665,7 @@ async def get_race(request: Request, draft_id: str):
     ctx = _base_context(request, draft_id, draft, "race")
     ctx["races"] = races
     ctx["ability_summary"] = _ability_summary(abilities)
-    return templates.TemplateResponse(request, "wizard.html", ctx)
+    return page(request, "wizard", ctx)
 
 
 @router.post("/{draft_id}/race")
@@ -766,7 +764,7 @@ async def get_class(request: Request, draft_id: str):
     ctx["race_name"] = race_name
     ctx["race_as_class_mode"] = not ruleset.separate_race_class
     ctx["ability_summary"] = _ability_summary(abilities)
-    return templates.TemplateResponse(request, "wizard.html", ctx)
+    return page(request, "wizard", ctx)
 
 
 def _set_spellcasting_flag(draft: dict[str, Any], data) -> None:
@@ -871,7 +869,8 @@ async def post_class(request: Request, draft_id: str):
 
 def _adjust_context(draft: dict[str, Any], data) -> dict:
     """Per-ability rows for the adjust step: post-racial score, raisable /
-    lowerable marks, floor, and any previously stored allocation."""
+    lowerable marks, legal raise/lower options (lowers stop at the floor), and
+    any previously stored allocation."""
     from aose.engine.ability_mods import _ability_floor, adjustable_abilities
 
     classes = [data.classes[cid] for cid in _class_ids(draft) if cid in data.classes]
@@ -905,7 +904,6 @@ def _adjust_context(draft: dict[str, Any], data) -> dict:
             "score": score,
             "raisable": raisable,
             "lowerable": lowerable,
-            "floor": floor,
             "raise_val": delta if delta > 0 else 0,
             "lower_val": -delta if delta < 0 else 0,
             "raise_options": raise_options,
@@ -925,7 +923,7 @@ async def get_adjust(request: Request, draft_id: str):
         return redirect
     ctx = _base_context(request, draft_id, draft, "adjust")
     ctx.update(_adjust_context(draft, request.app.state.game_data))
-    return templates.TemplateResponse(request, "wizard.html", ctx)
+    return page(request, "wizard", ctx)
 
 
 @router.post("/{draft_id}/adjust")
@@ -1080,7 +1078,7 @@ async def get_identity(request: Request, draft_id: str):
         ctx["skill_rolled"] = "secondary_skill" in draft
         ctx["current_skills"] = draft.get("secondary_skill") or []
     ctx.update(_languages_context(draft, data))
-    return templates.TemplateResponse(request, "wizard.html", ctx)
+    return page(request, "wizard", ctx)
 
 
 @router.post("/{draft_id}/identity/skill-roll")
@@ -1486,7 +1484,7 @@ async def get_class_setup(request: Request, draft_id: str):
         and all(gid in chosen for gid in roll_group_ids)
     )
     ctx["ready"] = _class_setup_complete(draft)
-    return templates.TemplateResponse(request, "wizard.html", ctx)
+    return page(request, "wizard", ctx)
 
 
 @router.post("/{draft_id}/hp/roll")
@@ -1758,7 +1756,7 @@ async def get_equipment(request: Request, draft_id: str):
     ctx["gold_rolled"] = "gold" in draft
     ctx["target_url_prefix"] = f"/wizard/{draft_id}/equipment"
     ctx["ammo_url_prefix"] = f"/wizard/{draft_id}"
-    return templates.TemplateResponse(request, "wizard.html", ctx)
+    return page(request, "wizard", ctx)
 
 
 @router.post("/{draft_id}/equipment/roll-gold")
@@ -2165,7 +2163,7 @@ async def get_review(request: Request, draft_id: str):
     sheet = build_sheet(spec, request.app.state.game_data)
     ctx = _base_context(request, draft_id, draft, "review")
     ctx["sheet"] = sheet
-    return templates.TemplateResponse(request, "wizard.html", ctx)
+    return page(request, "wizard", ctx)
 
 
 @router.post("/{draft_id}/finalize")

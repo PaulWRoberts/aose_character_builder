@@ -51,3 +51,8 @@ users/
 /aose.sqlite3*
 /.test-runs/
 /.pytest-hosted-*/
+
+# Svelte front end: dependencies and build output (npm --prefix frontend run build)
+frontend/node_modules/
+frontend/dist-ssr/
+/aose/web/static/app/

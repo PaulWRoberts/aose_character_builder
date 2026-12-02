@@ -1,0 +1,43 @@
+<script>
+  // "+ Hire a retainer…" (was the companions.js hire filter). The race filters
+  // the class list and caps the level. Remounted on every data refresh by the
+  // parent, so a finished hire starts from a clean, closed form like a reload.
+  let { sheet, base } = $props();
+
+  // svelte-ignore state_referenced_locally
+  const raceOptions = sheet.retainer_race_options ?? [];
+  let raceId = $state(raceOptions[0]?.id ?? '');
+  let classPick = $state('');
+  let level = $state(1);
+  let open = $state(false);
+
+  const race = $derived(raceOptions.find((r) => r.id === raceId) ?? null);
+  const classes = $derived((sheet.retainer_class_options ?? [])
+    .filter((c) => !race || !race.allowed?.length || race.allowed.includes(c.id)));
+  const classId = $derived(classes.some((c) => c.id === classPick) ? classPick : (classes[0]?.id ?? ''));
+  const cap = $derived(race?.caps?.[classId] ?? null);
+  const levelValue = $derived(cap && level > cap ? cap : level);
+</script>
+
+<details class="retainer-add-wrap" bind:open>
+  <summary class="retainer-add-trigger">+ Hire a retainer…</summary>
+  <form method="post" action="{base}/retainer/add" class="retainer-add-expanded">
+    <input type="text" name="name" placeholder="name" required>
+    <select name="class_id" value={classId} onchange={(e) => { classPick = e.currentTarget.value; }}>
+      {#each classes as c (c.id)}<option value={c.id}>{c.name}</option>{/each}
+    </select>
+    <label class="ctl-label">Level <input type="number" name="level" value={levelValue} min="1" max={cap ?? undefined}
+      oninput={(e) => { level = parseInt(e.currentTarget.value, 10) || 1; }} style="width:3rem"></label>
+    {#if raceOptions.length}
+      <select name="race_id" class="ret-race-sel" bind:value={raceId}>
+        {#each raceOptions as ro (ro.id)}
+          <option value={ro.id} data-allowed={(ro.allowed ?? []).join(',')}
+            data-caps={Object.entries(ro.caps ?? {}).map(([cid, c]) => `${cid}:${c}`).join(',')}>{ro.name}</option>
+        {/each}
+      </select>
+    {/if}
+    <input type="hidden" name="alignment" value="neutral">
+    <button class="btn solid" type="submit">Hire</button>
+    <button class="btn" type="button" onclick={() => { open = false; }}>Cancel</button>
+  </form>
+</details>

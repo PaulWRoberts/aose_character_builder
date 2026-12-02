@@ -357,3 +357,12 @@ def test_adjust_get_renders_select_options(tmp_path):
     # STR raisable via a select, not a freeform number input.
     assert '<select name="raise_STR"' in r.text
     assert 'type="number"' not in r.text
+
+
+def test_adjust_get_omits_floor_label(tmp_path):
+    client = _make_client(tmp_path)
+    draft_id = _drive_to_adjust(client)
+    r = client.get(f"/wizard/{draft_id}/adjust")
+    assert r.status_code == 200
+    # The lower select's options already stop at the floor; no "(floor 9)" label.
+    assert "(floor" not in r.text

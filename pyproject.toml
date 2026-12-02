@@ -19,7 +19,7 @@ web = [
     # ID-token verification only. Not firebase-admin: it resolves Application
     # Default Credentials before validating a token, which breaks keyless
     # deployment. See aose/web/auth/verify.py.
-    "google-auth>=2.0",
+    "google-auth[requests]>=2.0",
 ]
 pdf = ["weasyprint>=60.0"]
 dev = ["pytest>=8.0", "httpx>=0.27"]

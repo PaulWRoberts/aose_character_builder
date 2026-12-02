@@ -309,6 +309,7 @@ select{
   background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%2318160f'/%3E%3C/svg%3E");
   background-repeat:no-repeat; background-position:right 7px center; background-size:9px;
 }
+select:disabled{ opacity:.4; cursor:not-allowed; }
 textarea{
   font-family:var(--body); font-size:13px; line-height:1.4; color:var(--ink);
   background:#fff; border:1.5px solid var(--ink); padding:6px 8px;

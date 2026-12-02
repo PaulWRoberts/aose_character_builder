@@ -1,9 +1,10 @@
 # AOSE Character Builder — agent notes
 
-Python + FastAPI + Jinja2 character builder for Advanced Old-School Essentials.
-Pydantic v2 models, YAML data, no JS framework. Local-only single-user by
-default; opt-in hosted multi-user via `AOSE_AUTH=1` (GCIP Google sign-in,
-per-user workspaces). Every route still mutates by URL.
+Python + FastAPI character builder for Advanced Old-School Essentials, with a
+Svelte 5 front end (no page reloads). Pydantic v2 models, YAML data.
+Local-only single-user by default; opt-in hosted multi-user via `AOSE_AUTH=1` (GCIP Google sign-in,
+per-user workspaces). Every route still mutates by URL: pages return a JSON
+payload to the Svelte app (or an HTML shell embedding it), POSTs still 303.
 
 **Doing any sheet/UI work?** Read `docs/STYLE-GUIDE.md` first — the OSR-zine
 design system (tokens, components, overlay model) plus hard-won invariants
@@ -27,11 +28,23 @@ ledger; full per-feature designs are in `docs/superpowers/{specs,plans}/`.
 
 ## Running
 
+Build the front end once (and after editing `frontend/src/`; `run watch` rebuilds
+on save):
+
+```powershell
+npm --prefix frontend install
+```
+
+```powershell
+npm --prefix frontend run build
+```
+
 ```powershell
 .venv\Scripts\python.exe -m uvicorn aose.web.app:app --reload
 ```
 
-`uvicorn` bare won't work — the venv isn't auto-activated.
+`uvicorn` bare won't work — the venv isn't auto-activated. The built bundle
+(`aose/web/static/app/`) is gitignored; without it pages show a "not built" notice.
 
 ## Tests
 
@@ -40,7 +53,9 @@ ledger; full per-feature designs are in `docs/superpowers/{specs,plans}/`.
 ```
 
 The trailing PermissionError on `pytest-current` is a known Windows-tempdir
-quirk in pytest 9; ignore it.
+quirk in pytest 9; ignore it. Tests need Node/npm: `tests/conftest.py` sets
+`AOSE_SSR=1` so page HTML is the real Svelte markup, rebuilding the bundle when
+`frontend/src/` is newer.
 
 ## Layout
 
@@ -52,7 +67,8 @@ quirk in pytest 9; ignore it.
 | `aose/sheet/view.py` | `build_sheet(spec, data) -> CharacterSheet` — assembles every derivation for the live sheet |
 | `aose/characters/` | Persistence: `storage.py` (local JSON / hosted repository), `database.py` (SQLite unit of work), `drafts.py`, `settings.py` |
 | `aose/campaigns/` | Hosted membership/lifecycle, GM policy and grandfathering/content admission, private projections, transactional HP/awards, receipts and reversal |
-| `aose/web/` | FastAPI routes (`routes.py`, `wizard.py`, `settings_routes.py`) + Jinja templates |
+| `aose/web/` | FastAPI routes (`routes.py`, `wizard.py`, `settings_routes.py`, `campaign_routes.py`), `spa.py` (page payload/shell negotiation), `ssr.py` (test-time Node SSR); Jinja only for print/share sheet and login |
+| `frontend/` | Svelte 5 + Vite app: `src/pages/` (one component per page, `registry.js`), `src/components/`, `src/lib/` (request cycle, overlays). Builds to `aose/web/static/app/` |
 | `aose/web/auth/` | Auth package: `AuthConfig`, `WorkspaceAuthMiddleware`, `Whitelist`, verifier (Firebase+fake), workspace resolver, login/logout routes |
 | `data/` | YAML game data: `races/`, `classes/`, `equipment/` (weapons, armor, adventuring_gear, ...), `spells/`, `spell_lists.yaml`, `enchantments.yaml`, `sources.yaml`, `languages.yaml`, `secondary_skills.yaml` |
 | `deploy/` | Deployment assets: `Caddyfile` (bundled proxy profile), `caddy-site.example` (snippet for an existing host proxy), `backup.sh`, and the gitignored `data/` state volume |

@@ -3,7 +3,7 @@ from pathlib import Path
 
 from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
-from aose.web.templating import make_templates
+from aose.web.spa import page
 
 from aose.characters import load_settings, save_settings
 from aose.engine.sources import CLASSIC_SOURCE_ID
@@ -11,8 +11,6 @@ from aose.models import RuleSet
 
 router = APIRouter()
 
-TEMPLATES_DIR = Path(__file__).parent / "templates"
-templates = make_templates(str(TEMPLATES_DIR))
 
 
 RULE_LABELS = {
@@ -252,7 +250,7 @@ async def get_settings(request: Request):
     saved = request.query_params.get("saved") == "1"
     context = _ruleset_view_context(request, ruleset)
     context["saved"] = saved
-    return templates.TemplateResponse(request, "settings.html", context)
+    return page(request, "settings", context)
 
 
 def _enforce_rule_tree(bools, tree):

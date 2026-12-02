@@ -209,8 +209,8 @@ def test_feature_modal_renders_table_markdown(tmp_path):
     save_character("sneak", spec, characters_dir)
     body = TestClient(app).get("/character/sneak").text
     # The pipe table is rendered to HTML and escaped into the data-text attribute,
-    # so the escaped opening tag appears in the markup.
-    assert "&lt;table&gt;" in body
+    # so the escaped opening tag appears in the markup (Svelte escapes "<" only).
+    assert "&lt;table" in body
 
 
 def test_sheet_renders_conditional_ac_modal(tmp_path):

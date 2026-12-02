@@ -3,8 +3,6 @@ from __future__ import annotations
 
 import secrets
 import uuid
-from datetime import datetime, timezone
-from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
@@ -18,12 +16,9 @@ from aose.models import Animal, MagicItem, Vehicle
 from aose.sheet.view import build_sheet
 from aose.web.auth.workspace import current_uid
 from aose.web.print_render import render_print_sheet
-from aose.web.templating import make_templates
+from aose.web.spa import page
 from aose.web.settings_routes import _content_keys, _ruleset_view_context, parse_ruleset_from_form
 
-templates = make_templates(str(Path(__file__).parent / 'templates'))
-templates.env.filters['campaign_time'] = lambda value: datetime.fromtimestamp(
-    float(value), timezone.utc).strftime('%Y-%m-%d %H:%M UTC')
 DENOMS = ('pp', 'gp', 'ep', 'sp', 'cp')
 MAX_AMOUNT = 1_000_000_000
 
@@ -56,7 +51,7 @@ class CampaignRoute(APIRoute):
             try:
                 response = await original(request)
             except CampaignError as exc:
-                response = render(request, 'campaigns/error.html',
+                response = render(request, 'campaigns/error',
                                   {'message': str(exc)}, status_code=exc.status)
             response.headers['Cache-Control'] = 'private, no-store'
             return response
@@ -71,10 +66,23 @@ def services(request):
             AwardsService(request.app.state.database, request.app.state.game_data))
 
 
-def render(request, template, context=None, status_code=200):
-    return templates.TemplateResponse(request, template, {
+# Keys the campaign templates never displayed. Jinja could hold them and print
+# nothing; a JSON page payload would ship them to the browser, so strip them.
+_PRIVATE_KEYS = frozenset({'spec', 'owner_uid', 'referee_uid', 'nominee_uid', 'uid'})
+
+
+def _public(value):
+    if isinstance(value, dict):
+        return {k: _public(v) for k, v in value.items() if k not in _PRIVATE_KEYS}
+    if isinstance(value, (list, tuple)):
+        return [_public(v) for v in value]
+    return value
+
+
+def render(request, name, context=None, status_code=200):
+    return page(request, name, _public({
         'csrf': csrf_token(request), 'denoms': DENOMS, **(context or {}),
-    }, status_code=status_code)
+    }), status_code=status_code)
 
 
 def redirect(path):
@@ -105,7 +113,7 @@ def _roster(request, campaign_id):
 @router.get('', response_class=HTMLResponse)
 async def index(request: Request):
     service, _ = services(request)
-    return render(request, 'campaigns/index.html', {
+    return render(request, 'campaigns/index', {
         'campaigns': service.list_for(current_uid(request)),
         **_ruleset_view_context(request, load_settings(request.state.settings_path)),
     })
@@ -125,7 +133,7 @@ async def create(request: Request):
 @router.get('/receipts', response_class=HTMLResponse)
 async def personal_receipts(request: Request):
     _, awards = services(request)
-    return render(request, 'campaigns/activity.html', {'entries': awards.personal_history(current_uid(request)),
+    return render(request, 'campaigns/activity', {'entries': awards.personal_history(current_uid(request)),
                                                        'personal': True})
 
 
@@ -139,14 +147,14 @@ async def receipt(request: Request, operation_id: str):
         can_reverse = campaign['is_referee'] and campaign['status'] == 'active' and result['kind'] == 'award'
     except CampaignError:
         pass
-    return render(request, 'campaigns/receipt.html', {'receipt': result, 'can_reverse': can_reverse,
+    return render(request, 'campaigns/receipt', {'receipt': result, 'can_reverse': can_reverse,
                                                     'reversal_id': uuid.uuid4().hex})
 
 
 @router.get('/join/{token}', response_class=HTMLResponse)
 async def invitation(request: Request, token: str):
     service, _ = services(request)
-    return render(request, 'campaigns/join.html', {**service.invitation(token, current_uid(request)), 'token': token})
+    return render(request, 'campaigns/join', {**service.invitation(token, current_uid(request)), 'token': token})
 
 
 @router.post('/join/{token}')
@@ -161,7 +169,7 @@ async def join(request: Request, token: str):
 async def campaign(request: Request, campaign_id: str):
     service, _ = services(request)
     detail = _roster(request, campaign_id)
-    return render(request, 'campaigns/roster.html', detail)
+    return render(request, 'campaigns/roster', detail)
 
 
 @router.get('/{campaign_id}/rules', response_class=HTMLResponse)
@@ -175,8 +183,9 @@ async def campaign_rules(request: Request, campaign_id: str):
         if row.get('rules_overrides') and row.get('spec') is not None:
             row['grandfather_reasons'] = grandfather_reasons(
                 row['spec'], row['spec'].ruleset, canonical, request.app.state.game_data)
-    return render(request, 'campaigns/rules.html', {**detail,
+    return render(request, 'campaigns/rules', {**detail,
         **_ruleset_view_context(request, canonical),
+        'saved': bool(request.query_params.get('saved')),
     })
 
 
@@ -205,8 +214,9 @@ async def new_character(request: Request, campaign_id: str):
 async def invite(request: Request, campaign_id: str):
     service, _ = services(request)
     result = service.invite(campaign_id, current_uid(request))
-    return render(request, 'campaigns/invitation.html', {'campaign_id': campaign_id,
-        'invitation': result, 'invitation_path': '/campaigns/join/' + result['token']})
+    return render(request, 'campaigns/invitation', {'campaign_id': campaign_id,
+        'invitation': result, 'invitation_path': '/campaigns/join/' + result['token'],
+        'invitation_url': str(request.url_for('invitation', token=result['token']))})
 
 
 @router.post('/{campaign_id}/invitations/{invitation_id}/revoke')
@@ -247,7 +257,7 @@ async def withdraw(request: Request, campaign_id: str, assignment_id: str):
 @router.get('/{campaign_id}/characters/{assignment_id}/withdraw', response_class=HTMLResponse)
 async def withdraw_confirmation(request: Request, campaign_id: str, assignment_id: str):
     detail, target = _withdraw_target(request, campaign_id, assignment_id)
-    return render(request, 'campaigns/leave.html', {'campaign': detail['campaign'],
+    return render(request, 'campaigns/leave', {'campaign': detail['campaign'],
         'character': target, 'action': f'/campaigns/{campaign_id}/characters/{assignment_id}/withdraw'})
 
 
@@ -272,7 +282,7 @@ async def character(request: Request, campaign_id: str, assignment_id: str):
                                               projected_spec=result['spec']))
     readonly_html = render_print_sheet(sheet, auto_print=False, campaign_view=True,
                                       projected_spec=result['spec'])
-    return render(request, 'campaigns/character.html', {'campaign_id': campaign_id,
+    return render(request, 'campaigns/character', {'campaign_id': campaign_id,
         'character': result['character'], 'assignment_id': assignment_id,
         'sheet_html': readonly_html})
 
@@ -309,7 +319,7 @@ async def leave(request: Request, campaign_id: str):
 @router.get('/{campaign_id}/leave', response_class=HTMLResponse)
 async def leave_confirmation(request: Request, campaign_id: str):
     detail = _roster(request, campaign_id)
-    return render(request, 'campaigns/leave.html', {'campaign': detail['campaign'],
+    return render(request, 'campaigns/leave', {'campaign': detail['campaign'],
         'character': None, 'action': f'/campaigns/{campaign_id}/leave'})
 
 
@@ -344,7 +354,7 @@ async def respond_nomination(request: Request, campaign_id: str, nomination_id: 
 async def activity(request: Request, campaign_id: str):
     service, awards = services(request)
     campaign = service.detail(campaign_id, current_uid(request))['campaign']
-    return render(request, 'campaigns/activity.html', {'campaign': campaign,
+    return render(request, 'campaigns/activity', {'campaign': campaign,
         'entries': awards.history(campaign_id, current_uid(request)), 'personal': False})
 
 
@@ -363,23 +373,27 @@ def _award_context(request, campaign_id, selected=None):
             raise CampaignError(404, 'Character not found')
         rows = [r for r in rows if r['id'] in selected]
     data = request.app.state.game_data
+    # Picker rows only: the page needs ids and labels, not whole catalog entries.
     return {'campaign': detail['campaign'], 'recipients': rows,
-            'items': sorted((i for i in data.items.values()
-                             if not isinstance(i, (Animal, Vehicle, MagicItem))), key=lambda i: i.name),
-            'magic_items': sorted((i for i in data.items.values() if isinstance(i, MagicItem)), key=lambda i: i.name),
-            'enchantments': sorted(data.enchantments.values(), key=lambda i: i.id),
-            'spells': sorted(data.spells.values(), key=lambda i: i.name)}
+            'items': [{'id': i.id, 'name': i.name, 'bundle_count': getattr(i, 'bundle_count', 1)}
+                      for i in sorted((i for i in data.items.values()
+                                       if not isinstance(i, (Animal, Vehicle, MagicItem))), key=lambda i: i.name)],
+            'magic_items': [{'id': i.id, 'name': i.name} for i in sorted(
+                (i for i in data.items.values() if isinstance(i, MagicItem)), key=lambda i: i.name)],
+            'enchantments': [{'id': i.id, 'name_template': i.name_template}
+                             for i in sorted(data.enchantments.values(), key=lambda i: i.id)],
+            'spells': [{'id': i.id, 'name': i.name} for i in sorted(data.spells.values(), key=lambda i: i.name)]}
 
 
 @router.get('/{campaign_id}/awards/new', response_class=HTMLResponse)
 async def award_new(request: Request, campaign_id: str):
-    return render(request, 'campaigns/award_select.html', _award_context(request, campaign_id))
+    return render(request, 'campaigns/award_select', _award_context(request, campaign_id))
 
 
 @router.post('/{campaign_id}/awards/allocate', response_class=HTMLResponse)
 async def award_allocate(request: Request, campaign_id: str):
     form = await request.form()
-    return render(request, 'campaigns/award_allocate.html',
+    return render(request, 'campaigns/award_allocate',
                   _award_context(request, campaign_id, form.getlist('recipient')))
 
 
@@ -459,7 +473,7 @@ async def award_preview(request: Request, campaign_id: str):
 async def preview(request: Request, campaign_id: str, operation_id: str):
     _, awards = services(request)
     result = awards.get_preview(campaign_id, current_uid(request), operation_id)
-    return render(request, 'campaigns/preview.html', {'preview': result})
+    return render(request, 'campaigns/preview', {'preview': result})
 
 
 @router.post('/{campaign_id}/awards/{operation_id}/confirm')
