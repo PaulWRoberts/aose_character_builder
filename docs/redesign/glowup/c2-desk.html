@@ -1,0 +1,448 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>C2 · Parchment on the Desk — AOSE glow-up mockup</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Uncial+Antiqua&family=IM+Fell+English:ital@0;1&family=IM+Fell+English+SC&family=Alegreya:wght@500;700;800&family=Alegreya+Sans+SC:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+/* Direction C2 — "Parchment on the desk". Iteration of C: a torn parchment
+   record lying on a candle-lit wooden desk; uncial hand for headings and
+   controls; red gem / wax-seal buttons; the body laid out like a 1990s
+   fill-in player character record (underlined fields, captions beneath,
+   ability rows with sub-cells, save circles, combat matrix, ribbon banners).
+   Wood: Poly Haven "dark_wood" (CC0). Paper, tears, burn and stains: CSS only. */
+:root{
+  --ink:#1b1009; --ink-2:#3f2a18; --mute:#5e4428; --rule:#2a1a0e;
+  --paper:#ecdcb2; --paper-hi:#f6ebcc; --paper-lo:#d9c08a; --stain:rgba(120,72,20,.16); --burn:rgba(70,35,8,.55);
+  --rubric:#a3160d; --rubric-dk:#6e0c06; --brass:#c9a24a;
+  --unc:'Uncial Antiqua',serif; --body:'IM Fell English',Georgia,serif; --sc:'IM Fell English SC',Georgia,serif;
+  --num:'Alegreya',Georgia,serif; --cap:'Alegreya Sans SC',sans-serif;
+}
+body.goldenrod{ --paper:#f1d75a; --paper-hi:#f7e47c; --paper-lo:#e0bf37; --stain:rgba(140,90,0,.10); --burn:rgba(110,70,0,.35); --mute:#4f3a12 }
+*{box-sizing:border-box}
+html,body{margin:0}
+body{
+  min-height:100vh; color:var(--ink); font-family:var(--body); font-size:16.5px; line-height:1.35;
+  background:
+    radial-gradient(ellipse 900px 700px at 6% 4%,rgba(255,170,70,.28),transparent 65%),
+    radial-gradient(ellipse at 50% 50%,transparent 40%,rgba(0,0,0,.55) 100%),
+    linear-gradient(rgba(28,14,6,.45),rgba(28,14,6,.6)),
+    url(https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/dark_wood/dark_wood_diff_1k.jpg) 0 0/820px repeat,
+    #2b170b;
+  background-attachment:fixed;
+}
+.glow{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse 700px 560px at 5% 3%,rgba(255,190,90,.16),transparent 70%);animation:flick 3.2s infinite alternate ease-in-out}
+@keyframes flick{0%{opacity:.7}35%{opacity:1}55%{opacity:.82}80%{opacity:.97}100%{opacity:.76}}
+@media (prefers-reduced-motion:reduce){.glow{animation:none}}
+.gi{display:inline-block;width:1em;height:1em;background:currentColor;flex:none;mask:var(--i) center/contain no-repeat;mask-mode:luminance}
+.num{font-family:var(--num);font-variant-numeric:lining-nums tabular-nums}
+
+/* ---------- parchment primitive ---------- */
+.lay{filter:drop-shadow(0 14px 16px rgba(0,0,0,.55)) drop-shadow(0 2px 3px rgba(0,0,0,.5))}
+.parch{
+  position:relative; background-color:var(--paper);
+  background-image:
+    radial-gradient(ellipse 220px 160px at 78% 22%,var(--stain),transparent 70%),
+    radial-gradient(ellipse 140px 110px at 18% 82%,var(--stain),transparent 70%),
+    radial-gradient(circle 70px at 64% 71%,transparent 62px,rgba(120,72,20,.12) 64px,transparent 68px),
+    radial-gradient(ellipse at 45% 40%,var(--paper-hi),transparent 70%),
+    repeating-linear-gradient(83deg,rgba(90,60,20,.035) 0 1px,transparent 1px 5px),
+    repeating-linear-gradient(-7deg,rgba(255,255,255,.05) 0 2px,transparent 2px 9px);
+  box-shadow:inset 0 0 50px 6px var(--burn),inset 0 0 12px 2px rgba(60,30,5,.45);
+}
+
+/* ---------- desk layout ---------- */
+.desk{display:grid;grid-template-columns:250px 1fr;gap:34px;max-width:1400px;margin:0 auto;padding:22px 28px 70px;position:relative}
+.plaque{grid-column:1/-1;display:flex;align-items:center;gap:22px}
+.brass{background:linear-gradient(180deg,#f1d98f,#c9a24a 45%,#8d6a22 100%);color:#3a2706;font-family:var(--unc);font-size:22px;padding:6px 22px;border-radius:3px;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.6),inset 0 -2px 3px rgba(0,0,0,.35),0 3px 6px rgba(0,0,0,.6);text-shadow:0 1px 0 rgba(255,240,200,.6);position:relative}
+.brass::before,.brass::after{content:"";position:absolute;top:50%;width:6px;height:6px;margin-top:-3px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#fff3c8,#7a5a18)}
+.brass::before{left:7px}.brass::after{right:7px}
+.plaque nav{margin-left:auto;display:flex;gap:26px}
+.plaque nav a{font-family:var(--unc);color:#ead2a0;text-decoration:none;font-size:18px;text-shadow:0 2px 3px #000}
+.plaque nav a.on{color:#fff;border-bottom:2px solid var(--rubric)}
+
+/* ---------- left "Select one" card ---------- */
+.menu{padding:26px 22px 30px;transform:rotate(-1.2deg)}
+.menu h3{font-family:var(--unc);font-weight:400;font-size:19px;margin:0 0 8px}
+.opt{display:flex;align-items:center;gap:12px;font-family:var(--unc);font-size:19px;padding:4px 0;cursor:pointer;color:var(--ink)}
+.opt:hover{color:var(--rubric-dk)}
+.seal{width:28px;height:28px;border-radius:50%;flex:none;position:relative;
+  background:radial-gradient(circle at 36% 32%,#e8584a 0,#b3180f 38%,#6d0a05 78%,#3c0402 100%);
+  box-shadow:0 2px 3px rgba(0,0,0,.45),inset 0 -2px 3px rgba(0,0,0,.4)}
+.seal.on::after{content:"";position:absolute;inset:5px;border-radius:50%;border:2px solid rgba(60,0,0,.55);box-shadow:inset 0 0 0 3px rgba(255,140,120,.18)}
+.seal.on{clip-path:polygon(50% 0,62% 8%,78% 4%,84% 18%,98% 26%,94% 42%,100% 56%,90% 68%,92% 84%,76% 88%,64% 100%,50% 92%,36% 100%,24% 88%,8% 84%,10% 68%,0 56%,6% 42%,2% 26%,16% 18%,22% 4%,38% 8%)}
+.gem{width:30px;height:21px;flex:none;border-radius:2px;position:relative;
+  background:linear-gradient(#2a0c06,#120402);padding:3px;box-shadow:0 1px 2px rgba(0,0,0,.5)}
+.gem::after{content:"";position:absolute;inset:3px;border-radius:1px;
+  background:radial-gradient(ellipse at 40% 35%,#ff9a86 0,#e1281a 22%,#8c0e07 62%,#3d0402 100%);box-shadow:inset 0 0 3px rgba(0,0,0,.6)}
+.opt:hover .gem::after{background:radial-gradient(ellipse at 40% 35%,#fff0d0 0,#ff5a3c 25%,#b5140a 62%,#4d0503 100%);box-shadow:0 0 8px #ff5a3c}
+.menu .gap{height:14px}
+.paper-toggle{margin-top:16px;border-top:1px solid var(--rule);padding-top:10px;font-family:var(--cap);font-size:13px;font-weight:700;letter-spacing:.04em}
+.paper-toggle label{display:flex;gap:6px;align-items:center;font-family:var(--body);font-size:15px;cursor:pointer;font-weight:400}
+
+.props{position:relative;height:260px;margin-top:26px}
+.die{position:absolute;width:42px;height:42px;border-radius:8px;background:linear-gradient(145deg,#f7f0de,#cfc2a0);box-shadow:3px 6px 8px rgba(0,0,0,.6),inset -2px -3px 4px rgba(0,0,0,.18);
+  display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);padding:6px}
+.die i{width:7px;height:7px;border-radius:50%;background:#2a1408;place-self:center}
+.d20{position:absolute;color:#d8c9a5;filter:drop-shadow(3px 6px 5px rgba(0,0,0,.7))}
+.quill{position:absolute;color:#efe3c6;filter:drop-shadow(4px 8px 6px rgba(0,0,0,.7));opacity:.92}
+
+/* ---------- the record ---------- */
+.record{padding:40px 96px 44px 74px;min-height:1000px}
+.rail{position:absolute;pointer-events:none}
+.rail.l{left:22px;top:44px;bottom:44px;width:24px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='72'%3E%3Cg fill='%233f2a18'%3E%3Ccircle cx='12' cy='29' r='4.2'/%3E%3Ccircle cx='12' cy='43' r='4.2'/%3E%3Ccircle cx='5' cy='36' r='4.2'/%3E%3Ccircle cx='19' cy='36' r='4.2'/%3E%3Crect x='9' y='33' width='6' height='6' transform='rotate(45 12 36)' fill='%23ecdcb2'/%3E%3Ccircle cx='12' cy='36' r='1.6'/%3E%3Ccircle cx='12' cy='4' r='1.8'/%3E%3Ccircle cx='12' cy='68' r='1.8'/%3E%3C/g%3E%3Cpath d='M12 0V24M12 48V72' stroke='%233f2a18' stroke-width='2'/%3E%3Cpath d='M12 14c-6-1-8-6-6-9 2 3 5 4 6 9zM12 58c6 1 8 6 6 9-2-3-5-4-6-9z' fill='%233f2a18'/%3E%3C/svg%3E") center top/24px 72px repeat-y}
+.rail.t,.rail.b{left:60px;right:60px;height:24px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='72' height='24'%3E%3Cg transform='rotate(-90 12 12)'%3E%3Cg fill='%233f2a18'%3E%3Ccircle cx='12' cy='29' r='4.2'/%3E%3Ccircle cx='12' cy='43' r='4.2'/%3E%3Ccircle cx='5' cy='36' r='4.2'/%3E%3Ccircle cx='19' cy='36' r='4.2'/%3E%3Crect x='9' y='33' width='6' height='6' transform='rotate(45 12 36)' fill='%23ecdcb2'/%3E%3Ccircle cx='12' cy='36' r='1.6'/%3E%3Ccircle cx='12' cy='4' r='1.8'/%3E%3Ccircle cx='12' cy='68' r='1.8'/%3E%3C/g%3E%3Cpath d='M12 0V24M12 48V72' stroke='%233f2a18' stroke-width='2'/%3E%3Cpath d='M12 14c-6-1-8-6-6-9 2 3 5 4 6 9zM12 58c6 1 8 6 6 9-2-3-5-4-6-9z' fill='%233f2a18'/%3E%3C/g%3E%3C/svg%3E") left center/72px 24px repeat-x}
+.rail.t{top:12px}.rail.b{bottom:10px}
+.vclass{position:absolute;right:20px;top:380px;writing-mode:vertical-rl;font-family:var(--unc);font-size:54px;letter-spacing:.06em;
+  color:transparent;-webkit-text-stroke:2px var(--ink);line-height:1;pointer-events:none}
+.vclass b{display:block;margin-top:40px;color:var(--rubric);-webkit-text-stroke:0;font-weight:400;font-size:34px}
+
+.f{display:flex;align-items:baseline;gap:8px}
+.f .k{font-family:var(--sc);font-size:15px;letter-spacing:.06em;white-space:nowrap}
+.f .v{flex:1;border-bottom:1.5px solid var(--rule);font-size:18px;padding:0 4px 1px;min-height:24px}
+.cap{font-family:var(--cap);font-weight:700;font-size:10.5px;letter-spacing:.09em;color:var(--mute);text-transform:uppercase}
+.uc{font-family:var(--unc)}
+
+.head{display:grid;grid-template-columns:1fr auto 1fr;gap:20px;align-items:end;margin-bottom:22px}
+.head .t{text-align:center}
+.head .t h1{margin:0;font-family:var(--unc);font-weight:400;font-size:34px;letter-spacing:.02em}
+.head .t i{font-size:18px}
+.head .small .v{font-size:15px}
+
+.ident{display:grid;grid-template-columns:1fr 250px;gap:30px;margin-bottom:18px}
+.namebox{position:relative;border:2.5px solid var(--ink);border-radius:14px;padding:6px 18px 2px;margin-bottom:2px;
+  box-shadow:0 0 0 4px var(--paper),0 0 0 5.5px var(--ink)}
+.namebox h2{margin:0;font-family:var(--unc);font-weight:400;font-size:46px;line-height:1.1}
+.namebox h2 span{color:var(--rubric)}
+.fields{display:grid;grid-template-columns:1.3fr 1fr;gap:9px 26px;margin-top:16px}
+.xpline{display:flex;gap:2px;margin-top:5px}
+.xpline i{flex:1;height:7px;border:1px solid var(--ink)} .xpline i.f{background:var(--rubric);border-color:var(--rubric)}
+.sketch{border:2px solid var(--ink);padding:6px;position:relative;align-self:start}
+.sketch img{display:block;width:100%;height:210px;object-fit:cover;object-position:18% 92%;filter:grayscale(1) sepia(.7) contrast(1.35) brightness(.98);opacity:.88}
+.sketch .cap{position:absolute;top:-8px;left:50%;transform:translateX(-50%);background:var(--paper);padding:0 6px}
+
+.moverow{display:grid;grid-template-columns:auto repeat(5,1fr);gap:18px;align-items:end;padding:10px 0 16px;border-bottom:2px solid var(--rule);margin-bottom:14px}
+.moverow .boot{font-size:52px;color:var(--ink);transform:rotate(-12deg)}
+.cell .v{border-bottom:1.5px solid var(--rule);font-size:20px;text-align:center;padding-bottom:1px}
+.cell .cap{display:block;text-align:center;margin-top:3px}
+
+/* abilities + saves */
+.as{display:grid;grid-template-columns:1fr 250px;gap:26px;padding-bottom:16px;border-bottom:2px solid var(--rule)}
+.sech{font-family:var(--unc);font-size:25px;margin:0 0 6px;display:flex;align-items:center;gap:10px}
+.sech .tools{margin-left:auto;display:flex;gap:16px}
+.mini{display:inline-flex;align-items:center;gap:7px;font-family:var(--unc);font-size:15px;color:var(--ink);cursor:pointer}
+.mini .gem{width:24px;height:17px}
+.abrow{display:grid;grid-template-columns:22px 32px 62px 1fr;gap:8px;align-items:center;margin-bottom:9px}
+.chk{width:20px;height:20px;border:1.5px solid var(--ink);display:grid;place-items:center;color:var(--rubric);font-size:16px}
+.L{font-family:var(--unc);font-size:30px;text-align:center;line-height:1}
+.score{border:2px solid var(--ink);height:44px;display:grid;place-items:center;font-size:30px;font-weight:700;background:rgba(255,250,230,.25)}
+.subs{border:1.5px solid var(--ink);display:grid;grid-template-columns:repeat(3,1fr);height:44px;position:relative}
+.subs > div{border-left:1px solid var(--ink);display:grid;grid-template-columns:auto 1fr;align-items:center}
+.subs > div:first-child{border-left:0}
+.subs .cap{font-size:9px;line-height:1.05;padding:0 5px;max-width:60px;color:var(--ink-2)}
+.subs .num{text-align:center;font-size:19px;font-weight:700;border-left:1px solid var(--ink);height:100%;display:grid;place-items:center}
+.subs .neg{color:var(--rubric)}
+.abname{grid-column:3/-1;margin-top:-7px}
+.abname .cap{color:var(--ink);font-size:10px}
+
+.sv{display:grid;grid-template-columns:1fr 50px;align-items:center;gap:8px;margin-bottom:6px;cursor:pointer}
+.sv .n{text-align:right;font-size:15px;line-height:1.1}
+.sv .n i{display:block;font-size:12.5px;color:var(--mute)}
+.circ{width:48px;height:48px;border-radius:50%;border:2px solid var(--ink);display:grid;place-items:center;font-size:23px;font-weight:700;background:rgba(255,250,230,.25)}
+.dag{color:var(--rubric)}
+
+/* combat */
+.combat{padding:14px 0 16px;border-bottom:2px solid var(--rule)}
+.combat-h{display:flex;align-items:center;gap:12px;margin-bottom:10px}
+.combat-h .sech{margin:0}
+.blade{flex:1;display:flex;align-items:center;gap:0}
+.blade .gi{font-size:34px;transform:rotate(45deg);color:var(--ink)}
+.blade i.line{flex:1;height:5px;background:linear-gradient(var(--ink),var(--ink)) center/100% 2px no-repeat,repeating-linear-gradient(90deg,var(--ink) 0 2px,transparent 2px 22px);margin-left:-6px}
+.cgrid{display:grid;grid-template-columns:150px 150px 1fr;gap:26px;align-items:start}
+.shieldw{display:flex;flex-direction:column;align-items:center}
+.shield{width:84px;height:98px;background:var(--ink);clip-path:path('M0 0 H84 V48 C84 76 60 90 42 98 C24 90 0 76 0 48 Z');display:grid;place-items:center}
+.shield span{width:76px;height:90px;background:var(--paper);clip-path:path('M0 0 H76 V44 C76 69 54 82 38 90 C22 82 0 69 0 44 Z');display:grid;place-items:center;font-size:38px;font-weight:800;padding-bottom:10px}
+.hpw{display:flex;flex-direction:column;align-items:center}
+.trap{width:120px;height:62px;background:var(--ink);clip-path:polygon(16% 0,84% 0,100% 100%,0 100%);display:grid;place-items:center}
+.trap span{width:114px;height:58px;margin-top:2px;background:var(--paper);clip-path:polygon(16% 0,84% 0,100% 100%,0 100%);display:flex;align-items:baseline;justify-content:center;padding-top:10px;font-size:30px;font-weight:800;white-space:nowrap}
+.trap small{font-size:16px;color:var(--mute);font-weight:500}
+.wounds{display:flex;gap:4px;margin-top:6px}
+.wounds i{width:15px;height:15px;border:1.5px solid var(--ink);transform:rotate(45deg)}
+.wounds i.f{background:var(--rubric);border-color:var(--rubric-dk)}
+.weap{width:100%;border-collapse:collapse;font-size:15.5px}
+.weap th{font-family:var(--cap);font-weight:800;font-size:10px;letter-spacing:.08em;text-transform:uppercase;padding:2px 3px;border-bottom:2px solid var(--ink);text-align:center;vertical-align:bottom}
+.weap th.l,.weap td.l{text-align:left}
+.weap td{border:1px solid var(--ink);padding:3px 4px;text-align:center;height:30px}
+.weap td.m{font-family:var(--num);font-weight:700}
+.weap tr.ac td{border:0;font-family:var(--cap);font-size:10px;font-weight:800;padding-top:4px}
+.weap .grp{border-bottom:1px solid var(--ink);font-family:var(--cap);font-size:10px;font-weight:800;letter-spacing:.06em}
+.cfoot{display:flex;gap:26px;margin-top:10px}
+.cfoot .f .v{font-size:16px}
+
+/* lower: spells + equipment */
+.lower{display:grid;grid-template-columns:1fr 1fr;gap:34px;padding-top:16px}
+.ribbon{position:relative;display:inline-block;margin:6px 26px 12px;background:var(--rubric);color:#f8e8c8;font-family:var(--unc);font-size:22px;padding:2px 22px 4px;
+  box-shadow:inset 0 0 0 1.5px #f8e8c8,inset 0 0 0 3px var(--rubric),0 2px 3px rgba(0,0,0,.3)}
+.ribbon::before,.ribbon::after{content:"";position:absolute;top:8px;width:26px;height:100%;background:var(--rubric-dk);z-index:-1;clip-path:polygon(0 0,100% 0,100% 100%,0 100%,30% 50%)}
+.ribbon::before{left:-20px}
+.ribbon::after{right:-20px;transform:scaleX(-1)}
+.slots{display:grid;grid-template-columns:90px repeat(7,1fr);border:1.5px solid var(--ink);margin-bottom:10px}
+.slots > div{border-left:1px solid var(--ink);text-align:center;padding:2px 0}
+.slots > div:first-child{border-left:0;text-align:left;padding-left:6px}
+.slots .hd{font-family:var(--cap);font-size:10px;font-weight:800;border-bottom:1px solid var(--ink)}
+.slot{display:inline-block;width:22px;height:18px;border:1.5px solid var(--ink);margin:3px 1px;background:linear-gradient(to top right,transparent calc(50% - 1px),var(--ink) calc(50% - 1px) calc(50% + 1px),transparent calc(50% + 1px))}
+.slot.mem{background:var(--rubric);border-color:var(--rubric-dk)}
+.dash{color:var(--mute)}
+.splist{list-style:none;margin:0;padding:0}
+.splist li{display:grid;grid-template-columns:24px 1fr auto;gap:8px;align-items:baseline;border-bottom:1.5px solid var(--rule);padding:4px 2px;cursor:pointer}
+.splist li:hover{background:rgba(163,22,13,.07)}
+.pip{width:14px;height:14px;border-radius:50%;border:1.5px solid var(--rubric);display:inline-block;transform:translateY(2px)}
+.pip.on{background:var(--rubric)}
+.splist .nm{font-size:18px}
+.splist .s{font-family:var(--sc);font-size:13px;color:var(--mute)}
+.splist .tag{font-family:var(--cap);font-weight:800;font-size:10.5px;letter-spacing:.06em}
+.splist .tag.r{color:var(--rubric)}
+
+.lines{list-style:none;margin:0;padding:0}
+.lines li{display:flex;gap:8px;align-items:baseline;border-bottom:1.5px solid var(--rule);padding:4px 2px;cursor:pointer}
+.lines li .gi{font-size:18px;align-self:center;color:var(--ink-2)}
+.lines li .w{margin-left:auto;font-family:var(--num);font-weight:700;font-size:15px}
+.lines li em{font-family:var(--sc);font-style:normal;font-size:13px;color:var(--mute)}
+.lines li:hover{background:rgba(163,22,13,.07)}
+.purse{display:flex;gap:14px;margin:12px 0 4px}
+.coin{display:flex;flex-direction:column;align-items:center}
+.coin .c{width:52px;height:52px;border-radius:50%;border:2px solid var(--ink);display:grid;place-items:center;font-size:20px;font-weight:800;box-shadow:inset 0 0 0 3px var(--paper),inset 0 0 0 4px var(--ink)}
+.enc{margin-top:10px}
+.enc .bar{height:12px;border:1.5px solid var(--ink);position:relative;background:repeating-linear-gradient(90deg,transparent 0 calc(25% - 1px),var(--ink) calc(25% - 1px) 25%)}
+.enc .bar i{position:absolute;inset:0 auto 0 0;width:12.7%;background:var(--ink)}
+.feat2{columns:2;column-gap:26px}
+.feat2 li{break-inside:avoid}
+
+.foot{margin-top:18px;text-align:center;font-style:italic;font-size:14px;color:var(--ink-2)}
+.credit{max-width:1400px;margin:-50px auto 20px;padding:0 28px;font-size:12px;color:#c7ad84;font-style:italic;text-shadow:0 1px 2px #000;position:relative}
+</style>
+</head>
+<body>
+<div class="glow"></div>
+<div class="desk">
+  <div class="plaque">
+    <span class="brass">Character Management</span>
+    <nav><a class="on" href="#">Characters</a><a href="#">Campaigns</a><a href="#">Settings</a></nav>
+  </div>
+
+  <!-- left: the "select one" scrap -->
+  <aside>
+    <div class="lay"><div class="parch menu torn" data-seed="7">
+      <h3>Select One</h3>
+      <a class="opt"><span class="seal on"></span>Record</a>
+      <a class="opt"><span class="seal"></span>Equipment</a>
+      <a class="opt"><span class="seal"></span>Spellbook</a>
+      <a class="opt"><span class="seal"></span>Company</a>
+      <div class="gap"></div>
+      <a class="opt"><span class="gem"></span>Level Up</a>
+      <a class="opt"><span class="gem"></span>Grant XP</a>
+      <a class="opt"><span class="gem"></span>Rest</a>
+      <a class="opt"><span class="gem"></span>Energy Drain</a>
+      <div class="gap"></div>
+      <a class="opt"><span class="gem"></span>Print</a>
+      <a class="opt"><span class="gem"></span>Share</a>
+      <a class="opt"><span class="gem"></span>Delete</a>
+      <div class="gap"></div>
+      <a class="opt"><span class="gem"></span>Close</a>
+      <div class="paper-toggle">PAPER
+        <label><input type="radio" name="p" checked onchange="document.body.classList.remove('goldenrod')"> Parchment</label>
+        <label><input type="radio" name="p" onchange="document.body.classList.add('goldenrod')"> Goldenrod record</label>
+      </div>
+    </div></div>
+    <div class="props">
+      <i class="gi quill" style="--i:url(https://cdn.jsdelivr.net/gh/game-icons/icons@master/lorc/quill-ink.svg);font-size:150px;left:60px;top:0;transform:rotate(-18deg)"></i>
+      <div class="die" style="left:14px;top:160px;transform:rotate(14deg)"><i></i><i style="opacity:0"></i><i></i><i style="opacity:0"></i><i></i><i style="opacity:0"></i><i></i><i style="opacity:0"></i><i></i></div>
+      <div class="die" style="left:72px;top:190px;transform:rotate(-22deg)"><i style="opacity:0"></i><i style="opacity:0"></i><i></i><i style="opacity:0"></i><i></i><i style="opacity:0"></i><i></i><i style="opacity:0"></i><i style="opacity:0"></i></div>
+      <i class="gi d20" style="--i:url(https://cdn.jsdelivr.net/gh/game-icons/icons@master/delapouite/dice-twenty-faces-twenty.svg);font-size:64px;left:150px;top:150px;transform:rotate(8deg)"></i>
+    </div>
+  </aside>
+
+  <!-- right: the record -->
+  <main class="lay"><div class="parch record torn" data-seed="3">
+    <div class="rail l"></div>
+    <div class="rail t"></div>
+    <div class="rail b"></div>
+    <div class="vclass">Magic-User</div>
+
+    <div class="head">
+      <div class="small">
+        <div class="f"><span class="k">Player:</span><span class="v"><i>the owner</i></span></div>
+        <div class="f" style="margin-top:6px"><span class="k">Begun:</span><span class="v">2 Dec 2026</span></div>
+      </div>
+      <div class="t"><h1>Adventurer’s Record</h1><i>Advanced Old-School Fantasy</i></div>
+      <div class="small">
+        <div class="f"><span class="k">Campaign:</span><span class="v">The Sunken Barrows</span></div>
+        <div class="f" style="margin-top:6px"><span class="k">Rules:</span><span class="v" style="font-size:14px">Ascending AC · Var. dmg · 5 more</span></div>
+      </div>
+    </div>
+
+    <div class="ident">
+      <div>
+        <div class="namebox"><h2><span>F</span>id the Hooved</h2></div>
+        <div class="cap" style="padding-left:16px">Character name</div>
+        <div class="fields">
+          <div class="f"><span class="k">Class:</span><span class="v">Magic-User</span></div>
+          <div class="f"><span class="k">Level:</span><span class="v num">1</span></div>
+          <div class="f"><span class="k">Race:</span><span class="v">Tiefling</span></div>
+          <div class="f"><span class="k">Alignment:</span><span class="v">Neutral</span></div>
+          <div class="f"><span class="k">Languages:</span><span class="v" style="font-size:16px">Common, Neutral, Dragon, Elvish, Goblin</span></div>
+          <div class="f"><span class="k">Literacy:</span><span class="v">Literate</span></div>
+          <div style="grid-column:1/-1">
+            <div class="f"><span class="k">Experience:</span><span class="v"><span class="num">350</span> <i style="color:var(--mute)">of 2,500 for the 2nd level · +10% prime requisite</i></span></div>
+            <div class="xpline"><i class="f"></i><i class="f"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+          </div>
+        </div>
+      </div>
+      <figure class="sketch" style="margin:0">
+        <span class="cap">Character sketch</span>
+        <img alt="Flammarion engraving (public domain)" src="https://commons.wikimedia.org/wiki/Special:FilePath/Flammarion.jpg?width=700">
+      </figure>
+    </div>
+
+    <div class="moverow">
+      <i class="gi boot" style="--i:url(https://cdn.jsdelivr.net/gh/game-icons/icons@master/lorc/boot-prints.svg)"></i>
+      <div class="cell"><div class="v num">120′</div><span class="cap">Explore / turn</span></div>
+      <div class="cell"><div class="v num">40′</div><span class="cap">Encounter / round</span></div>
+      <div class="cell"><div class="v num">24 mi</div><span class="cap">Overland / day</span></div>
+      <div class="cell"><div class="v">Infravision 60′</div><span class="cap">Vision</span></div>
+      <div class="cell"><div class="v">Brewer</div><span class="cap">Secondary skill</span></div>
+    </div>
+
+    <div class="as">
+      <div>
+        <div class="sech">Abilities:</div>
+        <div class="abrow"><span class="chk"></span><span class="L">S</span><span class="score num">10</span>
+          <div class="subs"><div><span class="cap">Melee hit &amp; dmg</span><span class="num">±0</span></div><div><span class="cap">Open doors</span><span class="num">2·6</span></div><div><span class="cap">Temp. adj.</span><span class="num">—</span></div></div>
+          <div class="abname"><span class="cap">Strength</span></div></div>
+        <div class="abrow"><span class="chk">✓</span><span class="L">I</span><span class="score num">18</span>
+          <div class="subs"><div><span class="cap">Add. langs</span><span class="num">+3</span></div><div><span class="cap">Literacy</span><span class="num" style="font-size:14px">yes</span></div><div><span class="cap">Temp. adj.</span><span class="num">—</span></div></div>
+          <div class="abname"><span class="cap">Intelligence · prime requisite</span></div></div>
+        <div class="abrow"><span class="chk"></span><span class="L">W</span><span class="score num">6</span>
+          <div class="subs"><div><span class="cap">Magic saves</span><span class="num neg">−1</span></div><div><span class="cap"></span><span></span></div><div><span class="cap">Temp. adj.</span><span class="num">—</span></div></div>
+          <div class="abname"><span class="cap">Wisdom</span></div></div>
+        <div class="abrow"><span class="chk"></span><span class="L">D</span><span class="score num">14</span>
+          <div class="subs"><div><span class="cap">AC adj.</span><span class="num">+1</span></div><div><span class="cap">Missile adj.</span><span class="num">+1</span></div><div><span class="cap">Initiative</span><span class="num">+1</span></div></div>
+          <div class="abname"><span class="cap">Dexterity</span></div></div>
+        <div class="abrow"><span class="chk"></span><span class="L">C</span><span class="score num">8</span>
+          <div class="subs"><div><span class="cap">Hit point adj.</span><span class="num neg">−1</span></div><div><span class="cap"></span><span></span></div><div><span class="cap">Temp. adj.</span><span class="num">—</span></div></div>
+          <div class="abname"><span class="cap">Constitution</span></div></div>
+        <div class="abrow"><span class="chk"></span><span class="L" style="font-size:24px">Ch</span><span class="score num">7</span>
+          <div class="subs"><div><span class="cap">Reaction adj.</span><span class="num neg">−1</span></div><div><span class="cap">Max. retainers</span><span class="num">3</span></div><div><span class="cap">Loyalty base</span><span class="num">6</span></div></div>
+          <div class="abname"><span class="cap">Charisma</span></div></div>
+      </div>
+      <div>
+        <div class="sech">Saving Throws:</div>
+        <div class="sv"><span class="n">Death / Poison <span class="dag">†</span></span><span class="circ num">13</span></div>
+        <div class="sv"><span class="n">Magic Wands<i>14 vs. magic</i></span><span class="circ num">15</span></div>
+        <div class="sv"><span class="n">Paralysis / Petrify <span class="dag">†</span></span><span class="circ num">13</span></div>
+        <div class="sv"><span class="n">Breath Attacks</span><span class="circ num">16</span></div>
+        <div class="sv"><span class="n">Spells / Rods / Staves<i>15 vs. magic</i></span><span class="circ num">16</span></div>
+        <div style="font-style:italic;font-size:13px;color:var(--mute);text-align:right"><span class="dag">†</span> conditional — touch to read</div>
+      </div>
+    </div>
+
+    <div class="combat">
+      <div class="combat-h"><span class="sech">*Combat*</span>
+        <span class="blade"><i class="gi" style="--i:url(https://cdn.jsdelivr.net/gh/game-icons/icons@master/lorc/broadsword.svg)"></i><i class="line"></i></span>
+        <span class="mini"><span class="gem"></span>Rest</span></div>
+      <div class="cgrid">
+        <div class="shieldw"><div class="shield"><span class="num">11</span></div><span class="cap" style="margin-top:4px">Armour class</span><span style="font-style:italic;font-size:14px">unarmoured</span></div>
+        <div class="hpw"><div class="trap"><span class="num">3<small>/3</small></span></div><span class="cap" style="margin-top:4px">Hit points</span>
+          <div class="wounds"><i class="f"></i><i class="f"></i><i class="f"></i></div><span style="font-style:italic;font-size:14px">wounds: none</span></div>
+        <div>
+          <table class="weap">
+            <tr><th class="l">Weapon in hand</th><th>Dmg</th><th>Hit</th><th colspan="10" class="grp">Roll needed to hit armour class</th></tr>
+            <tr class="ac"><td></td><td></td><td></td><td>10</td><td>11</td><td>12</td><td>13</td><td>14</td><td>15</td><td>16</td><td>17</td><td>18</td><td>19</td></tr>
+            <tr><td class="l">Staff</td><td class="m">1d4</td><td class="m">+0</td><td class="m">10</td><td class="m">11</td><td class="m">12</td><td class="m">13</td><td class="m">14</td><td class="m">15</td><td class="m">16</td><td class="m">17</td><td class="m">18</td><td class="m">19</td></tr>
+            <tr><td class="l">Unarmed</td><td class="m">1d2</td><td class="m">+0</td><td class="m">10</td><td class="m">11</td><td class="m">12</td><td class="m">13</td><td class="m">14</td><td class="m">15</td><td class="m">16</td><td class="m">17</td><td class="m">18</td><td class="m">19</td></tr>
+          </table>
+          <div class="cfoot">
+            <div class="f" style="flex:1"><span class="k">Attack bonus:</span><span class="v num">+0</span></div>
+            <div class="f" style="flex:1"><span class="k">Initiative:</span><span class="v num">+1</span></div>
+            <div class="f" style="flex:1"><span class="k">Missile:</span><span class="v num">+1</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="lower">
+      <div>
+        <div style="text-align:center"><span class="ribbon">Spells Known</span></div>
+        <div class="slots">
+          <div class="hd">Level</div><div class="hd">1st</div><div class="hd">2nd</div><div class="hd">3rd</div><div class="hd">4th</div><div class="hd">5th</div><div class="hd">6th</div><div class="hd">7th</div>
+          <div class="cap" style="padding-top:5px">Slots</div><div><span class="slot"></span></div><div class="dash">—</div><div class="dash">—</div><div class="dash">—</div><div class="dash">—</div><div class="dash">—</div><div class="dash">—</div>
+        </div>
+        <ul class="splist">
+          <li><span class="pip"></span><span><span class="nm">Charm Person</span> <span class="s">· 1st · magic-user</span></span><span class="tag">KNOWN</span></li>
+          <li><span class="pip on"></span><span><span class="nm">Detect Magic</span> <span class="s">· tiefling, 1/day</span></span><span class="tag r">INNATE</span></li>
+          <li><span class="pip"></span><span><span class="nm">Light</span> <span class="s">· 1st · magic-user</span></span><span class="tag">KNOWN</span></li>
+          <li><span class="pip"></span><span><span class="nm">Read Magic</span> <span class="s">· 1st · magic-user</span></span><span class="tag">KNOWN</span></li>
+          <li><span class="pip"></span><span><span class="nm">Sleep</span> <span class="s">· 1st · magic-user</span></span><span class="tag">KNOWN</span></li>
+          <li><span class="pip on"></span><span><span class="nm">Ventriloquism</span> <span class="s">· tiefling, 1/day</span></span><span class="tag r">INNATE</span></li>
+        </ul>
+        <div style="display:flex;gap:22px;margin-top:10px"><span class="mini"><span class="gem"></span>Memorise</span><span class="mini"><span class="gem"></span>Spellbook</span></div>
+
+        <div style="text-align:center;margin-top:18px"><span class="ribbon">Special Abilities</span></div>
+        <ul class="lines feat2">
+          <li>Infravision <em>tiefling</em></li><li>Ventriloquism <em>tiefling</em></li>
+          <li>Detect Magic <em>tiefling</em></li><li>Dark Eyes <em>tiefling</em></li>
+          <li>Hooves <em>tiefling</em></li><li>Holy Water Vuln. <em>tiefling</em></li>
+          <li>Ability Mods <em>tiefling</em></li><li>Arcane Magic <em>m-u</em></li>
+          <li>Combat <em>m-u</em></li><li>Staves <em>optional</em></li>
+        </ul>
+      </div>
+      <div>
+        <div style="text-align:center"><span class="ribbon">Equipment</span></div>
+        <ul class="lines">
+          <li><i class="gi" style="--i:url(https://cdn.jsdelivr.net/gh/game-icons/icons@master/lorc/wizard-staff.svg)"></i>Staff <em>in hand</em><span class="w">40</span></li>
+          <li><i class="gi" style="--i:url(https://cdn.jsdelivr.net/gh/game-icons/icons@master/lorc/lantern-flame.svg)"></i>Lantern, bullseye<span class="w">30</span></li>
+          <li><i class="gi" style="--i:url(https://cdn.jsdelivr.net/gh/game-icons/icons@master/delapouite/backpack.svg)"></i>Iron rations ×7<span class="w">—</span></li>
+          <li><i class="gi" style="--i:url(https://cdn.jsdelivr.net/gh/game-icons/icons@master/lorc/evil-book.svg)"></i><i style="font-style:italic">Spell book</i> <em>six spells</em><span class="w">50</span></li>
+          <li style="color:var(--mute);font-style:italic">&nbsp;</li>
+          <li style="color:var(--mute);font-style:italic">&nbsp;</li>
+        </ul>
+        <div class="enc"><div class="f"><span class="k">Encumbrance:</span><span class="v"><span class="num">203</span> cn — unencumbered (≤ 400)</span></div>
+          <div class="bar" style="margin-top:6px"><i></i></div></div>
+        <div style="display:flex;gap:22px;margin-top:12px"><span class="mini"><span class="gem"></span>Shop</span><span class="mini"><span class="gem"></span>Manage</span><span class="mini"><span class="gem"></span>Treasure</span></div>
+
+        <div style="text-align:center;margin-top:18px"><span class="ribbon">Treasure</span></div>
+        <div class="purse">
+          <div class="coin"><span class="c num">—</span><span class="cap">pp</span></div>
+          <div class="coin"><span class="c num">83</span><span class="cap">gp</span></div>
+          <div class="coin"><span class="c num">—</span><span class="cap">ep</span></div>
+          <div class="coin"><span class="c num">12</span><span class="cap">sp</span></div>
+          <div class="coin"><span class="c num">—</span><span class="cap">cp</span></div>
+        </div>
+        <div class="f" style="margin-top:10px"><span class="k">Retainers:</span><span class="v">none sworn — 3 may be hired</span></div>
+        <div class="f" style="margin-top:8px"><span class="k">Notes:</span><span class="v"><i>owes the Gilded Newt four gold</i></span></div>
+      </div>
+    </div>
+    <div class="foot">❦ Here endeth the record ❦</div>
+  </div></main>
+</div>
+<p class="credit">Mockup · Fonts: Uncial Antiqua, IM Fell English, Alegreya (SIL OFL) · Icons: game-icons.net (CC BY 3.0) · Wood: Poly Haven “dark_wood” (CC0) · Engraving: Flammarion, 1888 (public domain)</p>
+
+<script>
+// Seeded torn edges: jagged clip-path polygon; px depth so it scales with any size.
+function rng(s){return()=>{s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+document.querySelectorAll('.torn').forEach(el=>{
+  const r=rng(+el.dataset.seed||1), N=90, D=7, j=()=>(r()<.05?D*2.6:D)*r()+1, p=[];
+  for(let i=0;i<=N;i++)p.push(`${(i/N*100).toFixed(2)}% ${j().toFixed(1)}px`);
+  for(let i=0;i<=N;i++)p.push(`calc(100% - ${j().toFixed(1)}px) ${(i/N*100).toFixed(2)}%`);
+  for(let i=N;i>=0;i--)p.push(`${(i/N*100).toFixed(2)}% calc(100% - ${j().toFixed(1)}px)`);
+  for(let i=N;i>=0;i--)p.push(`${j().toFixed(1)}px ${(i/N*100).toFixed(2)}%`);
+  el.style.clipPath=`polygon(${p.join(',')})`;
+});
+
+</script>
+</body>
+</html>

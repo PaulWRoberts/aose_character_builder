@@ -1,0 +1,307 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>A · The Module — AOSE glow-up mockup</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght,SOFT,WONK@0,9..144,300..900,0..100,0..1;1,9..144,300..900,0..100,0..1&family=Jost:ital,wght@0,400..800;1,400..800&display=swap" rel="stylesheet">
+<style>
+/* Direction A — "The Module": early-80s rulebook / adventure-module trade dress.
+   Souvenir-ish display (Fraunces, SOFT+WONK), Futura-ish labels (Jost),
+   map-blue accent on bright paper, blue graph-paper desk. */
+:root{
+  --ink:#0d0d12; --ink-2:#2b2b33; --paper:#fffdf6; --sunk:#f1efe6;
+  --blue:#1a4c9a; --blue-dk:#123672; --blue-lt:#dfe8f6; --grid:#c7d6ee;
+  --red:#c1241a; --muted:#55555e; --hair:#bdbcb2;
+  --disp:'Fraunces',Georgia,serif; --lab:'Jost','Futura','Century Gothic',sans-serif;
+  --gi:'https://cdn.jsdelivr.net/gh/game-icons/icons@master/';
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{
+  font-family:var(--disp); font-variation-settings:"SOFT" 100,"WONK" 0; color:var(--ink);
+  background-color:#f3f6fb;
+  background-image:
+    linear-gradient(var(--grid) 1.5px,transparent 1.5px),
+    linear-gradient(90deg,var(--grid) 1.5px,transparent 1.5px),
+    linear-gradient(#dde6f4 1px,transparent 1px),
+    linear-gradient(90deg,#dde6f4 1px,transparent 1px);
+  background-size:100px 100px,100px 100px,20px 20px,20px 20px;
+  font-size:15px; line-height:1.45;
+}
+.gi{display:inline-block;width:1em;height:1em;background:currentColor;flex:none;
+  mask:var(--i) center/contain no-repeat;mask-mode:luminance}
+.lab{font-family:var(--lab);text-transform:uppercase;letter-spacing:.12em;font-weight:600;font-size:11px}
+.num{font-variant-numeric:lining-nums tabular-nums}
+
+/* top chrome */
+.top{background:var(--ink);color:#fff;display:flex;align-items:center;gap:28px;padding:0 28px;height:54px;border-bottom:4px solid var(--blue)}
+.brand{display:flex;align-items:center;gap:10px;text-decoration:none;color:#fff}
+.brand .mark{background:var(--blue);padding:3px 10px 5px;font-weight:900;font-style:italic;font-size:22px;
+  font-variation-settings:"SOFT" 100,"WONK" 1;border:2px solid #fff;transform:skew(-6deg)}
+.brand small{font-family:var(--lab);text-transform:uppercase;letter-spacing:.18em;font-size:10px;line-height:1.2;opacity:.85}
+.top nav{display:flex;gap:22px;margin-left:auto}
+.top nav a{font-family:var(--lab);text-transform:uppercase;letter-spacing:.14em;font-size:12px;font-weight:600;color:#fff;text-decoration:none;padding:17px 0 14px;border-bottom:3px solid transparent}
+.top nav a.on{border-color:#fff}
+
+.wrap{max-width:1320px;margin:28px auto 60px;padding:0 24px}
+.toolbar{display:flex;gap:8px;margin-bottom:14px;align-items:center}
+.btn{font-family:var(--lab);text-transform:uppercase;letter-spacing:.12em;font-weight:700;font-size:11.5px;
+  border:2px solid var(--ink);background:var(--paper);color:var(--ink);padding:7px 14px;cursor:pointer;display:inline-flex;gap:7px;align-items:center}
+.btn:hover{background:var(--blue);border-color:var(--blue);color:#fff}
+.btn.solid{background:var(--ink);color:#fff}
+.btn.blue{background:var(--blue);border-color:var(--blue);color:#fff}
+.btn.blue:hover{background:var(--blue-dk)}
+.btn.danger{margin-left:auto;border-color:var(--red);color:var(--red)}
+
+/* the record */
+.record{background:var(--paper);border:3px solid var(--ink);box-shadow:10px 10px 0 var(--blue)}
+
+.cover{display:grid;grid-template-columns:auto 1fr auto;gap:28px;align-items:end;padding:26px 30px 22px;border-bottom:3px solid var(--ink);position:relative}
+.code{border:3px solid var(--blue);color:var(--blue);text-align:center;padding:8px 12px 6px;align-self:start}
+.code b{display:block;font-family:var(--lab);font-size:30px;line-height:1;letter-spacing:.04em}
+.code span{font-family:var(--lab);font-size:9.5px;letter-spacing:.16em;text-transform:uppercase;font-weight:600}
+.title h1{margin:0;font-size:92px;line-height:.86;font-weight:900;letter-spacing:-.02em;
+  font-variation-settings:"SOFT" 100,"WONK" 1,"opsz" 144}
+.title h1 em{color:var(--blue);font-style:italic}
+.title p{margin:10px 0 0;font-style:italic;font-size:19px;font-weight:400;color:var(--ink-2)}
+.title p b{font-style:normal;font-weight:700;color:var(--ink)}
+.xpbox{min-width:330px}
+.xpbox .row{display:flex;justify-content:space-between;align-items:baseline}
+.xpbox .big{font-size:30px;font-weight:800}
+.ruler{height:22px;border:2px solid var(--ink);margin:6px 0 4px;position:relative;
+  background:repeating-linear-gradient(90deg,transparent 0 9.5%,var(--ink) 9.5% 10%)}
+.ruler i{position:absolute;inset:0 auto 0 0;width:14%;background:var(--blue)}
+.xpbox .acts{display:flex;gap:6px;margin-top:10px;justify-content:flex-end}
+
+/* keyed strip */
+.strip{display:grid;grid-template-columns:1.25fr .8fr .8fr .8fr 1.6fr;border-bottom:3px solid var(--ink)}
+.strip > div{padding:14px 18px;border-right:2px solid var(--ink);display:flex;flex-direction:column;gap:4px}
+.strip > div:last-child{border-right:0}
+.strip .lab{display:flex;align-items:center;gap:6px;color:var(--blue)}
+.strip .lab .gi{font-size:17px}
+.stat{font-size:52px;font-weight:900;line-height:.95;font-variation-settings:"SOFT" 100,"opsz" 144}
+.stat small{font-size:18px;font-weight:500;color:var(--muted)}
+.hp-track{display:flex;gap:4px;margin-top:4px}
+.hp-track i{width:18px;height:18px;border:2px solid var(--ink);background:var(--blue)}
+.hp-track i.x{background:none}
+.shield{width:74px;height:84px;background:var(--ink);color:#fff;display:grid;place-items:center;
+  clip-path:polygon(0 0,100% 0,100% 55%,50% 100%,0 55%);font-size:40px;font-weight:900;padding-bottom:12px}
+.ac-wrap{display:flex;gap:12px;align-items:center}
+.sub{font-size:12.5px;font-style:italic;color:var(--muted)}
+.move{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:2px}
+.move b{display:block;font-size:26px;font-weight:800;line-height:1}
+.move span{font-family:var(--lab);font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+
+.grid{display:grid;grid-template-columns:330px 1fr 1fr;gap:0}
+.col{border-right:2px solid var(--ink)}
+.col:last-child{border-right:0}
+.sec{padding:16px 20px 20px;border-bottom:2px solid var(--ink)}
+.sec:last-child{border-bottom:0}
+.sec h2{display:flex;align-items:center;gap:10px;margin:0 0 12px;font-size:24px;font-weight:800;
+  font-variation-settings:"SOFT" 100,"WONK" 1;padding-bottom:6px;border-bottom:4px solid var(--blue)}
+.key{background:var(--blue);color:#fff;font-family:var(--lab);font-size:14px;font-weight:700;width:26px;height:26px;display:grid;place-items:center;flex:none}
+.sec h2 .tools{margin-left:auto;display:flex;gap:12px}
+.sec h2 .tools a{font-family:var(--lab);font-size:11px;letter-spacing:.12em;text-transform:uppercase;font-weight:700;color:var(--blue);text-decoration:none;border-bottom:2px solid currentColor}
+
+.abil{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.ab{border:2px solid var(--ink);display:grid;grid-template-columns:1fr auto;align-items:center;padding:6px 10px;border-radius:10px}
+.ab .lab{color:var(--muted);font-size:10px}
+.ab .sc{font-size:36px;font-weight:900;line-height:1;font-variation-settings:"SOFT" 100,"opsz" 144}
+.ab .md{grid-row:span 2;font-family:var(--lab);font-weight:700;font-size:13px;background:var(--blue-lt);color:var(--blue-dk);padding:3px 7px;border-radius:4px}
+.ab .md.neg{background:#f7dedb;color:var(--red)}
+.ab .md.z{background:var(--sunk);color:var(--muted)}
+.ab .note{font-size:11.5px;font-style:italic;color:var(--muted);grid-column:1/-1;margin-top:-2px}
+
+table{border-collapse:collapse;width:100%}
+.saves td{padding:6px 4px;border-bottom:1px solid var(--hair);vertical-align:middle}
+.saves tr:nth-child(odd) td{background:var(--sunk)}
+.saves .ic{width:30px;color:var(--blue)} .saves .ic .gi{font-size:20px;vertical-align:middle}
+.saves .t{text-align:right}
+.tn{display:inline-block;min-width:40px;text-align:center;font-weight:900;font-size:20px;border:2px solid var(--ink);background:#fff;padding:0 6px}
+.saves .alt{font-family:var(--lab);font-size:11px;color:var(--blue);font-weight:700;margin-right:6px}
+.star{color:var(--red);font-size:12px;vertical-align:super}
+
+.leaders{list-style:none;margin:0;padding:0;columns:2;column-gap:28px}
+.leaders li{display:flex;align-items:baseline;gap:6px;padding:3px 0;break-inside:avoid;cursor:pointer}
+.leaders li .n{font-weight:600}
+.leaders li::after{content:"";order:1;flex:1;border-bottom:2px dotted var(--hair);transform:translateY(-4px)}
+.leaders li .s{order:2;font-family:var(--lab);text-transform:uppercase;font-size:10px;letter-spacing:.12em;color:var(--blue);font-weight:600}
+.leaders li:hover .n{color:var(--blue);text-decoration:underline}
+
+.spells td{padding:7px 4px;border-bottom:1px solid var(--hair)}
+.spells .lvl td{background:var(--ink);color:#fff;padding:5px 10px}
+.box{display:inline-block;width:16px;height:16px;border:2px solid var(--ink);vertical-align:middle;margin-right:2px}
+.box.on{background:var(--blue);border-color:var(--blue)}
+.spells .nm{font-weight:600;font-size:16px}
+.spells .src{font-family:var(--lab);font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.chip{font-family:var(--lab);font-size:10px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;border:1.5px solid var(--blue);color:var(--blue);padding:1px 6px}
+.chip.ink{border-color:var(--ink);color:var(--ink)}
+
+.inv td{padding:6px 4px;border-bottom:1px solid var(--hair)}
+.inv .w{text-align:right;font-family:var(--lab);font-size:12px;color:var(--muted)}
+.inv .ic{width:26px;color:var(--blue)} .inv .ic .gi{font-size:18px;vertical-align:middle}
+.enc{display:flex;gap:2px;margin:8px 0 4px}
+.enc i{flex:1;height:12px;border:1.5px solid var(--ink)}
+.enc i.f{background:var(--blue)}
+.enc-l{display:flex;justify-content:space-between;font-family:var(--lab);font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.coins{display:flex;gap:10px;margin-top:12px}
+.coin{display:flex;align-items:center;gap:8px;border:2px solid var(--ink);padding:5px 10px;border-radius:30px}
+.coin .gi{color:#b5891c;font-size:20px}
+.coin b{font-size:20px;font-weight:900}
+
+.lang p{margin:0 0 8px}
+.callout{border:2px solid var(--blue);background:var(--blue-lt);padding:10px 12px;font-size:14px;margin-top:10px}
+.callout b{font-family:var(--lab);text-transform:uppercase;letter-spacing:.1em;font-size:11px;color:var(--blue-dk);display:block}
+
+.foot{border-top:3px solid var(--ink);padding:10px 30px;font-style:italic;font-size:13px;color:var(--ink-2);display:flex;gap:18px}
+.foot b{font-style:normal;font-family:var(--lab);text-transform:uppercase;font-size:10.5px;letter-spacing:.14em}
+.credit{max-width:1320px;margin:-40px auto 30px;padding:0 24px;font-family:var(--lab);font-size:11px;color:var(--muted)}
+</style>
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="#"><span class="mark">AOSE</span><small>Adventurer's<br>Record Book</small></a>
+  <nav><a class="on" href="#">Characters</a><a href="#">Campaigns</a><a href="#">Settings</a></nav>
+</header>
+
+<div class="wrap">
+  <div class="toolbar">
+    <button class="btn">← Roster</button>
+    <button class="btn">Print / PDF</button>
+    <button class="btn">Share link</button>
+    <button class="btn danger">Delete</button>
+  </div>
+
+  <article class="record">
+    <header class="cover">
+      <div class="code"><b>F1</b><span>Record</span></div>
+      <div class="title">
+        <h1>Fid <em>the Hooved</em></h1>
+        <p><b>Tiefling Magic-User</b> of the 1st level &nbsp;·&nbsp; <b>Neutral</b> &nbsp;·&nbsp; speaks Common, Dragon, Elvish, Goblin</p>
+      </div>
+      <div class="xpbox">
+        <div class="row"><span class="lab">Experience · Magic-User</span><span class="lab" style="color:var(--blue)">+10% prime req.</span></div>
+        <div class="ruler"><i></i></div>
+        <div class="row"><span class="big num">350</span><span class="lab">of 2,500 to level 2</span></div>
+        <div class="acts"><button class="btn">+ Grant XP</button><button class="btn">Energy drain</button></div>
+      </div>
+    </header>
+
+    <div class="strip">
+      <div>
+        <span class="lab"><i class="gi" style="--i:url(https://cdn.jsdelivr.net/gh/game-icons/icons@master/lorc/heart-organ.svg)"></i>Hit points</span>
+        <span class="stat num">3<small> / 3</small></span>
+        <div class="hp-track"><i></i><i></i><i></i></div>
+      </div>
+      <div>
+        <span class="lab"><i class="gi" style="--i:url(https://cdn.jsdelivr.net/gh/game-icons/icons@master/lorc/checked-shield.svg)"></i>Armour class</span>
+        <div class="ac-wrap"><div class="shield num">11</div><span class="sub">unarmoured<br>descending 8</span></div>
+      </div>
+      <div>
+        <span class="lab"><i class="gi" style="--i:url(https://cdn.jsdelivr.net/gh/game-icons/icons@master/lorc/broadsword.svg)"></i>Attack</span>
+        <span class="stat num">+0</span>
+        <span class="sub">THAC0 19 · matrix ›</span>
+      </div>
+      <div>
+        <span class="lab"><i class="gi" style="--i:url(https://cdn.jsdelivr.net/gh/game-icons/icons@master/delapouite/dice-twenty-faces-twenty.svg)"></i>Initiative</span>
+        <span class="stat num">+1</span>
+        <span class="sub">Dexterity</span>
+      </div>
+      <div>
+        <span class="lab"><i class="gi" style="--i:url(https://cdn.jsdelivr.net/gh/game-icons/icons@master/lorc/boot-prints.svg)"></i>Movement</span>
+        <div class="move">
+          <div><b class="num">120′</b><span>explore / turn</span></div>
+          <div><b class="num">40′</b><span>encounter / rnd</span></div>
+          <div><b class="num">24</b><span>overland mi/day</span></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid">
+      <div class="col">
+        <section class="sec">
+          <h2><span class="key">1</span>Abilities</h2>
+          <div class="abil">
+            <div class="ab"><span class="lab">Strength</span><span class="md z">±0</span><span class="sc num">10</span></div>
+            <div class="ab"><span class="lab">Intelligence</span><span class="md">+3 lang</span><span class="sc num">18</span></div>
+            <div class="ab"><span class="lab">Wisdom</span><span class="md neg">−1</span><span class="sc num">6</span><span class="note">magic saves</span></div>
+            <div class="ab"><span class="lab">Dexterity</span><span class="md">+1</span><span class="sc num">14</span><span class="note">AC, missile, init</span></div>
+            <div class="ab"><span class="lab">Constitution</span><span class="md neg">−1</span><span class="sc num">8</span><span class="note">hp per die</span></div>
+            <div class="ab"><span class="lab">Charisma</span><span class="md neg">−1</span><span class="sc num">7</span><span class="note">reactions</span></div>
+          </div>
+        </section>
+        <section class="sec">
+          <h2><span class="key">2</span>Saving throws</h2>
+          <table class="saves">
+            <tr><td class="ic"><i class="gi" style="--i:url(https://cdn.jsdelivr.net/gh/game-icons/icons@master/lorc/skull-crossed-bones.svg)"></i></td><td>Death / Poison<span class="star">★</span></td><td class="t"><span class="tn num">13</span></td></tr>
+            <tr><td class="ic"><i class="gi" style="--i:url(https://cdn.jsdelivr.net/gh/game-icons/icons@master/lorc/fairy-wand.svg)"></i></td><td>Magic Wands</td><td class="t"><span class="alt">vs magic 14</span><span class="tn num">15</span></td></tr>
+            <tr><td class="ic"><i class="gi" style="--i:url(https://cdn.jsdelivr.net/gh/game-icons/icons@master/lorc/rune-stone.svg)"></i></td><td>Paralysis / Petrify<span class="star">★</span></td><td class="t"><span class="tn num">13</span></td></tr>
+            <tr><td class="ic"><i class="gi" style="--i:url(https://cdn.jsdelivr.net/gh/game-icons/icons@master/lorc/dragon-head.svg)"></i></td><td>Breath Attacks</td><td class="t"><span class="tn num">16</span></td></tr>
+            <tr><td class="ic"><i class="gi" style="--i:url(https://cdn.jsdelivr.net/gh/game-icons/icons@master/lorc/crystal-ball.svg)"></i></td><td>Spells / Rods / Staves</td><td class="t"><span class="alt">vs magic 15</span><span class="tn num">16</span></td></tr>
+          </table>
+        </section>
+      </div>
+
+      <div class="col">
+        <section class="sec">
+          <h2><span class="key">3</span>Features of race &amp; class</h2>
+          <ul class="leaders">
+            <li><span class="n">Ability Modifiers</span><span class="s">Tiefling</span></li>
+            <li><span class="n">Holy Water Vuln.</span><span class="s">Tiefling</span></li>
+            <li><span class="n">Infravision</span><span class="s">Tiefling</span></li>
+            <li><span class="n">Ventriloquism</span><span class="s">Tiefling</span></li>
+            <li><span class="n">Detect Magic</span><span class="s">Tiefling</span></li>
+            <li><span class="n">Dark Eyes</span><span class="s">Tiefling</span></li>
+            <li><span class="n">Hooves</span><span class="s">Tiefling</span></li>
+            <li><span class="n">Arcane Magic</span><span class="s">M-U</span></li>
+            <li><span class="n">Combat</span><span class="s">M-U</span></li>
+            <li><span class="n">Staves</span><span class="s">Optional</span></li>
+          </ul>
+        </section>
+        <section class="sec">
+          <h2><span class="key">4</span>Spells — arcane<span class="tools"><a href="#">Memorise</a><a href="#">Manage</a></span></h2>
+          <table class="spells">
+            <tr class="lvl"><td colspan="3"><span class="lab">Level 1</span></td><td style="text-align:right"><span class="lab">0 / 1 memorised</span></td></tr>
+            <tr><td style="width:44px"><span class="box"></span></td><td class="nm">Charm Person</td><td class="src">Magic-User</td><td style="text-align:right"><span class="chip ink">known</span></td></tr>
+            <tr><td><span class="box on"></span></td><td class="nm">Detect Magic</td><td class="src">Tiefling</td><td style="text-align:right"><span class="chip">innate 1/day</span></td></tr>
+            <tr><td><span class="box"></span></td><td class="nm">Light</td><td class="src">Magic-User</td><td style="text-align:right"><span class="chip ink">known</span></td></tr>
+            <tr><td><span class="box"></span></td><td class="nm">Read Magic</td><td class="src">Magic-User</td><td style="text-align:right"><span class="chip ink">known</span></td></tr>
+            <tr><td><span class="box"></span></td><td class="nm">Sleep</td><td class="src">Magic-User</td><td style="text-align:right"><span class="chip ink">known</span></td></tr>
+            <tr><td><span class="box on"></span></td><td class="nm">Ventriloquism</td><td class="src">Tiefling</td><td style="text-align:right"><span class="chip">innate 1/day</span></td></tr>
+          </table>
+        </section>
+      </div>
+
+      <div class="col">
+        <section class="sec">
+          <h2><span class="key">5</span>Equipment<span class="tools"><a href="#">Shop</a><a href="#">Manage</a></span></h2>
+          <table class="inv">
+            <tr><td class="ic"><i class="gi" style="--i:url(https://cdn.jsdelivr.net/gh/game-icons/icons@master/lorc/wizard-staff.svg)"></i></td><td><b>Staff</b> <span class="chip ink">wielded</span></td><td class="w">1d4 · 40 cn</td></tr>
+            <tr><td class="ic"><i class="gi" style="--i:url(https://cdn.jsdelivr.net/gh/game-icons/icons@master/lorc/lantern-flame.svg)"></i></td><td>Lantern (Bullseye)</td><td class="w">30 cn</td></tr>
+            <tr><td class="ic"><i class="gi" style="--i:url(https://cdn.jsdelivr.net/gh/game-icons/icons@master/delapouite/backpack.svg)"></i></td><td>Rations, Iron (1 day) <b>×7</b></td><td class="w">—</td></tr>
+            <tr><td class="ic"><i class="gi" style="--i:url(https://cdn.jsdelivr.net/gh/game-icons/icons@master/lorc/evil-book.svg)"></i></td><td><i>Spell book</i> <span class="chip">6 spells</span></td><td class="w">50 cn</td></tr>
+          </table>
+          <div class="enc"><i class="f"></i><i class="f"></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+          <div class="enc-l"><span>203 cn carried</span><span>unencumbered ≤ 400</span><span>max 1,600</span></div>
+          <div class="coins">
+            <div class="coin"><i class="gi" style="--i:url(https://cdn.jsdelivr.net/gh/game-icons/icons@master/delapouite/two-coins.svg)"></i><b class="num">83</b><span class="lab">gp</span></div>
+            <div class="coin"><i class="gi" style="--i:url(https://cdn.jsdelivr.net/gh/game-icons/icons@master/delapouite/two-coins.svg);color:#8a8f98"></i><b class="num">12</b><span class="lab">sp</span></div>
+          </div>
+        </section>
+        <section class="sec lang">
+          <h2><span class="key">6</span>Lore &amp; notes</h2>
+          <p><span class="lab" style="color:var(--blue)">Languages</span><br>Common, Neutral, Dragon, Elvish, Goblin — <i>literate</i></p>
+          <p><span class="lab" style="color:var(--blue)">Secondary skill</span><br>Brewer</p>
+          <div class="callout"><b>Company</b>No retainers yet · 0 / 3 may be hired. <a href="#" style="color:var(--blue-dk);font-weight:700">Hire a retainer ›</a></div>
+        </section>
+      </div>
+    </div>
+    <footer class="foot"><b>Optional rules</b> Ascending AC · Secondary skills · Reroll 1s &amp; 2s at L1 · Lift demihuman limits · Variable weapon damage</footer>
+  </article>
+</div>
+<p class="credit">Mockup · Fonts: Fraunces, Jost (SIL OFL) · Icons: game-icons.net by Lorc &amp; Delapouite (CC BY 3.0)</p>
+</body>
+</html>

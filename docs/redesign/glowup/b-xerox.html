@@ -1,0 +1,319 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>B · Xerox Zine — AOSE glow-up mockup</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Courier+Prime:ital,wght@0,400;0,700;1,400&family=Permanent+Marker&family=Archivo+Narrow:wght@500;700&display=swap" rel="stylesheet">
+<style>
+/* Direction B — "Xerox Zine": photocopied, stapled, cut-and-paste DIY OSR zine.
+   Anton (heavy condensed caps), Courier Prime (typewriter body),
+   Archivo Narrow (dense UI labels), Permanent Marker (hand annotations),
+   one fluoro riso-pink spot colour on pure toner black. */
+:root{
+  --ink:#0a0a0a; --paper:#f4f2ec; --paper-2:#e9e6dc; --gray:#4a4844; --hair:#9a968c;
+  --pink:#ff2f86; --pink-lt:#ffd1e4; --hi:#fff04a;
+  --tape:rgba(232,220,178,.82);
+  --disp:'Anton',Impact,sans-serif; --body:'Courier Prime','Courier New',monospace;
+  --ui:'Archivo Narrow','Arial Narrow',sans-serif; --hand:'Permanent Marker',cursive;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{
+  background:#1b1a18;
+  background-image:repeating-linear-gradient(115deg,rgba(255,255,255,.025) 0 2px,transparent 2px 9px);
+  color:var(--ink); font-family:var(--body); font-size:15px; line-height:1.4;
+}
+.gi{display:inline-block;width:1em;height:1em;background:currentColor;flex:none;
+  mask:var(--i) center/contain no-repeat;mask-mode:luminance}
+.num{font-variant-numeric:tabular-nums}
+.ui{font-family:var(--ui);text-transform:uppercase;letter-spacing:.08em;font-weight:700;font-size:12px}
+
+/* chrome: a strip of black tape across the top */
+.top{display:flex;align-items:center;gap:24px;padding:14px 32px;color:var(--paper)}
+.logo{font-family:var(--disp);font-size:34px;letter-spacing:.01em;line-height:1;background:var(--paper);color:var(--ink);padding:2px 10px 4px;transform:rotate(-2deg)}
+.logo span{color:var(--pink)}
+.top .issue{font-family:var(--body);font-size:12px;opacity:.75}
+.top nav{margin-left:auto;display:flex;gap:6px}
+.top nav a{font-family:var(--ui);font-weight:700;text-transform:uppercase;letter-spacing:.1em;font-size:13px;color:var(--paper);text-decoration:none;padding:6px 12px;border:2px solid transparent}
+.top nav a.on{border-color:var(--pink);color:var(--pink)}
+
+.wrap{max-width:1320px;margin:8px auto 60px;padding:0 24px}
+.toolbar{display:flex;gap:10px;margin:0 0 18px;align-items:center}
+.btn{font-family:var(--ui);font-weight:700;text-transform:uppercase;letter-spacing:.1em;font-size:12.5px;
+  background:var(--paper);color:var(--ink);border:2px solid var(--ink);box-shadow:3px 3px 0 var(--ink);padding:6px 14px;cursor:pointer}
+.btn:hover{background:var(--pink);}
+.btn.ink{background:var(--ink);color:var(--paper);box-shadow:3px 3px 0 var(--pink)}
+.toolbar .btn{border-color:var(--paper);box-shadow:3px 3px 0 #000}
+.btn.danger{margin-left:auto;background:#1b1a18;color:var(--pink);border-color:var(--pink)}
+
+/* the page: photocopy paper with toner dust and a darker copier edge */
+.page{
+  background-color:var(--paper);
+  background-image:
+    radial-gradient(rgba(0,0,0,.16) .8px,transparent 1.2px),
+    radial-gradient(rgba(0,0,0,.08) .7px,transparent 1px);
+  background-size:13px 17px,7px 11px; background-position:0 0,5px 3px;
+  box-shadow:inset 0 0 0 10px rgba(0,0,0,.05),inset 0 0 60px rgba(0,0,0,.18),0 18px 40px rgba(0,0,0,.6);
+  padding:34px 36px 40px; position:relative;
+}
+.staple{position:absolute;top:18px;width:46px;height:5px;background:linear-gradient(#bbb,#666);border-radius:2px;box-shadow:0 1px 0 rgba(0,0,0,.4)}
+
+/* masthead */
+.mast{display:grid;grid-template-columns:1fr 360px;gap:28px;align-items:stretch;margin-bottom:26px}
+.mast-l{position:relative}
+.kicker{font-family:var(--ui);font-weight:700;text-transform:uppercase;letter-spacing:.2em;font-size:13px;display:flex;gap:12px;align-items:center}
+.kicker b{background:var(--ink);color:var(--paper);padding:2px 8px}
+.name{font-family:var(--disp);font-size:168px;line-height:.82;margin:8px 0 10px;letter-spacing:-.01em;text-transform:uppercase}
+.name .o{-webkit-text-stroke:3px var(--ink);color:transparent}
+.who{display:flex;flex-wrap:wrap;gap:8px}
+.lbl{font-family:var(--disp);text-transform:uppercase;font-size:22px;letter-spacing:.03em;background:var(--ink);color:var(--paper);padding:2px 12px 3px;display:inline-block}
+.lbl.p{background:var(--pink);color:var(--ink)}
+.lbl:nth-child(2){transform:rotate(1.2deg)} .lbl:nth-child(3){transform:rotate(-1.5deg)}
+.scrawl{font-family:var(--hand);color:var(--pink);font-size:24px;position:absolute;right:10px;top:46px;transform:rotate(-7deg);line-height:1}
+.scrawl::after{content:"";display:block;width:120px;height:24px;border-bottom:3px solid var(--pink);border-radius:0 0 60% 40%;margin:-8px 0 0 -40px;transform:rotate(-8deg)}
+
+.collage{align-self:start;margin-top:14px;position:relative;transform:rotate(1.8deg);background:var(--ink);padding:10px;box-shadow:4px 6px 0 rgba(0,0,0,.25)}
+.collage img{display:block;width:100%;height:290px;object-fit:cover;object-position:50% 20%;filter:grayscale(1) contrast(1.35) brightness(1.08)}
+.collage::after{content:"";position:absolute;inset:10px;background:radial-gradient(rgba(255,47,134,.55) 1.3px,transparent 1.7px);background-size:6px 6px;pointer-events:none;opacity:.22}
+.collage .cap{position:absolute;left:-14px;bottom:-14px;background:var(--paper);font-family:var(--body);font-size:12px;padding:4px 8px;border:2px solid var(--ink);transform:rotate(-3deg);z-index:1}
+.tape{position:absolute;width:96px;height:28px;background:var(--tape);z-index:2;box-shadow:0 1px 2px rgba(0,0,0,.15)}
+.tape.t1{top:-14px;left:30px;transform:rotate(-8deg)} .tape.t2{top:-12px;right:24px;transform:rotate(10deg)}
+
+.xp{margin-top:16px;display:flex;align-items:center;gap:12px}
+.xp .track{flex:1;height:22px;border:3px solid var(--ink);background:repeating-linear-gradient(-45deg,transparent 0 5px,rgba(0,0,0,.12) 5px 7px);position:relative}
+.xp .track i{position:absolute;inset:0 auto 0 0;width:14%;background:var(--ink)}
+.xp .track i::after{content:"";position:absolute;right:-3px;top:-8px;bottom:-8px;width:4px;background:var(--pink)}
+
+/* section blocks */
+.grid{display:grid;grid-template-columns:330px 1fr 1fr;gap:26px 30px;align-items:start}
+.blk{position:relative}
+.blk h2{font-family:var(--disp);font-weight:400;text-transform:uppercase;font-size:30px;letter-spacing:.02em;margin:0 0 10px;line-height:1;display:flex;align-items:center;gap:10px}
+.blk h2 .no{font-family:var(--body);font-weight:700;font-size:13px;border:2px solid var(--ink);border-radius:50%;width:30px;height:30px;display:grid;place-items:center;flex:none}
+.blk h2 .tools{margin-left:auto;display:flex;gap:6px}
+.blk h2 .tools .btn{font-size:11px;padding:3px 9px;box-shadow:2px 2px 0 var(--ink)}
+.rule{height:6px;background:var(--ink);margin:-4px 0 12px;clip-path:polygon(0 30%,100% 0,100% 70%,0 100%)}
+
+/* vitals as cut-out cards */
+.vitals{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:26px}
+.card{border:3px solid var(--ink);background:var(--paper);padding:10px 12px;position:relative}
+.card .ui{display:flex;align-items:center;gap:6px}
+.card .ui .gi{font-size:18px}
+.card .v{font-family:var(--disp);font-size:58px;line-height:1;margin-top:4px}
+.card .v small{font-size:24px;color:var(--gray)}
+.card .s{font-size:12.5px;color:var(--gray)}
+.card.inv{background:var(--ink);color:var(--paper)}
+.card.inv .s{color:#c9c5ba}
+.card.halftone{background-color:var(--paper);background-image:radial-gradient(rgba(0,0,0,.22) 1.4px,transparent 1.8px);background-size:7px 7px}
+.card.halftone .v{background:var(--paper);display:inline-block;padding:0 6px;margin-left:-6px}
+.hp-circle{position:absolute;right:10px;top:14px;width:88px;height:70px;border:3px solid var(--pink);border-radius:52% 48% 56% 44% / 58% 44% 56% 42%;transform:rotate(-8deg)}
+.hp-note{position:absolute;right:4px;bottom:6px;font-family:var(--hand);color:var(--pink);font-size:15px;transform:rotate(-4deg)}
+.moves{display:flex;gap:16px;margin-top:6px}
+.moves b{font-family:var(--disp);font-size:34px;font-weight:400;line-height:1}
+.moves span{display:block;font-size:11px;color:#c9c5ba}
+
+/* ability scores — typewriter ledger */
+.abil{border:3px solid var(--ink);background:var(--paper)}
+.abil .r{display:grid;grid-template-columns:54px 1fr 56px 64px;align-items:center;border-bottom:2px dashed var(--hair);padding:4px 10px}
+.abil .r:last-child{border-bottom:0}
+.abil .k{font-family:var(--disp);font-size:24px}
+.abil .d{font-size:12.5px;color:var(--gray)}
+.abil .sc{font-family:var(--disp);font-size:34px;text-align:right}
+.abil .m{text-align:right;font-weight:700}
+.abil .m.neg{color:var(--ink);background:var(--pink-lt);padding:0 4px}
+.abil .r.hi{background:linear-gradient(transparent 20%,var(--hi) 20% 85%,transparent 85%)}
+
+.saves{list-style:none;margin:0;padding:0}
+.saves li{display:grid;grid-template-columns:26px 1fr auto;gap:8px;align-items:center;padding:6px 0;border-bottom:2px solid var(--ink)}
+.saves li .gi{font-size:20px}
+.saves .t{font-family:var(--disp);font-size:28px;line-height:1;min-width:44px;text-align:center;background:var(--ink);color:var(--paper);padding:2px 6px}
+.saves .alt{font-size:11.5px;color:var(--gray)}
+.mark{color:var(--pink);font-weight:700}
+
+.feats{display:flex;flex-wrap:wrap;gap:7px}
+.feat{border:2px solid var(--ink);padding:3px 9px;background:var(--paper);cursor:pointer;font-size:14px}
+.feat i{font-style:normal;font-family:var(--ui);font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--gray);margin-left:4px}
+.feat:hover{background:var(--ink);color:var(--paper)}
+.feat:hover i{color:var(--pink)}
+.feat.c{border-style:dashed}
+
+.spells{border:3px solid var(--ink)}
+.spells .h{background:var(--ink);color:var(--paper);display:flex;justify-content:space-between;padding:4px 10px}
+.spells .h b{font-family:var(--disp);font-weight:400;font-size:18px;letter-spacing:.04em}
+.spells .row{display:grid;grid-template-columns:28px 1fr auto;align-items:center;gap:8px;padding:7px 10px;border-bottom:2px dashed var(--hair);position:relative}
+.spells .row:last-child{border-bottom:0}
+.spells .nm{font-weight:700;font-size:16px}
+.spells .src{font-size:12px;color:var(--gray)}
+.ck{width:20px;height:20px;border:2.5px solid var(--ink);display:grid;place-items:center;font-family:var(--hand);font-size:22px;line-height:0;color:var(--pink)}
+.stamp{font-family:var(--disp);text-transform:uppercase;font-size:13px;letter-spacing:.08em;border:2.5px solid var(--pink);color:var(--pink);padding:0 6px;transform:rotate(-6deg);background:rgba(255,255,255,.6)}
+.stamp.k{border-color:var(--ink);color:var(--ink);transform:rotate(3deg)}
+
+.inv{border:3px solid var(--ink);background:var(--paper)}
+.inv .r{display:grid;grid-template-columns:26px 1fr auto;gap:8px;align-items:center;padding:6px 10px;border-bottom:2px dashed var(--hair)}
+.inv .r .gi{font-size:19px}
+.inv .w{font-size:12.5px;color:var(--gray)}
+.enc{padding:10px;border-top:3px solid var(--ink)}
+.enc .bar{height:16px;border:2.5px solid var(--ink);position:relative;background:repeating-linear-gradient(90deg,transparent 0 24.5%,var(--ink) 24.5% 25%)}
+.enc .bar i{position:absolute;inset:0 auto 0 0;width:12.7%;background:var(--ink)}
+.enc .lg{display:flex;justify-content:space-between;font-size:11.5px;margin-top:4px}
+.coins{display:flex;gap:8px;padding:0 10px 10px}
+.cn{display:flex;align-items:center;gap:6px;background:var(--ink);color:var(--paper);padding:3px 10px 3px 6px}
+.cn .gi{color:var(--hi);font-size:20px}
+.cn b{font-family:var(--disp);font-weight:400;font-size:22px}
+
+.notes{border:3px solid var(--ink);padding:10px 12px;background:#fff;transform:rotate(-.6deg);position:relative;
+  background-image:repeating-linear-gradient(transparent 0 23px,#9fb6d9 23px 24px);line-height:24px}
+.notes .ui{display:block;margin-bottom:0}
+.notes .hand{font-family:var(--hand);font-size:17px}
+
+.foot{margin-top:28px;border-top:3px solid var(--ink);padding-top:8px;font-size:12.5px;display:flex;gap:12px;flex-wrap:wrap}
+.foot b{font-family:var(--ui);text-transform:uppercase;letter-spacing:.1em}
+.credit{max-width:1320px;margin:-40px auto 30px;padding:0 24px;font-family:var(--body);font-size:11px;color:#8a867c}
+</style>
+</head>
+<body>
+<header class="top">
+  <span class="logo">AOSE<span>!</span></span>
+  <span class="issue">the adventurer's zine · issue #1 · photocopy &amp; distribute freely</span>
+  <nav><a class="on" href="#">Characters</a><a href="#">Campaigns</a><a href="#">Settings</a></nav>
+</header>
+
+<div class="wrap">
+  <div class="toolbar">
+    <button class="btn">← Roster</button>
+    <button class="btn">Print / PDF</button>
+    <button class="btn">Share</button>
+    <button class="btn danger">Delete</button>
+  </div>
+
+  <article class="page">
+    <span class="staple" style="left:22%"></span><span class="staple" style="right:22%"></span>
+
+    <header class="mast">
+      <div class="mast-l">
+        <div class="kicker"><b>Character file</b> No. 004 · level 1 · 0 deaths so far</div>
+        <h1 class="name">Fid <span class="o">the Hooved</span></h1>
+        <div class="who"><span class="lbl">Tiefling</span><span class="lbl p">Magic-User 1</span><span class="lbl">Neutral</span></div>
+        <div class="xp">
+          <span class="ui">XP</span>
+          <div class="track"><i></i></div>
+          <span class="num" style="font-weight:700">350 / 2,500</span>
+          <span class="ui" style="color:var(--pink)">+10%</span>
+          <button class="btn ink">+ Grant XP</button>
+        </div>
+        <div class="scrawl">squishy!!</div>
+      </div>
+      <div class="collage">
+        <span class="tape t1"></span><span class="tape t2"></span>
+        <img alt="Gustave Doré engraving, public domain" src="https://commons.wikimedia.org/wiki/Special:FilePath/Paradise_Lost_12.jpg?width=700">
+        <span class="cap">fig. 1 — an ancestor, probably</span>
+      </div>
+    </header>
+
+    <div class="vitals">
+      <div class="card">
+        <span class="ui"><i class="gi" style="--i:url(https://cdn.jsdelivr.net/gh/game-icons/icons@master/lorc/heart-organ.svg)"></i>Hit points</span>
+        <div class="v num">3<small>/3</small></div>
+        <span class="s">tap to wound / heal</span>
+        <span class="hp-circle"></span><span class="hp-note">don't get hit</span>
+      </div>
+      <div class="card halftone">
+        <span class="ui"><i class="gi" style="--i:url(https://cdn.jsdelivr.net/gh/game-icons/icons@master/lorc/checked-shield.svg)"></i>Armour class</span>
+        <div class="v num">11</div>
+        <span class="s" style="background:var(--paper)">unarmoured · attack +0 · init +1</span>
+      </div>
+      <div class="card inv">
+        <span class="ui"><i class="gi" style="--i:url(https://cdn.jsdelivr.net/gh/game-icons/icons@master/lorc/boot-prints.svg)"></i>Movement</span>
+        <div class="moves">
+          <div><b class="num">120′</b><span>explore/turn</span></div>
+          <div><b class="num">40′</b><span>encounter/rnd</span></div>
+          <div><b class="num">24</b><span>mi/day</span></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid">
+      <div>
+        <section class="blk">
+          <h2><span class="no">01</span>Abilities</h2><div class="rule"></div>
+          <div class="abil">
+            <div class="r"><span class="k">STR</span><span class="d">doors, melee</span><span class="sc num">10</span><span class="m">±0</span></div>
+            <div class="r hi"><span class="k">INT</span><span class="d">+3 languages</span><span class="sc num">18</span><span class="m">+3</span></div>
+            <div class="r"><span class="k">WIS</span><span class="d">magic saves</span><span class="sc num">6</span><span class="m neg">−1</span></div>
+            <div class="r"><span class="k">DEX</span><span class="d">AC, missile, init</span><span class="sc num">14</span><span class="m">+1</span></div>
+            <div class="r"><span class="k">CON</span><span class="d">hp per die</span><span class="sc num">8</span><span class="m neg">−1</span></div>
+            <div class="r"><span class="k">CHA</span><span class="d">reactions</span><span class="sc num">7</span><span class="m neg">−1</span></div>
+          </div>
+        </section>
+        <section class="blk" style="margin-top:26px">
+          <h2><span class="no">02</span>Saves</h2><div class="rule"></div>
+          <ul class="saves">
+            <li><i class="gi" style="--i:url(https://cdn.jsdelivr.net/gh/game-icons/icons@master/lorc/skull-crossed-bones.svg)"></i><span>Death / Poison <span class="mark">*</span></span><span class="t num">13</span></li>
+            <li><i class="gi" style="--i:url(https://cdn.jsdelivr.net/gh/game-icons/icons@master/lorc/fairy-wand.svg)"></i><span>Magic Wands <span class="alt">(14 vs magic)</span></span><span class="t num">15</span></li>
+            <li><i class="gi" style="--i:url(https://cdn.jsdelivr.net/gh/game-icons/icons@master/lorc/rune-stone.svg)"></i><span>Paralysis / Petrify <span class="mark">*</span></span><span class="t num">13</span></li>
+            <li><i class="gi" style="--i:url(https://cdn.jsdelivr.net/gh/game-icons/icons@master/lorc/dragon-head.svg)"></i><span>Breath Attacks</span><span class="t num">16</span></li>
+            <li><i class="gi" style="--i:url(https://cdn.jsdelivr.net/gh/game-icons/icons@master/lorc/crystal-ball.svg)"></i><span>Spells / Rods / Staves <span class="alt">(15)</span></span><span class="t num">16</span></li>
+          </ul>
+        </section>
+      </div>
+
+      <div>
+        <section class="blk">
+          <h2><span class="no">03</span>Weird stuff you can do</h2><div class="rule"></div>
+          <div class="feats">
+            <span class="feat">Ability Modifiers<i>tief</i></span>
+            <span class="feat">Holy Water Vulnerability<i>tief</i></span>
+            <span class="feat">Infravision<i>tief</i></span>
+            <span class="feat">Ventriloquism<i>tief</i></span>
+            <span class="feat">Detect Magic<i>tief</i></span>
+            <span class="feat">Dark Eyes<i>tief</i></span>
+            <span class="feat">Hooves<i>tief</i></span>
+            <span class="feat">Arcane Magic<i>m-u</i></span>
+            <span class="feat">Combat<i>m-u</i></span>
+            <span class="feat c">Magic-Users &amp; Staves<i>optional</i></span>
+          </div>
+        </section>
+        <section class="blk" style="margin-top:26px">
+          <h2><span class="no">04</span>Spells<span class="tools"><button class="btn">Memorise</button><button class="btn">Manage</button></span></h2><div class="rule"></div>
+          <div class="spells">
+            <div class="h"><b>Level 1</b><span class="ui">0 / 1 memorised</span></div>
+            <div class="row"><span class="ck"></span><span><span class="nm">Charm Person</span> <span class="src">m-u</span></span><span class="stamp k">known</span></div>
+            <div class="row"><span class="ck">✓</span><span><span class="nm">Detect Magic</span> <span class="src">tiefling · 1/day</span></span><span class="stamp">innate</span></div>
+            <div class="row"><span class="ck"></span><span><span class="nm">Light</span> <span class="src">m-u</span></span><span class="stamp k">known</span></div>
+            <div class="row"><span class="ck"></span><span><span class="nm">Read Magic</span> <span class="src">m-u</span></span><span class="stamp k">known</span></div>
+            <div class="row"><span class="ck"></span><span><span class="nm">Sleep</span> <span class="src">m-u</span></span><span class="stamp k">known</span></div>
+            <div class="row"><span class="ck">✓</span><span><span class="nm">Ventriloquism</span> <span class="src">tiefling · 1/day</span></span><span class="stamp">innate</span></div>
+          </div>
+        </section>
+      </div>
+
+      <div>
+        <section class="blk">
+          <h2><span class="no">05</span>Stuff<span class="tools"><button class="btn">Shop</button><button class="btn">Manage</button></span></h2><div class="rule"></div>
+          <div class="inv">
+            <div class="r"><i class="gi" style="--i:url(https://cdn.jsdelivr.net/gh/game-icons/icons@master/lorc/wizard-staff.svg)"></i><span><b>Staff</b> — in hand, 1d4</span><span class="w">40cn</span></div>
+            <div class="r"><i class="gi" style="--i:url(https://cdn.jsdelivr.net/gh/game-icons/icons@master/lorc/lantern-flame.svg)"></i><span>Lantern (Bullseye)</span><span class="w">30cn</span></div>
+            <div class="r"><i class="gi" style="--i:url(https://cdn.jsdelivr.net/gh/game-icons/icons@master/delapouite/backpack.svg)"></i><span>Rations, Iron ×7</span><span class="w">—</span></div>
+            <div class="r"><i class="gi" style="--i:url(https://cdn.jsdelivr.net/gh/game-icons/icons@master/lorc/evil-book.svg)"></i><span><i>Spell book</i> (6)</span><span class="w">50cn</span></div>
+            <div class="enc"><div class="bar"><i></i></div><div class="lg"><span>203 cn</span><span>unencumbered</span><span>1,600 max</span></div></div>
+            <div class="coins"><span class="cn"><i class="gi" style="--i:url(https://cdn.jsdelivr.net/gh/game-icons/icons@master/delapouite/two-coins.svg)"></i><b class="num">83</b> gp</span><span class="cn"><i class="gi" style="--i:url(https://cdn.jsdelivr.net/gh/game-icons/icons@master/delapouite/two-coins.svg);color:#ccc"></i><b class="num">12</b> sp</span></div>
+          </div>
+        </section>
+        <section class="blk" style="margin-top:26px">
+          <h2><span class="no">06</span>Notes</h2><div class="rule"></div>
+          <div class="notes">
+            <span class="ui">Languages</span>Common, Neutral, Dragon, Elvish, Goblin (literate)<br>
+            <span class="ui">Secondary skill</span>Brewer<br>
+            <span class="hand">owes the Gilded Newt 4gp. do NOT go back.</span>
+          </div>
+        </section>
+      </div>
+    </div>
+    <footer class="foot"><b>Rules in play:</b> ascending AC / secondary skills / reroll 1s &amp; 2s / no demihuman limits / variable weapon damage</footer>
+  </article>
+</div>
+<p class="credit">Mockup · Fonts: Anton, Courier Prime, Archivo Narrow, Permanent Marker (SIL OFL / Apache) · Icons: game-icons.net (CC BY 3.0) · Engraving: Gustave Doré, Paradise Lost (public domain, Wikimedia Commons)</p>
+</body>
+</html>

@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>AOSE glow-up — three directions</title>
+<style>
+body{margin:0;background:#111;color:#eee;font:15px/1.45 system-ui,sans-serif;padding:24px 28px}
+h1{margin:0 0 4px;font-size:22px}
+p.s{margin:0 0 20px;color:#aaa}
+.row{display:grid;grid-template-columns:repeat(3,1fr);gap:22px}
+.card{background:#1c1c1c;border:1px solid #333;border-radius:6px;overflow:hidden;display:flex;flex-direction:column}
+.thumb{height:430px;overflow:hidden;position:relative;background:#000}
+.thumb iframe{width:1400px;height:1560px;border:0;transform:scale(.3);transform-origin:0 0;pointer-events:none;position:absolute;top:0;left:0}
+.body{padding:14px 16px 16px}
+.body h2{margin:0 0 6px;font-size:18px}
+.body ul{margin:6px 0 10px;padding-left:18px;color:#ccc}
+.body a{color:#8ab4ff;font-weight:600}
+</style>
+<script>
+// size iframe scale to card width
+function fit(){document.querySelectorAll('.thumb').forEach(t=>{const f=t.querySelector('iframe');const k=t.clientWidth/1400;f.style.transform=`scale(${k})`;t.style.height=(900*k)+"px"})}addEventListener("DOMContentLoaded",fit);addEventListener("resize",fit);
+</script>
+</head>
+<body>
+<h1>AOSE character sheet — three directions</h1>
+<p class="s">Same character, same information, three takes on "old-school rulebook / zine". Open each full-size; mix-and-match is fair game.</p>
+<div class="row">
+  <div class="card"><div class="thumb"><iframe src="a-module.html"></iframe></div>
+    <div class="body"><h2>A · The Module</h2>
+      <ul><li>Early-80s rulebook &amp; adventure-module trade dress</li><li>Fraunces (Souvenir-ish) + Jost (Futura-ish)</li><li>Map-blue on bright white, graph-paper desk, keyed sections, HP tick-boxes</li><li>Cleanest &amp; most legible; least "messy"</li></ul>
+      <a href="a-module.html">Open full size →</a></div></div>
+  <div class="card"><div class="thumb"><iframe src="b-xerox.html"></iframe></div>
+    <div class="body"><h2>B · Xerox Zine</h2>
+      <ul><li>Photocopied, stapled, cut-and-paste DIY OSR zine</li><li>Anton + Courier Prime + Archivo Narrow + Permanent Marker</li><li>Toner black, one fluoro-pink riso spot, tape, halftone, marker scrawls</li><li>Loudest &amp; most playful; busiest</li></ul>
+      <a href="b-xerox.html">Open full size →</a></div></div>
+  <div class="card"><div class="thumb"><iframe src="c-grimoire.html"></iframe></div>
+    <div class="body"><h2>C · The Grimoire</h2>
+      <ul><li>Woodcut-era printed codex / spellbook</li><li>UnifrakturMaguntia + IM Fell English + Alegreya</li><li>Iron-gall ink &amp; rubric red on vellum, fleurons, manicules, frontispiece</li><li>Most atmospheric; heaviest on flavour text</li></ul>
+      <a href="c-grimoire.html">Open full size →</a></div></div>
+  <div class="card"><div class="thumb"><iframe src="c2-desk.html"></iframe></div>
+    <div class="body"><h2>C2 · Parchment on the Desk</h2>
+      <ul><li>Iteration of C after the 2e CD-ROM builder &amp; the classic fill-in record sheet</li><li>Uncial Antiqua + IM Fell + Alegreya</li><li>Torn, burnt, stained parchment on a candle-lit wooden desk; red gem &amp; wax-seal buttons; vine rails; save circles, to-hit matrix, ribbon banners</li><li>Parchment / goldenrod paper toggle</li></ul>
+      <a href="c2-desk.html">Open full size →</a></div></div>
+  <div class="card"><div class="thumb"><iframe src="c3-pages.html"></iframe></div>
+    <div class="body"><h2>C3 · The Record, in pages</h2>
+      <ul><li>C2 without the sidebar: left of the desk reserved for roll history</li><li>Three tabbed pages: The Record · Possessions · Grimoire</li><li>Every live-sheet action placed on the sheet (popovers, modals, drawers) — click around</li></ul>
+      <a href="c3-pages.html">Open full size →</a></div></div>
+  <div class="card"><div class="thumb"><iframe src="c4-shuffle.html"></iframe></div>
+    <div class="body"><h2>C4 · The Sheaf</h2>
+      <ul><li>Fixed-size sheets (US Letter, landscape), centred and scaled to fit the window: read a sheet whole, change sheets instead of scrolling</li><li>Divider tab on each sheet's edge; choosing one pulls that sheet out of the sheaf and lays it on top (← → too)</li><li>Four sheets: Record · Particulars · Possessions · Grimoire; banners repainted as banderoles</li></ul>
+      <a href="c4-shuffle.html">Open full size →</a></div></div>
+  <div class="card"><div class="thumb"><iframe src="c5-scrolls.html"></iframe></div>
+    <div class="body"><h2>C5 · The Sheaf, scrolling</h2>
+      <ul><li>C4 plus fixed list windows on the sheet that scroll inside, with an inked rail (barbed arrowheads, a lozenge knot) — after the BG2 journal</li><li>Delete is off the sheet</li><li>Phone layout: one leaf per screen that scrolls inside itself, tabs along the bottom edge, swipe to shuffle — open it narrow</li></ul>
+      <a href="c5-scrolls.html">Open full size →</a></div></div>
+</div>
+</body>
+</html>

@@ -1,0 +1,295 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>C · The Grimoire — AOSE glow-up mockup</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=UnifrakturMaguntia&family=IM+Fell+English:ital@0;1&family=IM+Fell+English+SC&family=IM+Fell+DW+Pica+SC&family=Alegreya+Sans+SC:wght@500;700;800&family=Alegreya:wght@500;700&display=swap" rel="stylesheet">
+<style>
+/* Direction C — "The Grimoire": woodcut-era printed codex.
+   UnifrakturMaguntia (blackletter title), IM Fell English (body, real 1670s
+   Fell types), IM Fell SC (rubric heads), Alegreya Sans SC (small UI labels so
+   controls stay legible). Rubric red + iron-gall ink on bright vellum. */
+:root{
+  --ink:#140d07; --ink-2:#3a2c1e; --vellum:#f6efdc; --vellum-2:#ece2c8; --leaf:#fbf6e8;
+  --rubric:#a3160d; --rubric-dk:#7d1009; --gold:#9a7420; --hair:#c9b994; --mute:#5c4c38;
+  --black:'UnifrakturMaguntia',serif; --body:'IM Fell English',Georgia,serif;
+  --sc:'IM Fell English SC',Georgia,serif; --ui:'Alegreya Sans SC',sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{
+  background:#2a1611;
+  background-image:
+    radial-gradient(ellipse at 50% 0,rgba(255,200,140,.10),transparent 60%),
+    repeating-linear-gradient(35deg,rgba(0,0,0,.12) 0 2px,transparent 2px 6px),
+    repeating-linear-gradient(-35deg,rgba(255,255,255,.025) 0 1px,transparent 1px 7px);
+  color:var(--ink); font-family:var(--body); font-size:17px; line-height:1.4;
+}
+.gi{display:inline-block;width:1em;height:1em;background:currentColor;flex:none;
+  mask:var(--i) center/contain no-repeat;mask-mode:luminance}
+.ui{font-family:var(--ui);font-weight:700;letter-spacing:.06em;font-size:13px}
+.num{font-family:'Alegreya',Georgia,serif!important;font-variant-numeric:lining-nums tabular-nums;font-weight:500}
+
+.top{display:flex;align-items:center;gap:24px;padding:12px 36px;color:#ead9b8}
+.top .brand{font-family:var(--black);font-size:30px;color:#f3e3c2;text-decoration:none}
+.top .brand span{color:#e05a4a}
+.top nav{margin-left:auto;display:flex;gap:26px}
+.top nav a{font-family:var(--sc);font-size:18px;color:#ead9b8;text-decoration:none}
+.top nav a.on{color:#fff;border-bottom:2px solid #e05a4a}
+
+.wrap{max-width:1320px;margin:6px auto 60px;padding:0 24px}
+.toolbar{display:flex;gap:10px;margin:0 0 16px}
+.btn{font-family:var(--ui);font-weight:700;letter-spacing:.06em;font-size:14px;background:var(--leaf);color:var(--ink);
+  border:1.5px solid var(--ink);padding:5px 14px;cursor:pointer;box-shadow:inset 0 0 0 3px var(--leaf),inset 0 0 0 4px var(--ink)}
+.btn:hover{background:var(--rubric);color:#fff;box-shadow:inset 0 0 0 3px var(--rubric),inset 0 0 0 4px #fff}
+.btn.r{background:var(--rubric);color:#fff;box-shadow:inset 0 0 0 3px var(--rubric),inset 0 0 0 4px #f6d9b8}
+.toolbar .btn{background:transparent;color:#ead9b8;border-color:#ead9b8;box-shadow:none}
+.toolbar .btn.danger{margin-left:auto;color:#ff8f80;border-color:#ff8f80}
+
+/* the leaf */
+.leaf{background:var(--vellum);
+  background-image:radial-gradient(ellipse at 50% 40%,var(--leaf) 0,var(--vellum) 60%,var(--vellum-2) 100%);
+  padding:22px; box-shadow:0 20px 50px rgba(0,0,0,.6),0 0 0 1px #000;position:relative}
+.frame{border:3px solid var(--ink);outline:1px solid var(--ink);outline-offset:4px;padding:24px 28px 26px;position:relative;margin:6px}
+.frame::before,.frame::after,.frame .c1,.frame .c2{position:absolute;font-size:26px;color:var(--rubric);background:var(--vellum);line-height:1;padding:0 4px}
+.frame::before{content:"❦";top:-17px;left:-15px}
+.frame::after{content:"❦";bottom:-17px;right:-15px;transform:rotate(180deg)}
+.frame .c1{top:-17px;right:-15px;transform:scaleX(-1)} .frame .c2{bottom:-17px;left:-15px;transform:scaleY(-1)}
+
+/* title page */
+.titlepage{display:grid;grid-template-columns:250px 1fr 330px;gap:30px;align-items:center;padding-bottom:20px;border-bottom:3px double var(--ink);margin-bottom:6px}
+.front{border:2px solid var(--ink);padding:5px;background:var(--leaf);transform:rotate(-1deg)}
+.front img{display:block;width:100%;height:190px;object-fit:cover;object-position:50% 50%;filter:grayscale(1) sepia(.55) contrast(1.25)}
+.front figcaption{font-style:italic;font-size:12px;text-align:center;padding-top:4px;color:var(--mute)}
+.tt{text-align:center}
+.tt .pre{font-family:var(--sc);font-size:16px;letter-spacing:.14em;color:var(--rubric)}
+.tt h1{font-family:var(--black);font-weight:400;font-size:104px;line-height:.95;margin:6px 0 4px}
+.tt h1 .cap{color:var(--rubric);font-size:128px}
+.tt .sub{font-size:20px;font-style:italic}
+.tt .sub b{font-style:normal;font-family:var(--sc);font-weight:400;font-size:21px}
+.orn{font-size:22px;color:var(--rubric);letter-spacing:.6em;margin:6px 0 0}
+.xp{border:1.5px solid var(--ink);padding:12px 14px;background:var(--leaf)}
+.xp .h{display:flex;justify-content:space-between;align-items:baseline}
+.xp .h b{font-family:var(--sc);font-weight:400;font-size:19px}
+.xp .v{font-size:32px;font-family:var(--sc)}
+.xp .v small{font-size:16px;color:var(--mute);font-style:italic;font-family:var(--body)}
+.candle{display:flex;gap:3px;margin:8px 0}
+.candle i{flex:1;height:10px;border:1px solid var(--ink)}
+.candle i.f{background:var(--rubric);border-color:var(--rubric)}
+.xp .acts{display:flex;gap:8px;margin-top:10px}
+
+/* vitals band */
+.vitals{display:grid;grid-template-columns:1.1fr 1fr 1fr 1fr 1.6fr;border-bottom:3px double var(--ink);margin-bottom:22px}
+.v{padding:14px 16px;border-right:1px solid var(--ink);text-align:center}
+.v:last-child{border-right:0}
+.v .ui{display:flex;justify-content:center;align-items:center;gap:6px;color:var(--rubric)}
+.v .ui .gi{font-size:18px}
+.big{font-family:var(--sc);font-size:54px;line-height:1}
+.big small{font-size:24px;color:var(--mute)}
+.v .s{font-style:italic;font-size:14px;color:var(--mute)}
+.heraldic{width:78px;height:90px;margin:4px auto 0;background:var(--ink);color:var(--vellum);display:grid;place-items:center;padding-bottom:14px;
+  clip-path:path('M0 0 H78 V44 C78 70 56 82 39 90 C22 82 0 70 0 44 Z');font-family:var(--sc);font-size:40px}
+.drops{display:flex;justify-content:center;gap:6px;margin-top:4px}
+.drops .gi{font-size:22px;color:var(--rubric)}
+.mv{display:flex;justify-content:space-around;margin-top:4px}
+.mv b{display:block;font-family:var(--sc);font-weight:400;font-size:32px;line-height:1}
+.mv span{font-style:italic;font-size:13px;color:var(--mute)}
+
+/* chapters */
+.cols{display:grid;grid-template-columns:330px 1fr 1fr;gap:34px}
+.cols > div + div{border-left:1px solid var(--hair);padding-left:34px}
+.chap{margin-bottom:24px}
+.chap h2{font-family:var(--sc);font-weight:400;font-size:23px;white-space:nowrap;color:var(--rubric);margin:0 0 4px;display:flex;align-items:baseline;gap:10px;letter-spacing:.04em}
+.chap h2::before{content:"¶";color:var(--ink);font-family:var(--body)}
+.chap h2 .tools{margin-left:auto;display:flex;gap:6px}
+.chap h2 .tools .btn{font-size:12px;padding:2px 10px}
+.chap .hr{height:6px;border-top:2px solid var(--ink);border-bottom:1px solid var(--ink);margin-bottom:12px}
+
+.abil{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.ab{text-align:center;border:1.5px solid var(--ink);padding:6px 4px 8px;background:var(--leaf);position:relative}
+.ab .k{font-family:var(--sc);font-size:15px;letter-spacing:.1em;color:var(--rubric)}
+.ab .s{font-family:var(--sc);font-size:40px;line-height:1}
+.ab .m{font-family:var(--ui);font-size:13px;font-weight:800;display:inline-block;border-top:1px solid var(--ink);padding-top:2px;min-width:40px}
+.ab .m.neg{color:var(--rubric)}
+
+.saves{width:100%;border-collapse:collapse}
+.saves td{padding:5px 2px;border-bottom:1px dotted var(--ink-2)}
+.saves .ic{width:28px;color:var(--rubric)} .saves .ic .gi{font-size:20px;vertical-align:middle}
+.saves .t{text-align:right;font-family:var(--sc);font-size:26px;width:60px}
+.saves .alt{font-style:italic;font-size:14px;color:var(--mute)}
+.dag{color:var(--rubric)}
+
+.feats{columns:2;column-gap:24px;margin:0;padding:0;list-style:none;font-size:16px}
+.feats li{break-inside:avoid;padding:2px 0 2px 22px;position:relative;cursor:pointer}
+.feats li::before{content:"☞";position:absolute;left:0;top:1px;color:var(--rubric);font-family:serif}
+.feats li .init{color:var(--rubric);font-family:var(--sc);font-size:20px;line-height:1}
+.feats li em{display:block;color:var(--mute);font-size:13px;line-height:1.1;margin-bottom:3px}
+.feats li:hover{color:var(--rubric)}
+
+.dropcap::first-letter{float:left;font-family:var(--sc);font-size:58px;line-height:.85;color:var(--leaf);background:var(--rubric);padding:6px 8px 2px;margin:4px 8px 0 0;border:3px double var(--leaf);outline:1.5px solid var(--rubric)}
+.lead{font-size:16px;margin:0 0 12px;text-align:justify;hyphens:auto}
+
+.spells{list-style:none;margin:0;padding:0}
+.spells .lv{display:flex;justify-content:space-between;font-family:var(--sc);font-size:18px;border-bottom:1px solid var(--ink);padding-bottom:2px;margin-bottom:4px}
+.spells .lv span{font-family:var(--ui);font-size:13px;color:var(--rubric);font-weight:700}
+.spells li.sp{display:grid;grid-template-columns:26px 1fr auto;align-items:baseline;gap:6px;padding:4px 0;border-bottom:1px dotted var(--hair)}
+.seal{width:16px;height:16px;border-radius:50%;border:1.5px solid var(--rubric);display:inline-block;transform:translateY(2px)}
+.seal.on{background:var(--rubric);box-shadow:inset 0 0 0 2px var(--leaf)}
+.spells .nm{font-size:19px}
+.spells .src{font-style:italic;color:var(--mute);font-size:14px}
+.tag{font-family:var(--ui);font-weight:700;font-size:12px;color:var(--ink-2);border-bottom:1px solid currentColor}
+.tag.r{color:var(--rubric)}
+
+.ledger{width:100%;border-collapse:collapse}
+.ledger th{font-family:var(--ui);font-size:12px;font-weight:800;text-align:left;border-bottom:2px solid var(--ink);padding:2px}
+.ledger td{padding:5px 2px;border-bottom:1px solid var(--hair);background:repeating-linear-gradient(transparent 0 100%)}
+.ledger .ic{width:26px;color:var(--ink-2)} .ledger .ic .gi{font-size:18px;vertical-align:middle}
+.ledger .w{text-align:right;font-family:var(--sc);font-size:16px}
+.purse{display:flex;gap:16px;margin-top:10px;align-items:center}
+.purse span{display:flex;align-items:center;gap:6px;font-family:var(--sc);font-size:24px}
+.purse .gi{font-size:22px;color:var(--gold)}
+.burden{margin-top:10px;font-style:italic;font-size:14px;color:var(--mute)}
+.burden .line{height:8px;border:1px solid var(--ink);margin:4px 0;position:relative}
+.burden .line i{position:absolute;inset:0 auto 0 0;width:12.7%;background:var(--ink)}
+.burden .line b{position:absolute;left:25%;top:-4px;bottom:-4px;width:2px;background:var(--rubric)}
+
+.marg{font-style:italic;font-size:15px}
+.marg b{font-family:var(--sc);font-style:normal;font-weight:400;color:var(--rubric)}
+
+.colophon{text-align:center;font-style:italic;font-size:14px;color:var(--ink-2);padding-top:12px;border-top:3px double var(--ink);margin-top:6px}
+.colophon b{font-family:var(--sc);font-style:normal;font-weight:400;color:var(--rubric)}
+.credit{max-width:1320px;margin:-40px auto 30px;padding:0 24px;font-size:12px;color:#b39d7b;font-style:italic}
+</style>
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="#">Aose <span>✠</span></a>
+  <span style="font-style:italic;color:#c8b392">a book of adventurers, kept faithfully</span>
+  <nav><a class="on" href="#">Characters</a><a href="#">Campaigns</a><a href="#">Settings</a></nav>
+</header>
+
+<div class="wrap">
+  <div class="toolbar">
+    <button class="btn">← Roster</button><button class="btn">Print / PDF</button><button class="btn">Share</button><button class="btn danger">Delete</button>
+  </div>
+
+  <article class="leaf"><div class="frame"><span class="c1">❦</span><span class="c2">❦</span>
+    <header class="titlepage">
+      <figure class="front" style="margin:0">
+        <img alt="Flammarion engraving, public domain" src="https://commons.wikimedia.org/wiki/Special:FilePath/Flammarion.jpg?width=600">
+        <figcaption>Frontispiece</figcaption>
+      </figure>
+      <div class="tt">
+        <div class="pre">Here beginneth the Record of</div>
+        <h1><span class="cap">F</span>id the Hooved</h1>
+        <div class="sub">a <b>Tiefling</b>, <b>Magic-User</b> of the First Level, of <b>Neutral</b> disposition</div>
+        <div class="orn">❧ ✠ ☙</div>
+      </div>
+      <div class="xp">
+        <div class="h"><b>Experience</b><span class="ui" style="color:var(--rubric)">+10% prime req.</span></div>
+        <div class="v num">350 <small>of 2,500 for the 2nd level</small></div>
+        <div class="candle"><i class="f"></i><i class="f"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+        <div class="acts"><button class="btn r">Grant XP</button><button class="btn">Energy drain</button></div>
+      </div>
+    </header>
+
+    <div class="vitals">
+      <div class="v"><span class="ui"><i class="gi" style="--i:url(https://cdn.jsdelivr.net/gh/game-icons/icons@master/lorc/heart-organ.svg)"></i>Hit points</span>
+        <div class="big num">3<small> of 3</small></div>
+        <div class="drops"><i class="gi" style="--i:url(https://cdn.jsdelivr.net/gh/game-icons/icons@master/lorc/candlebright.svg)"></i><i class="gi" style="--i:url(https://cdn.jsdelivr.net/gh/game-icons/icons@master/lorc/candlebright.svg)"></i><i class="gi" style="--i:url(https://cdn.jsdelivr.net/gh/game-icons/icons@master/lorc/candlebright.svg)"></i></div></div>
+      <div class="v"><span class="ui"><i class="gi" style="--i:url(https://cdn.jsdelivr.net/gh/game-icons/icons@master/lorc/checked-shield.svg)"></i>Armour class</span>
+        <div class="heraldic num">11</div><div class="s">unarmoured</div></div>
+      <div class="v"><span class="ui"><i class="gi" style="--i:url(https://cdn.jsdelivr.net/gh/game-icons/icons@master/lorc/broadsword.svg)"></i>Attack</span>
+        <div class="big num">+0</div><div class="s">THAC0 19</div></div>
+      <div class="v"><span class="ui"><i class="gi" style="--i:url(https://cdn.jsdelivr.net/gh/game-icons/icons@master/delapouite/dice-twenty-faces-twenty.svg)"></i>Initiative</span>
+        <div class="big num">+1</div><div class="s">by dexterity</div></div>
+      <div class="v"><span class="ui"><i class="gi" style="--i:url(https://cdn.jsdelivr.net/gh/game-icons/icons@master/lorc/boot-prints.svg)"></i>Movement</span>
+        <div class="mv"><div><b class="num">120′</b><span>per turn</span></div><div><b class="num">40′</b><span>per round</span></div><div><b class="num">24</b><span>miles a day</span></div></div></div>
+    </div>
+
+    <div class="cols">
+      <div>
+        <section class="chap"><h2>Of Abilities</h2><div class="hr"></div>
+          <div class="abil">
+            <div class="ab"><div class="k">Str</div><div class="s num">10</div><span class="m">±0</span></div>
+            <div class="ab"><div class="k">Int</div><div class="s num">18</div><span class="m">+3 lang</span></div>
+            <div class="ab"><div class="k">Wis</div><div class="s num">6</div><span class="m neg">−1</span></div>
+            <div class="ab"><div class="k">Dex</div><div class="s num">14</div><span class="m">+1</span></div>
+            <div class="ab"><div class="k">Con</div><div class="s num">8</div><span class="m neg">−1</span></div>
+            <div class="ab"><div class="k">Cha</div><div class="s num">7</div><span class="m neg">−1</span></div>
+          </div>
+        </section>
+        <section class="chap"><h2>Of Saving Throws</h2><div class="hr"></div>
+          <table class="saves">
+            <tr><td class="ic"><i class="gi" style="--i:url(https://cdn.jsdelivr.net/gh/game-icons/icons@master/lorc/skull-crossed-bones.svg)"></i></td><td>Death or Poison <span class="dag">†</span></td><td class="t num">13</td></tr>
+            <tr><td class="ic"><i class="gi" style="--i:url(https://cdn.jsdelivr.net/gh/game-icons/icons@master/lorc/fairy-wand.svg)"></i></td><td>Magic Wands <span class="alt">— 14 vs. magic</span></td><td class="t num">15</td></tr>
+            <tr><td class="ic"><i class="gi" style="--i:url(https://cdn.jsdelivr.net/gh/game-icons/icons@master/lorc/rune-stone.svg)"></i></td><td>Paralysis or Petrification <span class="dag">†</span></td><td class="t num">13</td></tr>
+            <tr><td class="ic"><i class="gi" style="--i:url(https://cdn.jsdelivr.net/gh/game-icons/icons@master/lorc/dragon-head.svg)"></i></td><td>Breath Attacks</td><td class="t num">16</td></tr>
+            <tr><td class="ic"><i class="gi" style="--i:url(https://cdn.jsdelivr.net/gh/game-icons/icons@master/lorc/crystal-ball.svg)"></i></td><td>Spells, Rods &amp; Staves <span class="alt">— 15</span></td><td class="t num">16</td></tr>
+          </table>
+          <p class="marg" style="margin:8px 0 0"><span class="dag">†</span> a conditional bonus applies; touch the line to read it.</p>
+        </section>
+      </div>
+
+      <div>
+        <section class="chap"><h2>Of Gifts &amp; Curses</h2><div class="hr"></div>
+          <p class="lead dropcap">Born of an infernal line, Fid bears the marks of it: cloven hooves, eyes that see in darkness, and a voice that may be thrown. Touch any gift to read it in full.</p>
+          <ul class="feats">
+            <li><span class="init">A</span>bility Modifiers <em>tiefling</em></li>
+            <li><span class="init">H</span>oly Water Vulnerability <em>tiefling</em></li>
+            <li><span class="init">I</span>nfravision <em>tiefling</em></li>
+            <li><span class="init">V</span>entriloquism <em>tiefling</em></li>
+            <li><span class="init">D</span>etect Magic <em>tiefling</em></li>
+            <li><span class="init">D</span>ark Eyes <em>tiefling</em></li>
+            <li><span class="init">H</span>ooves <em>tiefling</em></li>
+            <li><span class="init">A</span>rcane Magic <em>magic-user</em></li>
+            <li><span class="init">C</span>ombat <em>magic-user</em></li>
+            <li><span class="init">S</span>taves <em>optional rule</em></li>
+          </ul>
+        </section>
+        <section class="chap"><h2>Liber Arcanum<span class="tools"><button class="btn">Memorise</button><button class="btn">Manage</button></span></h2><div class="hr"></div>
+          <ul class="spells">
+            <li class="lv">The First Circle <span>0 of 1 memorised</span></li>
+            <li class="sp"><span class="seal"></span><span><span class="nm">Charm Person</span> <span class="src">magic-user</span></span><span class="tag">known</span></li>
+            <li class="sp"><span class="seal on"></span><span><span class="nm">Detect Magic</span> <span class="src">tiefling, once a day</span></span><span class="tag r">innate</span></li>
+            <li class="sp"><span class="seal"></span><span><span class="nm">Light</span> <span class="src">magic-user</span></span><span class="tag">known</span></li>
+            <li class="sp"><span class="seal"></span><span><span class="nm">Read Magic</span> <span class="src">magic-user</span></span><span class="tag">known</span></li>
+            <li class="sp"><span class="seal"></span><span><span class="nm">Sleep</span> <span class="src">magic-user</span></span><span class="tag">known</span></li>
+            <li class="sp"><span class="seal on"></span><span><span class="nm">Ventriloquism</span> <span class="src">tiefling, once a day</span></span><span class="tag r">innate</span></li>
+          </ul>
+        </section>
+      </div>
+
+      <div>
+        <section class="chap"><h2>Of Goods<span class="tools"><button class="btn">Shop</button><button class="btn">Manage</button></span></h2><div class="hr"></div>
+          <table class="ledger">
+            <tr><th></th><th>Item</th><th style="text-align:right">Wt.</th></tr>
+            <tr><td class="ic"><i class="gi" style="--i:url(https://cdn.jsdelivr.net/gh/game-icons/icons@master/lorc/wizard-staff.svg)"></i></td><td>Staff <span class="tag r">in hand</span></td><td class="w num">40</td></tr>
+            <tr><td class="ic"><i class="gi" style="--i:url(https://cdn.jsdelivr.net/gh/game-icons/icons@master/lorc/lantern-flame.svg)"></i></td><td>Lantern, Bullseye</td><td class="w num">30</td></tr>
+            <tr><td class="ic"><i class="gi" style="--i:url(https://cdn.jsdelivr.net/gh/game-icons/icons@master/delapouite/backpack.svg)"></i></td><td>Iron Rations, seven days</td><td class="w">—</td></tr>
+            <tr><td class="ic"><i class="gi" style="--i:url(https://cdn.jsdelivr.net/gh/game-icons/icons@master/lorc/evil-book.svg)"></i></td><td><i>Spell book</i>, six spells</td><td class="w num">50</td></tr>
+          </table>
+          <div class="purse">
+            <span><i class="gi" style="--i:url(https://cdn.jsdelivr.net/gh/game-icons/icons@master/delapouite/two-coins.svg)"></i><b class="num" style="font-weight:400">83</b> <i style="font-size:15px">gold</i></span>
+            <span><i class="gi" style="--i:url(https://cdn.jsdelivr.net/gh/game-icons/icons@master/delapouite/two-coins.svg);color:#7d7a72"></i><b class="num" style="font-weight:400">12</b> <i style="font-size:15px">silver</i></span>
+          </div>
+          <div class="burden">Burden: 203 coins’ weight — unencumbered
+            <div class="line"><i></i><b title="400 cn"></b></div>
+          </div>
+        </section>
+        <section class="chap"><h2>Marginalia</h2><div class="hr"></div>
+          <p class="marg"><b>Tongues.</b> Common, Neutral, Dragon, Elvish, Goblin; lettered.</p>
+          <p class="marg"><b>Trade.</b> Brewer.</p>
+          <p class="marg"><b>Company.</b> None yet sworn; three may be hired. <a href="#" style="color:var(--rubric)">Hire a retainer ☞</a></p>
+        </section>
+      </div>
+    </div>
+    <div class="colophon"><b>Rules observed:</b> ascending armour class · secondary skills · rerolling 1s &amp; 2s · no demihuman limits · variable weapon damage</div>
+  </div></article>
+</div>
+<p class="credit">Mockup · Fonts: UnifrakturMaguntia, IM Fell English (Igino Marini), Alegreya Sans SC (SIL OFL) · Icons: game-icons.net (CC BY 3.0) · Frontispiece: the Flammarion engraving, 1888 (public domain)</p>
+</body>
+</html>
