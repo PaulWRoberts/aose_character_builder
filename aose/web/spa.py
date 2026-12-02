@@ -30,7 +30,10 @@ from starlette.responses import HTMLResponse, JSONResponse, Response
 SPA_HEADER = "x-aose-spa"
 APP_DIR = Path(__file__).parent / "static" / "app"
 
-_STYLESHEETS = ("/static/sheet.css", "/static/wizard_cards.css", "/static/campaigns.css")
+_STYLESHEETS = (
+    "/static/sheet.css", "/static/wizard_cards.css", "/static/campaigns.css",
+    "/static/sheaf/tokens.css", "/static/sheaf/chrome.css", "/static/sheaf/parts.css",
+)
 
 _NOT_BUILT = (
     '<main class="page"><section class="panel"><h1>Front end not built</h1>'

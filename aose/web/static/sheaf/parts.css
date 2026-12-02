@@ -1,0 +1,72 @@
+/* ============================================================
+   The Sheaf — primitives used by every sheet and page.
+   Values from docs/redesign/glowup/c5-scrolls.html.
+   ============================================================ */
+
+/* parchment: stains, a coffee ring, fibres, a burnt edge.
+   Lay it on a .lay wrapper so the drop-shadow survives the torn clip-path. */
+.lay{filter:drop-shadow(0 14px 16px rgba(0,0,0,.55)) drop-shadow(0 2px 3px rgba(0,0,0,.5))}
+.parch{position:relative;background-color:var(--paper);
+  background-image:
+    radial-gradient(ellipse 220px 160px at 78% 22%,var(--stain),transparent 70%),
+    radial-gradient(ellipse 140px 110px at 18% 82%,var(--stain),transparent 70%),
+    radial-gradient(circle 70px at 64% 71%,transparent 62px,rgba(120,72,20,.12) 64px,transparent 68px),
+    radial-gradient(ellipse at 45% 40%,var(--paper-hi),transparent 70%),
+    repeating-linear-gradient(83deg,rgba(90,60,20,.035) 0 1px,transparent 1px 5px),
+    repeating-linear-gradient(-7deg,rgba(255,255,255,.05) 0 2px,transparent 2px 9px);
+  box-shadow:inset 0 0 50px 6px var(--burn),inset 0 0 12px 2px rgba(60,30,5,.45)}
+
+/* type helpers */
+.num{font-family:var(--num);font-variant-numeric:lining-nums tabular-nums}
+.uc{font-family:var(--unc)}
+.cap{font-family:var(--cap);font-weight:700;font-size:10.5px;letter-spacing:.09em;color:var(--mute);text-transform:uppercase}
+.dag{color:var(--rubric)}
+
+/* ink fields: a small-caps label over a ruled line */
+.f{display:flex;align-items:baseline;gap:8px}
+.f .k{font-family:var(--sc);font-size:15px;letter-spacing:.06em;white-space:nowrap}
+.f .v{flex:1;border-bottom:1.5px solid var(--rule);font-size:18px;padding:0 4px 1px;min-height:24px}
+
+/* game-icons as ink: <i class="gi" style="--i:url(/static/icons/backpack.svg)"> */
+.gi{display:inline-block;width:1em;height:1em;background:currentColor;flex:none;
+  -webkit-mask:var(--i) center/contain no-repeat;mask:var(--i) center/contain no-repeat;mask-mode:luminance}
+
+/* painted banderole — the banner is drawn on the page, not stuck to it */
+.ribbon{display:inline-block;white-space:nowrap;height:46px;line-height:32px;padding:3px 8px 11px;border-style:solid;border-width:0 46px;
+  border-image:url('/static/img/banderole.svg') 0 64 fill / 0 46px stretch;
+  color:#f7e7c4;font-family:var(--unc);font-size:21px;text-shadow:0 1px 0 rgba(70,8,4,.75),0 0 1px rgba(70,8,4,.5);margin:0 0 4px -10px}
+
+/* red gem (inside a .gbtn or a corner action) and wax seal */
+.gem{width:26px;height:18px;flex:none;border-radius:2px;position:relative;background:linear-gradient(#2a0c06,#120402);box-shadow:0 1px 2px rgba(0,0,0,.5)}
+.gem::after{content:"";position:absolute;inset:3px;border-radius:1px;background:radial-gradient(ellipse at 40% 35%,#ff9a86 0,#e1281a 22%,#8c0e07 62%,#3d0402 100%);box-shadow:inset 0 0 3px rgba(0,0,0,.6)}
+.gbtn:hover .gem::after,.mini:hover .gem::after{background:radial-gradient(ellipse at 40% 35%,#fff0d0 0,#ff5a3c 25%,#b5140a 62%,#4d0503 100%);box-shadow:0 0 8px #ff5a3c}
+.seal{width:26px;height:26px;border-radius:50%;flex:none;background:radial-gradient(circle at 36% 32%,#e8584a 0,#b3180f 38%,#6d0a05 78%,#3c0402 100%);box-shadow:0 2px 3px rgba(0,0,0,.45),inset 0 -2px 3px rgba(0,0,0,.4)}
+
+/* vine rails drawn along a sheet's left, top and bottom edges */
+.rail{position:absolute;pointer-events:none}
+.rail.l{left:22px;top:44px;bottom:44px;width:24px;background:url('/static/img/rail-v.svg') center top/24px 72px repeat-y}
+.rail.t,.rail.b{left:60px;right:60px;height:24px;background:url('/static/img/rail-h.svg') left center/72px 24px repeat-x}
+.rail.t{top:12px} .rail.b{bottom:8px}
+
+/* fixed list areas that scroll inside, with an inked rail (BG2 journal) */
+.sa{position:relative;min-height:0}
+.scroller{position:absolute;inset:0 28px 0 0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;display:flex;flex-direction:column}
+.scroller::-webkit-scrollbar{display:none}
+.sa.below .scroller{-webkit-mask-image:linear-gradient(#000 calc(100% - 30px),transparent);mask-image:linear-gradient(#000 calc(100% - 30px),transparent)}
+.sa.above .scroller{-webkit-mask-image:linear-gradient(transparent,#000 24px);mask-image:linear-gradient(transparent,#000 24px)}
+.sa.above.below .scroller{-webkit-mask-image:linear-gradient(transparent,#000 24px,#000 calc(100% - 30px),transparent);mask-image:linear-gradient(transparent,#000 24px,#000 calc(100% - 30px),transparent)}
+.qbar{position:absolute;top:0;bottom:0;right:2px;width:22px;display:none;flex-direction:column;align-items:center;z-index:2}
+.qbar.on{display:flex}
+.qa{width:20px;height:24px;border:0;padding:0;background:var(--arrow) center/contain no-repeat;cursor:pointer;flex:none}
+.qa.dn{transform:scaleY(-1)}
+.qa:hover{filter:drop-shadow(0 0 3px rgba(163,22,13,.7))}
+.qt{position:relative;flex:1;width:100%;margin:1px 0;cursor:pointer;
+  background:linear-gradient(var(--ink-2),var(--ink-2)) 8px 0/1.3px 100% no-repeat,linear-gradient(var(--ink-2),var(--ink-2)) 12.7px 0/1.3px 100% no-repeat,
+    repeating-linear-gradient(transparent 0 14px,var(--ink-2) 14px 15.3px) 7px 0/7px 100% no-repeat}
+.qk{position:absolute;left:0;width:22px;height:32px;background:var(--knot) center/contain no-repeat;cursor:grab;touch-action:none;filter:drop-shadow(0 1px 0 rgba(255,245,220,.6))}
+.qk:active{cursor:grabbing}
+
+/* ── overlays: one surface at a time (contract: lib/overlay.svelte.js).
+      A closed overlay must never catch a click, whatever its opacity. ── */
+.overlay{pointer-events:none}
+.overlay.on{pointer-events:auto}
