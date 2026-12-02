@@ -840,6 +840,21 @@ Illusionist/Magic-user/Thief). New languages: `hephaestan`, `language_of_wolves`
   After a successful submit a modal/popover closes (as the reload did) but a
   **drawer stays open** at the same tab and scroll; a redirect fragment
   (`#modal-levelup-fighter` after a level-up roll) reopens that overlay.
+  `Overlay.svelte` wraps its content in `<div class="ov-card parch">`, torn by a
+  clip-path seeded from the overlay id; the outer element keeps every class/id the
+  controller reads. Closed overlays are `pointer-events:none`.
+- **Look: the Sheaf** (mid-transition, spec `2026-12-02-sheaf-ux-glowup-design`) —
+  `aose/web/static/sheaf/{tokens,chrome,parts}.css` load after the old zine sheets in
+  both shells (`spa._STYLESHEETS`, `base.html`). `tokens.css` re-points the old zine
+  tokens (`--sheet`, `--stamp`, `--display`, …) to sheaf values, so pages not yet
+  redesigned still read as parchment; stage 7 drops the aliases with the zine CSS.
+  Both shells render the brass `.plaque` (phone ☰ `details.menu`), a `.page-lay`
+  holding a backing `.page-paper` parchment layer behind an unstyled `main.page`
+  (never put filter/clip-path/z-index on main or its wrapper — overlays are fixed
+  inside it), and the `.credits` footer. Deterministic helpers (`seedFrom`,
+  `tornPolygon`, `lean`, `railState`) live in `frontend/src/lib/sheaf.js`, unit-tested
+  by `node --test` via `tests/test_frontend_unit.py`. Fonts/icons/images are
+  self-hosted; credits in `aose/web/static/CREDITS.md`.
 - **Test-time SSR** (`aose/web/ssr.py`, `frontend/ssr-server.mjs`) — with
   `AOSE_SSR=1` (set by `tests/conftest.py`) one long-lived Node process renders
   each payload into the shell, so HTML assertions check the real components.

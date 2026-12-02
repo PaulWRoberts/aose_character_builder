@@ -8,6 +8,7 @@ For the living architecture (how the subsystems fit together *now*), see
 
 | Date | Feature | Branch | Spec/Plan slug |
 |---|---|---|---|
+| 2026-12-02 | Sheaf stage 1: foundations — candle-lit desk, brass plaque, parchment page, self-hosted fonts/icons, torn-parchment overlays with wax-seal close, old tokens aliased | sheaf-ux-glowup | specs/2026-12-02-sheaf-ux-glowup-design, plans/2026-12-02-sheaf-stage-1-foundations |
 | 2026-12-01 | Svelte 5 front end for the whole site: same URLs with JSON/shell negotiation, fetch-driven forms and navigation with no page reloads, drawers that stay open across actions, test-time Node SSR, Docker Node build stage; Jinja kept only for print/share/login | svelte-frontend | specs/2026-12-01-svelte-frontend-design.md |
 | 2026-10-22 | Fix hosted Google sign-in dependency: install google-auth's requests transport in the production image | main | — |
 | 2026-10-22 | Hosted campaigns: GM-owned rules with grandfathering, campaign-bound character creation, private sharing, referee HP, atomic party awards/receipts/reversal, SQLite storage and consistent backups | codex/demonic-grimoire | specs/2026-10-20-campaign-management-design.md · plans/2026-10-21-campaign-management.md |

@@ -1,5 +1,9 @@
 # AOSE Character Builder — UI Style Guide
 
+> **Transition in progress:** the Sheaf design (spec 2026-12-02) replaces this guide;
+> new UI uses `aose/web/static/sheaf/*` and the reference
+> `docs/redesign/glowup/c5-scrolls.html`. Invariants in §6 still bind.
+
 > For any session adding or changing UI. The **character sheet** uses the
 > **OSR-zine** design system documented here. Read this before touching
 > `frontend/src/pages/Sheet.svelte` (+ `pages/sheet/*`),
