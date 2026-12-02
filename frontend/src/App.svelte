@@ -35,7 +35,7 @@
     {/snippet}
     {@render links()}
     <details class="menu" bind:this={menu}>
-      <summary aria-label="Menu">☰</summary>
+      <summary aria-label="Menu"><span class="burger" aria-hidden="true"></span></summary>
       <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
       <div class="menu-list parch" onclick={() => (menu.open = false)}>{@render links()}</div>
     </details>

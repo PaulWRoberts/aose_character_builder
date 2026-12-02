@@ -22,7 +22,8 @@ body{
 @media (prefers-reduced-motion:reduce){ .glow{animation:none} }
 
 /* ── the brass plaque (replaces the old topbar) ───────────── */
-.plaque{position:relative;z-index:1;display:flex;align-items:center;gap:22px;max-width:1200px;margin:0 auto;padding:14px 28px 4px}
+/* z-index 30: above page content (its ☰ menu must cover the sheet), below scrim 40 and overlays 50 */
+.plaque{position:relative;z-index:30;display:flex;align-items:center;gap:22px;max-width:1200px;margin:0 auto;padding:14px 28px 4px}
 .brass{background:linear-gradient(180deg,#f1d98f,#c9a24a 45%,#8d6a22 100%);color:#3a2706;font-family:var(--unc);font-size:20px;padding:5px 22px;border-radius:3px;
   box-shadow:inset 0 1px 0 rgba(255,255,255,.6),inset 0 -2px 3px rgba(0,0,0,.35),0 3px 6px rgba(0,0,0,.6);
   text-shadow:0 1px 0 rgba(255,240,200,.6);position:relative;text-decoration:none;white-space:nowrap}
@@ -38,7 +39,9 @@ body{
 .plaque .menu{display:none;position:relative}
 .plaque .menu summary{list-style:none;cursor:pointer;color:#ead2a0;font-size:22px;line-height:1;text-shadow:0 2px 3px #000;padding:2px 4px}
 .plaque .menu summary::-webkit-details-marker{display:none}
-.menu-list{position:absolute;right:0;top:calc(100% + 8px);z-index:30;min-width:200px;max-width:calc(100vw - 24px);display:flex;flex-direction:column;gap:10px;padding:14px 18px;
+.burger{display:inline-block;width:22px;height:16px;vertical-align:middle;filter:drop-shadow(0 2px 2px #000);
+  background:linear-gradient(#ead2a0 0 0) top/100% 2.5px no-repeat,linear-gradient(#ead2a0 0 0) center/100% 2.5px no-repeat,linear-gradient(#ead2a0 0 0) bottom/100% 2.5px no-repeat}
+.plaque .menu-list{position:absolute;right:0;top:calc(100% + 8px);z-index:30;min-width:200px;max-width:calc(100vw - 24px);display:flex;flex-direction:column;gap:10px;padding:14px 18px;
   filter:drop-shadow(0 8px 10px rgba(0,0,0,.55))}
 .plaque .menu-list a{color:var(--ink);text-shadow:none;font-size:17px}
 .plaque .menu-list a.on{color:var(--rubric-dk);border-bottom:0}
@@ -82,8 +85,14 @@ input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px soli
   .plaque nav > a:not(.on){display:none}
   .plaque .menu{display:block}
   .page-lay{margin:6px 8px 0}
-  main.page{padding:24px}
+  /* the old layouts can be wider than a phone: scroll them on the parchment, never onto the desk */
+  main.page{padding:24px;overflow-x:auto}
   .credits{font-size:11px;padding:0 14px}
+}
+
+@media (max-width:380px){
+  .brass{font-size:11px;padding:4px 12px}
+  .plaque nav > a{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 }
 
 @media print{

@@ -24,6 +24,16 @@
 @font-face { font-family:'Alegreya Sans SC'; font-style:normal; font-weight:800; font-display:swap;
   src:url('/static/fonts/alegreya-sans-sc-800.woff2') format('woff2'); }
 
+/* IM Fell has only old-style figures ("11" reads as "II") and no ′ or −. Pages still set
+   numbers in the body face, so those code points come from Alegreya under the IM Fell
+   name; declared after the IM Fell faces, so they win for these code points. */
+@font-face { font-family:'IM Fell English'; font-style:normal; font-weight:400; font-display:swap;
+  src:url('/static/fonts/alegreya-variable.woff2') format('woff2');
+  unicode-range:U+0030-0039, U+2032, U+2212; }
+@font-face { font-family:'IM Fell English'; font-style:italic; font-weight:400; font-display:swap;
+  src:url('/static/fonts/alegreya-variable.woff2') format('woff2');
+  unicode-range:U+0030-0039, U+2032, U+2212; }
+
 :root{
   /* ink & paper */
   --ink:#1b1009; --ink-2:#3f2a18; --mute:#5e4428; --rule:#2a1a0e;

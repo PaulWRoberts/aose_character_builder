@@ -155,3 +155,51 @@ def test_phone_overlays_go_full_screen():
     css = _css().replace(" ", "").replace("\n", "")
     phone = css.split("@media(max-width:900px)")[1:]
     assert any(re.search(r"\.overlay\.modal[^{]*\{[^}]*inset:0", p) for p in phone)
+
+
+# ── Final-review fixes ──────────────────────────────────────────────────────
+
+def test_digits_prime_and_minus_in_body_text_come_from_alegreya():
+    # IM Fell has old-style figures only, and no ′ or −; the old sheet sets numbers in
+    # the body face, so remap those code points to Alegreya under the IM Fell name.
+    css = _css().replace(" ", "").replace("\n", "")
+    faces = re.findall(r"@font-face\{([^}]*)\}", css)
+    remaps = [f for f in faces if "font-family:'IMFellEnglish'" in f and "alegreya-variable.woff2" in f]
+    assert {("font-style:italic" in f) for f in remaps} == {True, False}
+    for f in remaps:
+        assert "unicode-range:" in f
+        rng = f.split("unicode-range:")[1].split(";")[0].upper()
+        for needed in ("U+0030-0039", "U+2032", "U+2212"):
+            assert needed in rng, (needed, rng)
+
+
+def test_phone_page_scrolls_sideways_on_the_parchment_not_onto_the_desk():
+    css = _css().replace(" ", "").replace("\n", "")
+    phone = "".join(css.split("@media(max-width:900px)")[1:])
+    assert re.search(r"main\.page\{[^}]*overflow-x:auto", phone)
+
+
+def test_plaque_menu_stacks_above_page_content_but_below_overlays():
+    css = _css().replace(" ", "")
+    z = int(re.search(r"\.plaque\{[^}]*z-index:(\d+)", css).group(1))
+    assert 10 <= z < 40  # scrim is 40, overlays 50
+
+
+def test_menu_icon_is_drawn_not_a_fallback_glyph(client, tmp_path):
+    for html in (client.get("/settings").text, _auth_client(tmp_path).get("/login").text):
+        assert "☰" not in html
+        assert '<span class="burger"' in html
+
+
+def test_plaque_fits_the_narrowest_phones():
+    css = _css().replace(" ", "").replace("\n", "")
+    narrow = "".join(css.split("@media(max-width:380px)")[1:])
+    assert re.search(r"\.brass\{[^}]*font-size", narrow)
+    assert re.search(r"\.plaquenav>a\{[^}]*text-overflow:ellipsis", narrow)
+
+
+def test_menu_list_floats_even_though_it_is_parchment():
+    # .parch (parts.css, loaded later) sets position:relative; the dropdown must out-rank it
+    # or it joins the flow and widens the plaque past a phone screen.
+    css = _css().replace(" ", "").replace("\n", "")
+    assert re.search(r"\.plaque\.menu-list\{[^}]*position:absolute", css)
