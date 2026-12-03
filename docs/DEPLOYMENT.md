@@ -245,11 +245,13 @@ From a Windows dev machine (checks the branch is committed and pushed, then
 runs the same script over SSH):
 
 ```powershell
-.\deploy\deploy.ps1 -SshHost ubuntu@ose-builder.dungeoncrawl.quest
+.\deploy\deploy.ps1 -SshHost ubuntu@ose-builder.dungeoncrawl.quest -KeyFile D:\key.ppk
 ```
 
-Set `AOSE_DEPLOY_HOST` (a `user@host` or an `~/.ssh/config` alias) to drop
-`-SshHost`. `-SkipBackup` (or `AOSE_DEPLOY_SKIP_BACKUP=1` on the box) skips the
+Set `AOSE_DEPLOY_HOST` (a `user@host` or an `~/.ssh/config` alias) and
+`AOSE_DEPLOY_KEY` to drop the flags. A `.ppk` key is used through PuTTY's
+`plink`; any other key (or none) goes through OpenSSH. If the `ubuntu` user
+isn't in the `docker` group, `deploy.sh` uses passwordless `sudo docker`. `-SkipBackup` (or `AOSE_DEPLOY_SKIP_BACKUP=1` on the box) skips the
 pre-deploy backup; `AOSE_DEPLOY_HEALTH_TIMEOUT` changes the wait. Backups land
 in the same `/srv/aose/backups` rotation as the nightly cron job.
 

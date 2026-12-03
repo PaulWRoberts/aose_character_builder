@@ -32,6 +32,13 @@ cd "$repo"
 
 # ── Preflight ──────────────────────────────────────────────────────────
 command -v docker >/dev/null || die "docker is not installed"
+# Users outside the docker group (e.g. ubuntu before `usermod -aG docker`)
+# reach the daemon through passwordless sudo instead.
+if ! docker info >/dev/null 2>&1; then
+	sudo -n docker info >/dev/null 2>&1 || die "cannot reach the docker daemon (join the docker group or allow passwordless sudo)"
+	log "using sudo for docker"
+	docker() { sudo -n docker "$@"; }
+fi
 docker compose version >/dev/null 2>&1 || die "docker compose plugin is missing"
 [[ -f .env ]] || die ".env not found in $repo (copy .env.example and fill it in)"
 grep -q '^AOSE_SESSION_SECRET=..' .env || die "AOSE_SESSION_SECRET is empty in .env"
@@ -96,6 +103,7 @@ log "waiting up to ${health_timeout}s for the healthcheck"
 if wait_healthy; then
 	log "healthy: $(curl -fsS http://127.0.0.1:8000/healthz || echo '(healthz unreachable from host)')"
 	docker image prune -f >/dev/null
+	docker builder prune -f >/dev/null   # small instance disks fill up fast
 	log "deployed $(git log -1 --format='%h %s')"
 	exit 0
 fi

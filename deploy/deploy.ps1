@@ -4,7 +4,7 @@
     deploy/deploy.sh on the server over SSH.
 
 .EXAMPLE
-    .\deploy\deploy.ps1 -SshHost ubuntu@ose-builder.dungeoncrawl.quest
+    .\deploy\deploy.ps1 -SshHost ubuntu@ose-builder.dungeoncrawl.quest -KeyFile D:\key.ppk
 
 .EXAMPLE
     $env:AOSE_DEPLOY_HOST = "foundry"   # an alias from ~/.ssh/config
@@ -12,6 +12,7 @@
 #>
 param(
     [string]$SshHost = $env:AOSE_DEPLOY_HOST,
+    [string]$KeyFile = $env:AOSE_DEPLOY_KEY,   # .ppk uses plink; anything else OpenSSH
     [string]$Branch = "main",
     [string]$RemoteDir = "/srv/aose/aose-builder",
     [switch]$SkipBackup,
@@ -50,5 +51,17 @@ try {
 }
 
 $envPrefix = if ($SkipBackup) { "AOSE_DEPLOY_SKIP_BACKUP=1 " } else { "" }
-ssh -t $SshHost "cd '$RemoteDir' && ${envPrefix}bash deploy/deploy.sh '$Branch'"
+$remoteCommand = "cd '$RemoteDir' && git pull --ff-only --quiet origin '$Branch' && ${envPrefix}bash deploy/deploy.sh '$Branch'"
+
+if ($KeyFile -and $KeyFile.EndsWith(".ppk")) {
+    # PuTTY keys only work with plink; OpenSSH cannot read them.
+    $plink = (Get-Command plink -ErrorAction SilentlyContinue).Source
+    if (-not $plink) { $plink = "C:\Program Files\PuTTY\plink.exe" }
+    if (-not (Test-Path $plink)) { Stop-Deploy "a .ppk key needs PuTTY's plink.exe" }
+    & $plink -batch -i $KeyFile $SshHost $remoteCommand
+} elseif ($KeyFile) {
+    ssh -t -i $KeyFile $SshHost $remoteCommand
+} else {
+    ssh -t $SshHost $remoteCommand
+}
 exit $LASTEXITCODE
