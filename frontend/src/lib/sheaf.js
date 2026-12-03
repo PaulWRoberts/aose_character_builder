@@ -38,6 +38,31 @@ export function tornPolygon(seed, { points = 90, depth = 7 } = {}) {
   return `polygon(${p.join(',')})`;
 }
 
+/**
+ * A cup-ring stain for one sheet, as inline custom properties for `.parch`
+ * (`--ring`, `--ring2`), or '' when this sheet escaped the cup (about one in three).
+ * The cup sits in a margin — its centre within 6% of an edge, often half off the
+ * paper — so the ring crosses little ink; its faint echo (the cup set down twice)
+ * lies at a seeded angle, which is what turns one sheet's ring from the next.
+ */
+export function ringStain(seed, { r: [rMin, rMax] = [52, 78], absent = 0.32 } = {}) {
+  const n = rng((seed ^ 0x5bd1e995) || 1);
+  if (n() < absent) return '';
+  const f = (v) => +v.toFixed(1);
+  const r = f(rMin + (rMax - rMin) * n());
+  const along = 10 + 80 * n(); // somewhere along the chosen edge
+  const into = -3 + 9 * n(); // -3%…6% in from it
+  const edge = Math.floor(n() * 4); // 0 top, 1 right, 2 bottom, 3 left
+  const [x, y] = [[along, into], [100 - into, along], [along, 100 - into], [into, along]][edge].map(f);
+  const a = +(0.07 + 0.05 * n()).toFixed(3);
+  const ring = (cr, cx, cy, ca) =>
+    `radial-gradient(circle ${cr}px at ${cx}% ${cy}%,transparent ${f(cr - 7)}px,` +
+    `rgba(120,72,20,${ca}) ${f(cr - 5)}px,transparent ${f(cr - 1)}px)`;
+  const turn = n() * 2 * Math.PI, d = r * (0.14 + 0.12 * n());
+  const ex = f(x + (Math.cos(turn) * d) / 11), ey = f(y + (Math.sin(turn) * d) / 8.5); // px → % of a 1100 × 850 sheet
+  return `--ring:${ring(r, x, y, a)};--ring2:${ring(f(r * 0.96), ex, ey, +(a * 0.45).toFixed(3))}`;
+}
+
 /** A banner's hand-placed tilt: degrees in [-0.4, 0.4], 2 decimals, stable per key. */
 export function lean(key) {
   return Math.round((rng(seedFrom(key))() * 0.8 - 0.4) * 100) / 100;

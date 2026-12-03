@@ -34,22 +34,33 @@ raw hex, except inside gem/seal gradients.
 
 | Use | Face | Token |
 |---|---|---|
-| Headings, banners, buttons, tab labels | Uncial Antiqua | `--unc` |
+| Headings, titles, names, banners, sheet divider tabs | Uncial Antiqua | `--unc` |
 | Prose and values | IM Fell English (+ italic) | `--body` |
-| Small-caps keys, labels | IM Fell English SC / Alegreya Sans SC | `--sc`, `--cap` |
+| Small-caps keys; **every clickable label** (gem buttons, wizard/ledger buttons, nav, wizard step tabs, footer prev/next) | IM Fell English SC | `--sc` |
+| Tiny uppercase captions, table heads | Alegreya Sans SC | `--cap` |
 | Numbers | Alegreya (lining figures) | `--num` |
 
 IM Fell has only old-style figures and no `′ −`; `tokens.css` maps those code points
-to Alegreya under the IM Fell name. Set numbers in `--num` (`class="num"`).
+to Alegreya under the IM Fell and IM Fell SC names. Set numbers in `--num` (`class="num"`).
+
+**No Uncial on anything you click** (owner review, 2026-12-02). Its letterforms mislead on
+short words: "Hire" reads "Dire", "Settings" reads "Sectings". Action labels and nav are
+IM Fell English SC: a plain serif in the same period voice as the body, and kept apart from
+`--cap`, which marks non-interactive captions. Sheet divider tabs keep Uncial: each echoes its
+sheet's Uncial heading, is one of four fixed words at 17px, and carries a roman numeral. A test
+(`test_action_labels_are_set_in_fell_small_caps_not_uncial`) guards this.
 
 ## 4. Primitives (reuse; don't reinvent)
 
 - **Parchment** `.parch`, torn edge via `tornPolygon(seedFrom(id))` as an inline
   `clip-path`; the drop shadow goes on a wrapper (`filter: drop-shadow`) so it follows
-  the tear. Seed from a stable id so a sheet always tears the same way.
+  the tear. Seed from a stable id so a sheet always tears the same way. The cup ring is
+  per sheet too: append `ringStain(seedFrom(key))` to the same inline style (sets
+  `--ring`/`--ring2`; '' when the sheet has none). It sits on a margin at low alpha; never
+  bake a ring into `.parch` itself — it would sit on the same spot on every sheet.
 - **Banderole** `Ribbon.svelte` (`.rib-row` + `.ribbon`, lean from `lean(text)`), tools
   beside it.
-- **Gem actions** `.gbtn` (boxed) and `.mini` (bare): an Uncial label after `<span class="gem">`.
+- **Gem actions** `.gbtn` (boxed) and `.mini` (bare): a Fell small-caps label after `<span class="gem">`.
   `.danger` turns the label rubric.
 - **Wax seal** `.seal`: overlay close, Level up (live/grey), the wizard's locked step.
 - **Ink fields** `.f > .k + .v`; boxed variants (score boxes, save circles, AC shield,

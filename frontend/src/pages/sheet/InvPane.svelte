@@ -1,179 +1,213 @@
 <script>
-  // One top-level inventory as a collapsible pane (was _inv_pane.html).
-  // Equipped · Coins · <bucket_label>. `prefix` is the modal id-prefix for loose
-  // rows; `open` opens the pane initially (the user's toggle then sticks).
+  // One top-level inventory location as a collapsible ledger section (C5
+  // "quiet ledger"): a small-caps ruled header, then ruled rows with a glyph,
+  // a rubric ×N quantity, a muted note and the cn column. The PC's own pane
+  // splits into "Worn & wielded" and "Carried". `prefix` is the modal
+  // id-prefix for loose rows; `open` opens the pane initially (the user's
+  // toggle then sticks). `meta` (sheet.item_meta) gives per-catalog glyph and
+  // weight; `pursed` drops coin rows the Purse already shows (its circles open
+  // the same overlays); `hideEmpty` hides a location with nothing in it (it
+  // stays a Move destination in every overlay).
   import { signed, title } from '../../lib/format.js';
 
-  let { group, prefix, open = false, manageTreasure = true } = $props();
+  let { group, prefix, open = false, manageTreasure = true, meta = {}, pursed = false, hideEmpty = false } = $props();
 
   const caps = $derived(group.caps);
-  const nItems = $derived(group.loose.length + group.equipped_attacks.length
-    + group.equipped_worn.length + group.equipped_magic.length + group.containers.length);
+  const attacks = $derived(group.equipped_attacks.filter((a) => !a.unarmed));
+  const nEquipped = $derived(attacks.length + group.equipped_worn.length + group.equipped_magic.length);
+  const coins = $derived(pursed && group.kind === 'carried' ? [] : group.coins);
+  const nBucket = $derived(group.loose.length + group.containers.length + group.ammo.length
+    + group.spell_sources.length + group.magic_items.length + group.enchanted.length
+    + group.treasure_gems.length + group.treasure_jewellery.length);
+  const split = $derived(group.kind === 'carried' && caps.has_equipped);
+  const nItems = $derived(nBucket + (split ? 0 : nEquipped));
+  const empty = $derived(!split && nItems === 0 && coins.length === 0);
   const eqPrefix = $derived(
     group.kind === 'carried' ? 'equipped'
       : group.kind === 'retainer' ? `retainer-${group.id}-eq`
         : group.kind === 'animal' ? `animal-${group.id}-eq` : '');
-  const hasBucket = $derived(group.loose.length || group.containers.length || group.ammo.length
-    || group.spell_sources.length || group.magic_items.length || group.enchanted.length
-    || group.treasure_gems.length || group.treasure_jewellery.length);
+  const stowed = $derived(caps.bucket_label === 'Stowed');
   const coinClickable = $derived(manageTreasure && group.kind !== 'retainer');
-  const has = (v) => v !== undefined && v !== null;
+  const noArmour = $derived(!group.equipped_worn.some((e) => e.slot === 'armor'));
+  const name = $derived(group.kind === 'carried' ? caps.bucket_label : group.label);
+
+  const cn = (n) => (n > 0 ? n.toLocaleString('en-GB') : '—');
+  const unitCn = (id) => meta[id]?.weight_cn ?? 0;
+  const glyph = (id) => meta[id]?.glyph ?? null;
+  const handNote = (a) => (a.hand === 'main' ? 'primary −2' : a.hand === 'off' ? 'off-hand −4' : null);
+  const range = (a) => (a.range_ft ? ` · ${a.range_ft[0]}/${a.range_ft[1]}/${a.range_ft[2]}′` : '');
+  const coinSummary = $derived(coins.map((c) => `${c.count} ${c.denom}`).join(' · '));
 </script>
 
+{#snippet gi(g)}{#if g}<i class="gi" style="--i:url(/static/icons/{g}.svg)" aria-hidden="true"></i>{/if}{/snippet}
+{#snippet qty(n)}{#if n > 1} <span class="x">×{n}</span>{/if}{/snippet}
+
+{#snippet equipped()}
+  {#each attacks as atk, i (i)}
+    {@const click = atk.manageable_item_id && eqPrefix}
+    <li class={click ? 'clickable' : undefined}
+        data-modal={click ? `modal-item-${eqPrefix}-${atk.manageable_item_id}` : undefined}>
+      {@render gi(glyph(atk.weapon_id))}<span class="nm">{atk.name}</span>{@render qty(atk.count)}
+      <em>{signed(atk.to_hit_ascending)} · {atk.damage}{range(atk)}{#if handNote(atk)} · {handNote(atk)}{/if}</em>
+      {#if atk.specialised}<span class="tag">spec</span>{/if}
+      {#if !atk.proficient}<span class="tag">non-prof</span>{/if}
+      {#if atk.unloaded}<span class="tag stamp">unloaded</span>{:else if atk.loaded_ammo_name}<span class="tag">{atk.loaded_ammo_name}</span>{/if}
+      <span class="w">{cn(unitCn(atk.weapon_id) * (atk.count || 1))}</span>
+    </li>
+  {/each}
+  {#each group.equipped_worn as e, i (i)}
+    {@const click = e.item_id && eqPrefix}
+    <li class={click ? 'clickable' : undefined}
+        data-modal={click ? `modal-item-${eqPrefix}-${e.item_id}` : undefined}>
+      {@render gi(glyph(e.catalog_id || e.item_id))}<span class="nm">{e.item_name}</span> <em>{title(e.slot)}</em>
+      <span class="w">{cn(unitCn(e.catalog_id || e.item_id))}</span>
+    </li>
+  {/each}
+  {#each group.equipped_magic as mi (mi.instance_id)}
+    <li class="clickable" data-modal="modal-magic-{mi.instance_id}">
+      {@render gi(glyph(mi.catalog_id))}<span class="nm">{mi.name}</span> <span class="tag stamp">magic</span>
+      <em>{mi.modifier_summary.join(', ')}</em><span class="w"></span>
+    </li>
+  {/each}
+{/snippet}
+
+{#if split}
+  <details class="inv-pane" open data-pane-kind="worn">
+    <summary class="inv-pane-head">
+      <span class="inv-pane-name">Worn &amp; wielded</span>
+      <span class="inv-pane-summary w">cn</span>
+    </summary>
+    <div class="inv-pane-body">
+      <ul class="inv-list">
+        {@render equipped()}
+        {#if noArmour}<li class="empty">no armour</li>{/if}
+      </ul>
+    </div>
+  </details>
+{/if}
+
+{#if !(hideEmpty && empty)}
 <details class="inv-pane" {open} data-pane-kind={group.kind}>
   <summary class="inv-pane-head">
-    <span class="inv-pane-name">{group.label}</span>
-    <span class="tag faint">{group.kind}</span>
-    <span class="inv-pane-summary">
-      {nItems} item{nItems === 1 ? '' : 's'}{#if group.coins.length} · {group.coins.map((c) => `${c.count}${c.denom}`).join('/')}{/if}
-    </span>
+    <span class="inv-pane-name">{name}</span>
+    <span class="inv-pane-summary">{nItems} item{nItems === 1 ? '' : 's'}{#if coinSummary} · {coinSummary}{/if}</span>
   </summary>
   <div class="inv-pane-body">
-    {#if caps.has_equipped && (group.equipped_attacks.length || group.equipped_worn.length || group.equipped_magic.length)}
-      <div class="subhead">Equipped</div>
-      <ul class="inv-list">
-        {#each group.equipped_attacks as atk, i (i)}
-          {@const click = atk.manageable_item_id && eqPrefix}
-          <li class={click ? 'clickable' : undefined}
-              data-modal={click ? `modal-item-${eqPrefix}-${atk.manageable_item_id}` : undefined}>
-            <span>{atk.name}{#if atk.count > 1} ×{atk.count}{/if}
-              {#if atk.specialised}<span class="tag">spec</span>{/if}
-              {#if !atk.proficient}<span class="tag faint">non-prof</span>{/if}
-              {#if atk.unloaded}<span class="tag stamp">Unloaded</span>{:else if atk.loaded_ammo_name}<span class="tag faint">{atk.loaded_ammo_name}</span>{/if}
-              {#if atk.hand === 'main'}<span class="tag faint">primary −2</span>{:else if atk.hand === 'off'}<span class="tag faint">off-hand −4</span>{/if}
-            </span>
-            <span class="st">{signed(atk.to_hit_ascending)} · {atk.damage} · {#if atk.range_ft}{atk.range_ft[0]}/{atk.range_ft[1]}/{atk.range_ft[2]}′{:else}—{/if}</span>
-          </li>
-        {/each}
-        {#each group.equipped_worn as e, i (i)}
-          {@const click = e.item_id && eqPrefix}
-          <li class={click ? 'clickable' : undefined}
-              data-modal={click ? `modal-item-${eqPrefix}-${e.item_id}` : undefined}>
-            <span>{e.item_name}</span><span class="st">{title(e.slot)}</span>
-          </li>
-        {/each}
-        {#each group.equipped_magic as mi (mi.instance_id)}
-          <li class="clickable" data-modal="modal-magic-{mi.instance_id}">
-            <span>{mi.name} <span class="tag stamp">magic</span></span>
-            <span class="st">{mi.modifier_summary.join(', ')}</span>
-          </li>
-        {/each}
-      </ul>
+    <ul class="inv-list">
+    {#if !split && caps.has_equipped && nEquipped}
+      <li class="sub">Equipped</li>
+      {@render equipped()}
+      {#if nBucket || coins.length}<li class="sub">{caps.bucket_label}</li>{/if}
     {/if}
 
-    {#if group.coins.length}
-      <div class="subhead">Coins</div>
-      <ul class="inv-list">
-        {#each group.coins as c (c.denom)}
-          <li class={coinClickable ? 'clickable' : undefined}
-              data-modal={coinClickable ? `modal-coin-${group.kind}-${group.id || ''}-${c.denom}` : undefined}>
-            <span>{c.count} {c.denom}<span class="tag faint">coin</span></span>
-            <span class="q">{group.kind === 'stashed' ? '—' : `${c.count} cn`}</span>
-          </li>
-        {/each}
-      </ul>
-    {/if}
+    {#each coins as c (c.denom)}
+      <li class={coinClickable ? 'clickable' : undefined}
+          data-modal={coinClickable ? `modal-coin-${group.kind}-${group.id || ''}-${c.denom}` : undefined}>
+        <span class="nm">{c.count.toLocaleString('en-GB')} {c.denom}</span> <em>coin</em>
+        <span class="w">{group.kind === 'stashed' ? '—' : cn(c.count)}</span>
+      </li>
+    {/each}
 
-    {#if hasBucket}
-      <div class="subhead">{caps.bucket_label}</div>
-      <ul class="inv-list">
-        {#each group.loose as row, i (row.instance_id || row.id || i)}
-          <li class="clickable" data-modal="modal-item-{prefix}-{row.instance_id || row.id}">
-            <span>{row.name}{#if row.count > 1} ×{row.count}{/if}</span>
-            <span class="q">{#if caps.bucket_label === 'Stowed'}—{:else if has(row.weight_cn)}{row.weight_cn} cn{/if}</span>
-          </li>
-        {/each}
+    {#each group.loose as row, i (row.instance_id || row.id || i)}
+      <li class="clickable" data-modal="modal-item-{prefix}-{row.instance_id || row.id}">
+        {@render gi(glyph(row.id))}<span class="nm">{row.name}</span>{@render qty(row.count)}
+        <span class="w">{stowed ? '—' : cn((row.weight_cn || 0) * row.count)}</span>
+      </li>
+    {/each}
 
-        {#each group.containers as c (c.instance_id)}
-          <li>
-            <span class="clickable" data-modal="modal-container-{c.instance_id}">
-              <strong>{c.name}</strong>
-              <span class={['capacity-badge', c.capacity_cn && c.used_cn >= c.capacity_cn && 'capacity-full', 'muted small']}>{c.used_cn}/{c.capacity_cn ? c.capacity_cn : '∞'} cn</span>
-            </span>
-            <span class="q inv-container-manage clickable" data-modal="modal-container-{c.instance_id}" title="Manage container">⚙</span>
-          </li>
-          {#each c.contents as row, i (row.instance_id || row.id || i)}
-            <li class="clickable" data-modal="modal-item-container-{c.instance_id}-{row.instance_id || row.id}">
-              <span><span class="indent">↳</span> {row.name}{#if row.count > 1} ×{row.count}{/if}</span>
-              <span class="q">{#if has(row.weight_cn)}{row.weight_cn} cn{/if}</span>
-            </li>
-          {/each}
-          {#each c.stowed_coins as row (row.denom)}
-            <li class="clickable" data-modal="modal-coin-container-{c.instance_id}-{row.denom}"><span><span class="indent">↳</span> {row.count} {row.denom}</span></li>
-          {/each}
-          {#each c.stowed_gems as row (row.instance_id)}
-            <li class="clickable" data-modal="modal-gem-{row.instance_id}">
-              <span><span class="indent">↳</span> {row.label || 'Gem'}{#if row.count > 1} ×{row.count}{/if}</span>
-              <span class="st muted">{row.stack_value} gp</span>
-            </li>
-          {/each}
-          {#each c.stowed_jewellery as row (row.instance_id)}
-            <li class="clickable" data-modal="modal-jewel-{row.instance_id}">
-              <span><span class="indent">↳</span> {row.label || 'Jewellery'}</span>
-              <span class="st muted">{row.effective_value} gp</span>
-            </li>
-          {/each}
-          {#each c.stowed_magic as mi (mi.instance_id)}
-            <li class="clickable" data-modal="modal-magic-{mi.instance_id}">
-              <span><span class="indent">↳</span> {mi.name} <span class="tag stamp">magic</span></span>
-            </li>
-          {/each}
-          {#each c.stowed_enchanted as mi (mi.instance_id)}
-            <li class="clickable" data-modal="modal-magic-{mi.instance_id}">
-              <span><span class="indent">↳</span> {mi.name} <span class="tag stamp">enchanted</span></span>
-            </li>
-          {/each}
-          {#each c.stowed_ammo as a (a.instance_id)}
-            <li class="clickable" data-modal="modal-ammo-{a.instance_id}">
-              <span><span class="indent">↳</span> {a.name} ×{a.count}</span>
-            </li>
-          {/each}
-          {#each c.stowed_spell_sources as src (src.instance_id)}
-            <li class="clickable" data-modal="modal-source-{src.instance_id}">
-              <span><span class="indent">↳</span> {src.name}<span class="tag">{src.kind}</span></span>
-            </li>
-          {/each}
-        {/each}
+    {#each group.containers as c (c.instance_id)}
+      {@const inside = c.contents.length + c.stowed_coins.length + c.stowed_gems.length + c.stowed_jewellery.length
+        + c.stowed_magic.length + c.stowed_enchanted.length + c.stowed_ammo.length + c.stowed_spell_sources.length}
+      <li class="clickable" data-modal="modal-container-{c.instance_id}">
+        {@render gi(glyph(c.catalog_id))}<span class="nm">{c.name}</span>
+        <em>{inside} inside · <span class={['capacity-badge', c.capacity_cn && c.used_cn >= c.capacity_cn && 'capacity-full']}>{c.used_cn}/{c.capacity_cn ? c.capacity_cn : '∞'} cn</span></em>
+        <span class="w">{stowed ? '—' : cn(c.effective_weight_cn)}</span>
+      </li>
+      {#each c.contents as row, i (row.instance_id || row.id || i)}
+        <li class="in clickable" data-modal="modal-item-container-{c.instance_id}-{row.instance_id || row.id}">
+          {@render gi(glyph(row.id))}<span class="nm">{row.name}</span>{@render qty(row.count)}
+          <span class="w">{cn((row.weight_cn || 0) * row.count)}</span>
+        </li>
+      {/each}
+      {#each c.stowed_coins as row (row.denom)}
+        <li class="in clickable" data-modal="modal-coin-container-{c.instance_id}-{row.denom}">
+          <span class="nm">{row.count} {row.denom}</span> <em>coin</em><span class="w">{cn(row.count)}</span>
+        </li>
+      {/each}
+      {#each c.stowed_gems as row (row.instance_id)}
+        <li class="in clickable" data-modal="modal-gem-{row.instance_id}">
+          <span class="nm">{row.label || 'Gem'}</span>{@render qty(row.count)} <em>gem · {row.stack_value} gp</em><span class="w">{cn(row.count)}</span>
+        </li>
+      {/each}
+      {#each c.stowed_jewellery as row (row.instance_id)}
+        <li class="in clickable" data-modal="modal-jewel-{row.instance_id}">
+          <span class="nm">{row.label || 'Jewellery'}</span> <em>jewel · {row.effective_value} gp</em><span class="w">10</span>
+        </li>
+      {/each}
+      {#each c.stowed_magic as mi (mi.instance_id)}
+        <li class="in clickable" data-modal="modal-magic-{mi.instance_id}">
+          {@render gi(glyph(mi.catalog_id))}<span class="nm">{mi.name}</span> <span class="tag stamp">magic</span><span class="w"></span>
+        </li>
+      {/each}
+      {#each c.stowed_enchanted as mi (mi.instance_id)}
+        <li class="in clickable" data-modal="modal-magic-{mi.instance_id}">
+          <span class="nm">{mi.name}</span> <span class="tag stamp">enchanted</span><span class="w"></span>
+        </li>
+      {/each}
+      {#each c.stowed_ammo as a (a.instance_id)}
+        <li class="in clickable" data-modal="modal-ammo-{a.instance_id}">
+          <span class="nm">{a.name}</span>{@render qty(a.count)}<span class="w">—</span>
+        </li>
+      {/each}
+      {#each c.stowed_spell_sources as src (src.instance_id)}
+        <li class="in clickable" data-modal="modal-source-{src.instance_id}">
+          {@render gi(src.kind === 'scroll' ? 'scroll-unfurled' : 'evil-book')}<span class="nm"><i>{src.name}</i></span> <em>{src.kind}</em>
+          <span class="w">{src.kind === 'scroll' ? '1' : '—'}</span>
+        </li>
+      {/each}
+    {/each}
 
-        {#each group.magic_items as mi (mi.instance_id)}
-          <li class="clickable" data-modal="modal-magic-{mi.instance_id}">
-            <span>{mi.name} <span class="tag stamp">magic</span></span>
-            <span class="st">{mi.modifier_summary.join(', ')}</span>
-          </li>
-        {/each}
-        {#each group.enchanted as mi (mi.instance_id)}
-          <li class="clickable" data-modal="modal-magic-{mi.instance_id}">
-            <span>{mi.name} <span class="tag stamp">enchanted</span></span>
-            <span class="st">{mi.modifier_summary.join(', ')}</span>
-          </li>
-        {/each}
-        {#each group.spell_sources as src (src.instance_id)}
-          <li class="clickable" data-modal="modal-source-{src.instance_id}">
-            <span>{src.name}<span class="tag">{src.kind}</span></span>
-            <span class="q">{src.kind === 'scroll' ? '1' : ''} cn</span>
-          </li>
-        {/each}
-        {#each group.ammo as a (a.instance_id)}
-          <li class="clickable" data-modal="modal-ammo-{a.instance_id}">
-            <span>{a.name}{#if a.magic}<span class="tag stamp">magic</span>{/if}</span>
-            <span class="q">× {a.count}</span>
-          </li>
-        {/each}
-        {#each group.treasure_gems as g (g.instance_id)}
-          <li class={manageTreasure ? 'clickable' : undefined}
-              data-modal={manageTreasure ? `modal-gem-${g.instance_id}` : undefined}>
-            <span>{g.label ? g.label : `${g.value} gp gem`} × {g.count}<span class="tag faint">gem · {g.stack_value} gp</span></span>
-            <span class="q">{g.count} cn</span>
-          </li>
-        {/each}
-        {#each group.treasure_jewellery as j (j.instance_id)}
-          <li class={manageTreasure ? 'clickable' : undefined}
-              data-modal={manageTreasure ? `modal-jewel-${j.instance_id}` : undefined}>
-            <span>{j.label ? j.label : 'jewellery'}<span class="tag faint">jewel · {j.effective_value} gp</span></span>
-            <span class="q">10 cn</span>
-          </li>
-        {/each}
-      </ul>
-    {/if}
+    {#each group.magic_items as mi (mi.instance_id)}
+      <li class="clickable" data-modal="modal-magic-{mi.instance_id}">
+        {@render gi(glyph(mi.catalog_id))}<span class="nm">{mi.name}</span> <span class="tag stamp">magic</span>
+        <em>{mi.modifier_summary.join(', ')}</em><span class="w"></span>
+      </li>
+    {/each}
+    {#each group.enchanted as mi (mi.instance_id)}
+      <li class="clickable" data-modal="modal-magic-{mi.instance_id}">
+        <span class="nm">{mi.name}</span> <span class="tag stamp">enchanted</span>
+        <em>{mi.modifier_summary.join(', ')}</em><span class="w"></span>
+      </li>
+    {/each}
+    {#each group.spell_sources as src (src.instance_id)}
+      <li class="clickable" data-modal="modal-source-{src.instance_id}">
+        {@render gi(src.kind === 'scroll' ? 'scroll-unfurled' : 'evil-book')}<span class="nm"><i>{src.name}</i></span> <em>{src.kind}</em>
+        <span class="w">{src.kind === 'scroll' && !stowed ? '1' : '—'}</span>
+      </li>
+    {/each}
+    {#each group.ammo as a (a.instance_id)}
+      <li class="clickable" data-modal="modal-ammo-{a.instance_id}">
+        <span class="nm">{a.name}</span>{@render qty(a.count)}{#if a.magic} <span class="tag stamp">magic</span>{/if}
+        <span class="w">—</span>
+      </li>
+    {/each}
+    {#each group.treasure_gems as g (g.instance_id)}
+      <li class={manageTreasure ? 'clickable' : undefined}
+          data-modal={manageTreasure ? `modal-gem-${g.instance_id}` : undefined}>
+        <span class="nm">{g.label ? g.label : `${g.value} gp gem`}</span>{@render qty(g.count)} <em>gem · {g.stack_value} gp</em>
+        <span class="w">{stowed ? '—' : cn(g.count)}</span>
+      </li>
+    {/each}
+    {#each group.treasure_jewellery as j (j.instance_id)}
+      <li class={manageTreasure ? 'clickable' : undefined}
+          data-modal={manageTreasure ? `modal-jewel-${j.instance_id}` : undefined}>
+        <span class="nm">{j.label ? j.label : 'jewellery'}</span> <em>jewel · {j.effective_value} gp</em>
+        <span class="w">{stowed ? '—' : '10'}</span>
+      </li>
+    {/each}
+
+    {#if split && nBucket === 0 && coins.length === 0}<li class="empty">nothing else carried</li>{/if}
+    </ul>
   </div>
 </details>
+{/if}

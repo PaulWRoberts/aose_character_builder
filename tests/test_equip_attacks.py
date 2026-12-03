@@ -341,7 +341,7 @@ def test_sheet_inventory_shows_equipped_section(client):
     iid = _iid()
     _seed(client, items=[_make_item("sword", equip="main_hand", iid=iid)])
     r = client.get("/character/test")
-    assert "Equipped" in r.text
+    assert "Worn &amp; wielded" in r.text   # Possessions' equipped section (C5 copy)
     assert 'action="/character/test/inventory/unequip"' in r.text
 
 

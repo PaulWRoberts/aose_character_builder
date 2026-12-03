@@ -5,7 +5,7 @@
   import { installGlobalHandlers } from './lib/events.js';
   import { pages } from './pages/registry.js';
   import NotFound from './pages/NotFound.svelte';
-  import { seedFrom, tornPolygon } from './lib/sheaf.js';
+  import { ringStain, seedFrom, tornPolygon } from './lib/sheaf.js';
 
   let { initial = null } = $props();
   // svelte-ignore state_referenced_locally
@@ -13,6 +13,7 @@
 
   const Page = $derived(pages[app.page] ?? NotFound);
   const tear = $derived(tornPolygon(seedFrom(app.page ?? 'page')));
+  const ring = $derived(ringStain(seedFrom(`page:${app.page ?? 'page'}`)));
   let menu = $state();
 
   onMount(() => {
@@ -27,6 +28,8 @@
   <a class="brass" href="/">AOSE Character Builder</a>
   <nav>
     {#snippet links()}
+      <a href="/" class={['index', 'sheet', 'wizard'].includes(app.page) ? 'on' : null}>Characters</a>
+      <!-- campaigns exist only when hosted (signed in); never a dead link locally -->
       {#if app.session.uid}<a href="/campaigns" class={app.page?.startsWith('campaigns/') ? 'on' : null}>Campaigns</a>{/if}
       <a href="/settings" class={app.page === 'settings' ? 'on' : null}>Settings</a>
       {#if app.session.email}
@@ -42,7 +45,7 @@
   </nav>
 </header>
 <div class={['page-lay', (['sheet', 'index'].includes(app.page) || !pages[app.page]) && 'bare']}>
-  <div class="page-paper lay" aria-hidden="true"><div class="parch" style="clip-path:{tear}"></div></div>
+  <div class="page-paper lay" aria-hidden="true"><div class="parch" style="clip-path:{tear};{ring}"></div></div>
   <main class="page">
     {#key app.pageKey}
       <Page data={app.data} />

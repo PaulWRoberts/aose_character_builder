@@ -11,6 +11,25 @@
   const base = $derived(`/character/${data.character_id}`);
   const spells = $derived(sheet.spell_lists);
   const powers = $derived(sheet.mental_powers);
+  // the caster level beside each caster type in the header (multiclass: the
+  // casting class's own level; two classes of one type: "level 2/3")
+  const levelOf = (id) => sheet.advancement.find((a) => a.class_id === id)?.current_level;
+  const casterNote = (ctype) => {
+    const lv = sheet.spells.filter((c) => c.caster_type === ctype).map((c) => levelOf(c.class_id)).filter(Boolean);
+    return `${ctype} caster${lv.length ? ` · level ${lv.join('/')}` : ''}`;
+  };
+  // free slots at a circle for one class: the memorise circle POSTs only then
+  const freeAt = (classId, level) =>
+    sheet.spells.find((c) => c.class_id === classId)?.slot_groups.find((g) => g.level === level)?.free ?? 0;
+  // "Memorised today": a block's class slots, filled of available
+  const today = (block) => {
+    const memo = block.levels.flatMap((l) => l.rows).filter((r) => r.source_kind === 'class' && r.ready + r.spent > 0);
+    return {
+      used: block.levels.reduce((n, l) => n + l.used, 0),
+      cap: block.levels.reduce((n, l) => n + l.cap, 0),
+      names: memo.map((r) => r.display_name + (r.ready + r.spent > 1 ? ` ×${r.ready + r.spent}` : '')),
+    };
+  };
   const ord = (n) => (n === 0 ? 'Cantrips' : `${n}${['th', 'st', 'nd', 'rd'][n] ?? 'th'}`);
 
   // carried spell sources: loose on the person or in a carried container
@@ -45,11 +64,22 @@
   <ScrollArea style="flex:1" label="Spells">
     <ul class="lines spell-lines">
       {#each spells as block, bi (bi)}
+        {@const t = today(block)}
+        {@const pre = spells.length > 1 ? `${title(block.caster_type)} · ` : ''}
+        {@const book = block.caster_type === 'arcane'}
+        <li class="grp today"><span class="cap">{pre}Memorised today</span><span class="w">{t.used} of {t.cap}</span></li>
+        {#if t.cap === 0}
+          <li class="empty">no spell slots yet at this level</li>
+        {:else if t.used === 0}
+          <li class="empty" data-drawer="drawer-spells">the slate is clean — Memorise ☞</li>
+        {:else if book}
+          <li class="memo" data-drawer="drawer-spells"><i>{t.names.join(', ')}</i></li>
+        {/if}
         {#each block.levels as lvl (lvl.level)}
-          <li class="grp"><span class="cap">{spells.length > 1 ? `${title(block.caster_type)} · ` : ''}{lvl.level === 0 ? 'Cantrips' : `${ord(lvl.level)} circle`}</span>
+          <li class="grp"><span class="cap">{pre}{book ? 'In the spell book · ' : ''}{lvl.level === 0 ? 'Cantrips' : `${ord(lvl.level)} circle`}</span>
             <span class="w">{#if lvl.cap}{lvl.used} of {lvl.cap} memorised{/if}</span></li>
-          {#each lvl.rows as row (row.modal_id)}<li class="row"><SpellRow {row} showLabels={block.show_labels} /></li>
-          {:else}<li class="empty">none at this level</li>{/each}
+          {#each lvl.rows as row (row.modal_id)}<li class="row"><SpellRow {row} {base} showLabels={block.show_labels} free={row.class_id ? freeAt(row.class_id, row.level) : 0} /></li>
+          {:else}<li class="empty">{book ? 'none in the book at this circle' : 'none memorised at this circle'}</li>{/each}
         {/each}
       {/each}
     </ul>
@@ -97,7 +127,7 @@
 {/snippet}
 
 <div class="strip"><h1>Grimoire</h1><span class="of">of <b>{sheet.name}</b></span>
-  <span class="r"><span class="hint">{[...spells.map((b) => `${b.caster_type} caster`), ...powers.map((p) => `${p.class_name} powers`)].join(' · ')}</span></span></div>
+  <span class="r"><span class="hint">{[...spells.map((b) => casterNote(b.caster_type)), ...powers.map((p) => `${p.class_name} powers`)].join(' · ')}</span></span></div>
 <div class="cols2">
   <div class="fcol">
     {#if spells.length}{@render spellList()}{:else}{@render powerList(0)}{/if}

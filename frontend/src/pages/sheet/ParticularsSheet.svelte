@@ -8,10 +8,19 @@
 
   let { data } = $props();
   const sheet = $derived(data.sheet);
+  // the face drops creation-time referee options (data flag; print keeps them),
+  // and names every source inline so a race's and a class's "Combat" read apart
   const features = $derived([
     ...sheet.race_features.map((f) => ({ f, src: f.source.replace(/^Race: /, '') })),
     ...sheet.class_features.map((f) => ({ f, src: f.source.replace(/^Class: /, '') })),
-  ]);
+  ].filter(({ f }) => !f.referee_option).map(({ f, src }) => {
+    // "(Optional Rule)" moves from the name into the inline source, like C5's
+    // "Staves · optional rule"; the modal keeps the full rules title
+    const opt = /\s*\(optional rule\)\s*$/i;
+    return opt.test(f.name)
+      ? { f, src, name: f.name.replace(opt, ''), note: ' · optional rule' }
+      : { f, src, name: f.name, note: '' };
+  }));
   const profs = $derived(sheet.weapon_proficiency_active && sheet.proficiencies?.weapons.length ? sheet.proficiencies : null);
   const innate = $derived(sheet.innate_abilities);
 </script>
@@ -22,11 +31,11 @@
   <div class="fcol">
     <Ribbon text="Special Abilities" />
     <ScrollArea style="flex:1" label="Special abilities">
-      <ul class="lines feat-list">
-        {#each features as { f, src }, i (i)}
+      <ul class="lines abil-list">
+        {#each features as { f, src, name, note }, i (i)}
           <li data-modal="modal-feature" data-title={f.name} data-text={md(f.text)} data-spell={f.spell_detail ? '1' : undefined}
               {@attach payload({ title: f.name, text: md(f.text), spellDetail: f.spell_detail ?? null })}>
-            {f.name} <em>{src}</em>
+            {name} <em class="src">{src.toLowerCase()}{note}</em>
           </li>
         {:else}
           <li class="empty">none</li>
@@ -37,7 +46,7 @@
     {#if innate.length}
       <Ribbon text="Innate · Daily" style="margin-top:10px" />
       <ScrollArea style="flex:none;height:{Math.min(innate.length, 3) * 31 + 2}px" fill={false} label="Innate abilities">
-        <ul class="lines">
+        <ul class="lines innate-list">
           {#each innate as ab (ab.id)}
             <li data-modal="modal-innate-{ab.id}" class={ab.remaining === 0 ? 'spent' : undefined}>
               <span class="pips">{#each { length: ab.remaining } as _, i (i)}<i class="pip on"></i>{/each}{#each { length: ab.used } as _, i (i)}<i class="pip"></i>{/each}</span>
@@ -66,7 +75,7 @@
       <img alt="Mounted knight, pen and ink by Howard Pyle, 1903 (public domain)" src="/static/img/sketch-placeholder.jpg"></figure>
     <Ribbon text="Notes" />
     <ScrollArea class="notes-sa" style="flex:1" fill={false} label="Notes" scrollerClass="notes">
-      <button type="button" class="notes-body" data-modal="modal-notes">{sheet.notes || ' '}</button>
+      <button type="button" class="notes-body" data-modal="modal-notes"><span class="notes-text">{sheet.notes || ' '}</span></button>
     </ScrollArea>
   </div>
 </div>

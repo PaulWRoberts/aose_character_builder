@@ -21,6 +21,16 @@
   const fillPct = $derived(enc && sheet.max_load > 0 ? Math.min(100, (sheet.carried_weight_cn / sheet.max_load) * 100) : 0);
   const marks = $derived(encMarks(sheet.encumbrance_table?.thresholds ?? [], sheet.max_load));
   const over = $derived(sheet.movement_base === 0);
+  // The state word is the engine's own current row: basic mode names the
+  // treasure column, detailed mode the weight band and its movement rate.
+  const encState = $derived.by(() => {
+    const t = sheet.encumbrance_table;
+    if (over) return 'over-encumbered';
+    if (!t) return null;
+    if (t.mode === 'basic') return t.columns[t.current_col]?.toLowerCase() ?? null;
+    const row = t.rows.find((r) => r.is_current_row);
+    return row ? `${row.label} cn · ${row.movements[0]}′` : null;
+  });
 </script>
 
 <div class="strip"><h1>Possessions</h1><span class="of">of <b>{sheet.name}</b></span>
@@ -36,7 +46,7 @@
     <ScrollArea style="flex:1" label="Equipment by location">
       <div class="inv-accordion">
         {#each sheet.inventory_groups as group (`${group.kind}:${group.id ?? ''}`)}
-          <InvPane {group} prefix={groupPrefix(group)} open={true} />
+          <InvPane {group} prefix={groupPrefix(group)} open={true} meta={sheet.item_meta ?? {}} pursed hideEmpty />
         {/each}
         <details class="inv-pane" data-pane-kind="other" open>
           <summary class="inv-pane-head">
@@ -82,7 +92,7 @@
 
     {#if enc}
       <button type="button" class={['enc', 'hot', over && 'over']} data-modal={sheet.encumbrance_table ? 'modal-encumbrance' : undefined}>
-        <span class="f"><span class="k">Encumbrance:</span><span class="v"><span class="num">{sheet.carried_weight_cn.toLocaleString('en-GB')}</span> cn carried{#if sheet.current_weight_band} — <i>{sheet.current_weight_band}</i>{/if}</span></span>
+        <span class="f"><span class="k">Encumbrance:</span><span class="v"><span class="num">{sheet.carried_weight_cn.toLocaleString('en-GB')}</span> cn carried{#if encState}{' — '}<i>{encState}</i>{/if}</span></span>
         <span class="encbar"><i style="width:{fillPct.toFixed(1)}%"></i>{#each marks as m (m.cn)}<b style="left:{m.pct}%"></b>{/each}</span>
         <span class="marks">{#each marks as m (m.cn)}<span style="left:{m.pct}%">{m.cn}</span>{/each}<span class="max">{sheet.max_load.toLocaleString('en-GB')} max</span></span>
         {#if over}<span class="over">Over-encumbered — drop or stash items to move.</span>{/if}

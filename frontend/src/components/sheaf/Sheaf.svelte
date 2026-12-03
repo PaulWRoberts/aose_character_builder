@@ -3,7 +3,7 @@
   // Choosing a tab pulls that sheet out by its tab and lays it on top (C5 shuffle).
   // ←/→ and PgUp/PgDn step in reading order. Lower sheets are inert.
   import { onMount } from 'svelte';
-  import { fitScale, pileOrder, seedFrom, sheetFromHash, stepSheet, tornPolygon } from '../../lib/sheaf.js';
+  import { fitScale, pileOrder, ringStain, seedFrom, sheetFromHash, stepSheet, tornPolygon } from '../../lib/sheaf.js';
   import { overlay, closeOverlay } from '../../lib/overlay.svelte.js';
   import InkRail from './InkRail.svelte';
 
@@ -131,7 +131,7 @@
             <b>{ROMAN[i]}</b>{leaf.label}{#if leaf.dot}<span class="dot" title={leaf.dot}></span>{/if}
           </button>
           <div class="parch folio" role="tabpanel" id="{leaf.id}-panel" aria-labelledby="{leaf.id}-tab"
-               inert={depth !== 0} style="clip-path:{tornPolygon(seedFrom(`${key}:${leaf.id}`))}"
+               inert={depth !== 0} style="clip-path:{tornPolygon(seedFrom(`${key}:${leaf.id}`))};{ringStain(seedFrom(`ring:${key}:${leaf.id}`))}"
                bind:this={folios[leaf.id]}>
             <div class="rail l"></div><div class="rail t"></div><div class="rail b"></div>
             {@render page(leaf, i)}

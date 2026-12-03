@@ -285,3 +285,137 @@ def test_phone_single_class_xp_stacks_so_the_line_does_not_wrap():
     phone = _phone_css()
     assert ".sheaf .xps:not(.multi) .xp-track{grid-template-columns:1fr}" in phone
     assert ".sheaf .xps:not(.multi) .xp-track .levelup{grid-column:1;grid-row:auto;justify-self:start}" in phone
+
+
+def test_each_sheet_carries_its_own_seeded_ring_stain(client):
+    # Real paper doesn't repeat: the cup ring is seeded per sheet (position, size, echo,
+    # sometimes absent) and server rendering stays deterministic.
+
+    first = client.get("/character/mira").text
+    again = client.get("/character/mira").text
+    rings = re.findall(r'class="parch folio"[^>]*style="([^"]*)"', first)
+    assert rings == re.findall(r'class="parch folio"[^>]*style="([^"]*)"', again)
+    stains = [re.search(r"--ring:([^;]*)", s) for s in rings]
+    assert len(rings) >= 3
+    present = [m.group(1) for m in stains if m]
+    assert present, "no sheet is stained"
+    assert len(set(present)) == len(present), "two sheets share a ring"
+
+
+# ── Sheet I · The Record: initiative ring, Hit column, meta quadrant, size floor ──
+
+def _record_client(tmp_path, **rules):
+    chars = tmp_path / "characters"
+    chars.mkdir()
+    spec = _spec("Brannoc Ironhand", "fighter", race_id="dwarf")
+    spec.ruleset = RuleSet(**rules)
+    save_character("bran", spec, chars)
+    app = create_app(data_dir=DATA_DIR, characters_dir=chars,
+                     drafts_dir=tmp_path / "drafts", examples_dir=tmp_path / "examples")
+    return TestClient(app)
+
+
+def _record(html):
+    return html[html.index('class="idrow"'):html.index('id="sheet-2"')]
+
+
+def test_initiative_ring_sits_beside_the_shield_under_group_initiative(tmp_path):
+    """C5's Combat block is shield · ring · trapezoid. Without the optional
+    individual-initiative rule initiative is a d6 per side with no modifier, so
+    the ring says so and opens nothing — and the DEX row drops its Initiative cell."""
+    rec = _record(_record_client(tmp_path).get("/character/bran").text)
+    ring = re.search(r'<div class="cwrap init"[^>]*>\s*<span class="ring num">d6</span>\s*'
+                     r'<span class="cap">Initiative</span>\s*<span class="hint">per side</span>', rec)
+    assert ring, "group-initiative ring missing"
+    assert 'data-modal="modal-init"' not in rec
+    dex = rec[rec.index('modal-ability-DEX'):rec.index('modal-ability-CON')]
+    assert ">Initiative<" not in dex
+
+
+def test_initiative_ring_opens_the_breakdown_under_individual_initiative(tmp_path):
+    rec = _record(_record_client(tmp_path, individual_initiative=True).get("/character/bran").text)
+    assert re.search(r'<button type="button" class="cwrap init" data-modal="modal-init">\s*'
+                     r'<span class="ring num">\+1</span>', rec)
+    dex = rec[rec.index('modal-ability-DEX'):rec.index('modal-ability-CON')]
+    assert ">Initiative<" in dex
+
+
+def test_weapon_rows_carry_a_hit_bonus_not_a_repeated_thac0(tmp_path):
+    """Descending AC: each weapon row shows its bonus to the d20 roll (STR 15 → +1
+    on Unarmed), not its adjusted THAC0; the line under reads THAC0 · Missile."""
+    rec = _record(_record_client(tmp_path).get("/character/bran").text)
+    head = re.search(r'<table class="weap">.*?</thead>', rec, re.S).group(0)
+    assert re.search(r"<th[^>]*>Hit</th>", head) and ">THAC0<" not in head
+    row = re.search(r'<tr class="w[^"]*"[^>]*>\s*<td class="l">Unarmed.*?</tr>', rec, re.S).group(0)
+    cells = re.findall(r'<td class="m">([^<]*)</td>', row)
+    assert cells[1] == "+1"           # Dmg, Hit, then the 10 matrix rolls
+    assert cells[2:] == [str(18 - d) for d in range(9, -1, -1)]  # THAC0 19 − 1, vs AC 9…0
+    under = rec[rec.index('class="under-table"'):]
+    under = under[:under.index('</div>') + 6]
+    assert re.search(r'<span class="k">THAC0:</span>.*?<span class="num">19</span>', under, re.S)
+    assert re.search(r'<span class="k">Missile:</span>\s*<span class="v"><span class="num">\+1</span>', under)
+
+
+def test_ascending_weapon_rows_show_the_total_attack_bonus(tmp_path):
+    rec = _record(_record_client(tmp_path, ascending_ac=True).get("/character/bran").text)
+    row = re.search(r'<tr class="w[^"]*"[^>]*>\s*<td class="l">Unarmed.*?</tr>', rec, re.S).group(0)
+    assert re.findall(r'<td class="m">([^<]*)</td>', row)[1] == "+1"
+    under = rec[rec.index('class="under-table"'):]
+    assert re.search(r'<span class="k">Attack:</span>.*?<span class="num">\+0</span>', under, re.S)
+    assert re.search(r'<span class="k">Missile:</span>\s*<span class="v"><span class="num">\+1</span>', under)
+
+
+def test_meta_quadrant_takes_the_grant_controls(tmp_path):
+    """The meta column beside the name only holds Print/PDF and Rules locally
+    (no Player/Begun: the data has neither). The XP row spans the full width so
+    Grant/Drain sit under the meta column and the Experience line never wraps."""
+    html = _record_client(tmp_path).get("/character/bran").text
+    idrow = html[html.index('class="idrow"'):html.index('class="hr"')]
+    # namebox, fields, xp row and meta block are all direct grid items of .idrow
+    assert re.search(r'class="idrow">\s*<div class="namebox"', idrow)
+    css = SHEET_CSS.read_text(encoding="utf-8")
+    assert re.search(r'\.sheaf \.idrow\{display:grid;grid-template-columns:minmax\(0,1fr\) 280px;'
+                     r'grid-template-areas:"name meta" "fields meta" "xp xp"', css)
+    assert re.search(r"\.sheaf \.xprow\{[^}]*grid-template-columns:minmax\(0,1fr\) 280px", css)
+    assert "Player" not in idrow and "Begun" not in idrow
+
+
+def test_name_lettering_shrinks_to_fit_instead_of_an_ellipsis(tmp_path):
+    html = _record_client(tmp_path).get("/character/bran").text
+    assert re.search(r'<h1 class="cname" style="--len:16">', html)
+    css = SHEET_CSS.read_text(encoding="utf-8")
+    cname = re.search(r"\.sheaf \.namebox \.cname\{([^}]*)\}", css).group(1)
+    assert "text-overflow:ellipsis" not in cname and "cqi" in cname
+    assert re.search(r"\.sheaf \.namebox\{[^}]*container-type:inline-size", css)
+    for body in re.findall(r"\.sheaf \.namebox \.cname\{([^}]*)\}", _phone_css()):
+        assert "ellipsis" not in body and "font-size:29px" not in body
+
+
+_RECORD_SELECTORS = (".idrow", ".namebox", ".cname", ".f4", ".xprow", ".xps", ".xp-track", ".xpline",
+                     ".xpgrant", ".levelup", ".metab", ".core", ".abrow", ".L", ".score", ".subs",
+                     ".sv", ".circ", ".sit", ".combat", ".vit", ".cwrap", ".acshield", ".trap",
+                     ".ring", ".arms", ".weap", ".under-table", ".mv")
+
+
+def _font_sizes(css, selectors):
+    css = re.sub(r"/\*.*?\*/", "", css, flags=re.S)
+    out = []
+    for sel, body in re.findall(r"([^{}]+)\{([^{}]*)\}", css):
+        if not any(re.search(re.escape(s) + r"(?![\w-])", sel) for s in selectors):
+            continue
+        for px in re.findall(r"font-size:([\d.]+)px", body):
+            out.append((sel.strip(), float(px)))
+    return out
+
+
+def test_record_sheet_text_meets_the_size_floor():
+    """Spec §4.2: captions ≥10px rendered. Sheet I is scaled to k≈0.91 at
+    1440×900, so desktop Sheet I text is ≥11px CSS; the phone is unscaled (≥10px)."""
+    css = SHEET_CSS.read_text(encoding="utf-8")
+    desk = css[:css.index("@media (max-width:900px)")]
+    small = [(s, px) for s, px in _font_sizes(desk, _RECORD_SELECTORS) if px < 11]
+    assert small == [], small
+    phone = [(s, px) for s, px in _font_sizes(_phone_css(), _RECORD_SELECTORS) if px < 10]
+    assert phone == [], phone
+    # the global .cap caption is 10.5px: Sheet I lifts it
+    assert re.search(r"\.sheaf \.(?:idrow|core)[^{]*\.cap[^{]*\{[^}]*font-size:1[1-9]", desk)

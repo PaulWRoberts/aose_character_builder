@@ -4,13 +4,17 @@
    ============================================================ */
 
 /* parchment: stains, a coffee ring, fibres, a burnt edge.
-   Lay it on a .lay wrapper so the drop-shadow survives the torn clip-path. */
+   Lay it on a .lay wrapper so the drop-shadow survives the torn clip-path.
+   The cup ring is per sheet: ringStain(seedFrom(id)) in sheaf.js sets --ring/--ring2
+   inline (seeded, so SSR is stable; sometimes absent). The reset here keeps a nested
+   .parch (an overlay inside a sheet) from inheriting its parent's ring. */
 .lay{filter:drop-shadow(0 14px 16px rgba(0,0,0,.55)) drop-shadow(0 2px 3px rgba(0,0,0,.5))}
 .parch{position:relative;background-color:var(--paper);
+  --ring:linear-gradient(transparent,transparent);--ring2:linear-gradient(transparent,transparent);
   background-image:
     radial-gradient(ellipse 220px 160px at 78% 22%,var(--stain),transparent 70%),
     radial-gradient(ellipse 140px 110px at 18% 82%,var(--stain),transparent 70%),
-    radial-gradient(circle 70px at 64% 71%,transparent 62px,rgba(120,72,20,.12) 64px,transparent 68px),
+    var(--ring,linear-gradient(transparent,transparent)),var(--ring2,linear-gradient(transparent,transparent)),
     radial-gradient(ellipse at 45% 40%,var(--paper-hi),transparent 70%),
     repeating-linear-gradient(83deg,rgba(90,60,20,.035) 0 1px,transparent 1px 5px),
     repeating-linear-gradient(-7deg,rgba(255,255,255,.05) 0 2px,transparent 2px 9px);
@@ -128,8 +132,9 @@
 .mini-sheet .mctl{display:flex;flex-direction:column;gap:8px;border-top:1.5px solid var(--rule);padding-top:10px}
 .mini-sheet .mctl .inline-form{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:0}
 
-/* the small gem action (Uncial label after a gem), usable on any page */
-.mini{display:inline-flex;align-items:center;gap:7px;font-family:var(--unc);font-size:15px;color:var(--ink);text-decoration:none;white-space:nowrap;
+/* the small gem action (Fell small-caps label after a gem), usable on any page.
+   Action labels are never Uncial: its letterforms mislead on short verbs ("Hire" reads "Dire"). */
+.mini{display:inline-flex;align-items:center;gap:7px;font-family:var(--sc);font-size:16px;color:var(--ink);text-decoration:none;white-space:nowrap;
   background:none;border:0;padding:0;cursor:pointer;text-transform:none;letter-spacing:0}
 .mini:hover{color:var(--rubric-dk)}
 .mini:disabled{opacity:.45;cursor:default}

@@ -259,3 +259,87 @@ def test_favicon_is_served_locally(client):
     ico = client.get("/favicon.ico")
     assert ico.status_code == 200 and ico.headers["content-type"].startswith("image/svg+xml")
     assert ico.content == svg.content
+
+
+# ── owner review: Uncial off controls, Characters nav, seeded ring stain ────
+
+def _all_rules():
+    """(file, selector, body) for every rule in the sheaf stylesheets, comments stripped."""
+    out = []
+    for path in sorted(CSS_DIR.glob("*.css")):
+        css = re.sub(r"/\*.*?\*/", "", path.read_text(encoding="utf-8"), flags=re.S)
+        for sel, body in re.findall(r"([^{}]+)\{([^{}]*)\}", css):
+            out.append((path.name, " ".join(sel.split()), body.replace(" ", "")))
+    return out
+
+
+# Plaque/campaign nav and wizard step tabs are click targets too (and "Settings" read
+# "Sectings" in Uncial); the sheet divider tabs keep Uncial, echoing each sheet's heading.
+ACTION = re.compile(r"\.mini\b|\.gbtn\b|\.btn\b|button\.primary|\.button\.primary|\.levelup\b"
+                    r"|\.plaque nav a\b|\.campaign-nav\b|\.wizard-steps\b")
+
+
+def test_action_labels_are_set_in_fell_small_caps_not_uncial():
+    # Uncial's letterforms mislead on short verbs ("Hire" reads "Dire"): every clickable
+    # action label is IM Fell English SC; Uncial stays on titles, names and banners.
+    for name, sel, body in _all_rules():
+        if ACTION.search(sel) and "font-family:" in body:
+            assert "font-family:var(--unc)" not in body, f"{name}: `{sel}` sets an action in Uncial"
+    for want in (r"(^|,)\.mini$", r"(^|,)\.gbtn$", r"\.sheaf \.mini$", r"\.ledger \.btn$"):
+        bodies = [b for _, s, b in _all_rules() if re.search(want, s.split(",")[-1].strip()) or re.search(want, s)]
+        assert any("font-family:var(--sc)" in b for b in bodies), want
+
+
+def test_fell_small_caps_digits_come_from_alegreya():
+    css = _css().replace(" ", "").replace("\n", "")
+    faces = re.findall(r"@font-face\{([^}]*)\}", css)
+    assert any("font-family:'IMFellEnglishSC'" in f and "alegreya-variable.woff2" in f
+               and "U+0030-0039" in f.upper() for f in faces)
+
+
+def _nav(html):
+    return re.search(r"<nav>(.*?)<details", html, re.S).group(1)
+
+
+def test_plaque_has_characters_and_marks_it_on_character_pages(client):
+    roster = _nav(client.get("/").text)
+    assert re.search(r'<a href="/" class="on">Characters</a>', roster)
+    sheet = _nav(client.get("/character/thorin").text)
+    assert re.search(r'<a href="/" class="on">Characters</a>', sheet)
+    settings = _nav(client.get("/settings").text)
+    assert re.search(r'<a href="/">Characters</a>', settings)
+    assert re.search(r'<a href="/settings" class="on">Settings</a>', settings)
+
+
+def test_local_plaque_never_offers_a_dead_campaigns_link(client):
+    html = client.get("/").text
+    assert 'href="/campaigns"' not in html
+
+
+def test_hosted_plaque_offers_campaigns_in_the_bar_and_the_menu(tmp_path):
+    c = _auth_client(tmp_path)
+    assert c.post("/login/session", json={"idToken": "tok-alice"}).status_code == 200
+    html = c.get("/").text
+    nav, menu = html.split("<details", 1)
+    assert nav.count('href="/campaigns"') == 1 and menu.count('href="/campaigns"') == 1
+    assert nav.index(">Characters<") < nav.index(">Campaigns<") < nav.index(">Settings<")
+
+
+def test_jinja_plaque_has_characters_and_no_campaigns_signed_out(tmp_path):
+    html = _auth_client(tmp_path).get("/login").text
+    assert html.count('<a href="/">Characters</a>') == 2  # bar + ☰ menu
+    assert 'href="/campaigns"' not in html
+
+
+def test_active_plaque_link_is_underlined_in_rubric():
+    css = _css().replace(" ", "")
+    assert re.search(r"\.plaquenava\.on\{[^}]*border-bottom:2pxsolidvar\(--rubric\)", css)
+
+
+def test_ring_stain_is_not_baked_into_every_parchment():
+    css = _css().replace(" ", "")
+    parch = re.search(r"(?:^|\})\s*\.parch\{([^}]*)\}", css).group(1)
+    assert "circle70pxat64%71%" not in parch
+    assert "var(--ring," in parch and "var(--ring2," in parch
+    # a nested .parch (overlay inside a sheet) must not inherit its parent's ring
+    assert re.search(r"--ring:linear-gradient\(transparent,transparent\)", parch)

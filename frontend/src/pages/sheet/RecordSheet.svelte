@@ -24,6 +24,18 @@
   const rules = $derived(sheet.enabled_optional_rules);
   const multi = $derived(sheet.advancement.length > 1);
   const choices = $derived(sheet.level_choices.reduce((n, c) => n + (c.remaining ?? 1), 0));
+  const indiv = $derived(sheet.individual_initiative);
+  // Cell labels drop the words the row already says (Spec §4.2 floor: shorter, not smaller).
+  const SHORT = { 'Spoken Languages': 'Languages', 'XP Modifier': 'XP', 'NPC Reactions': 'Reactions',
+    'Retainers Max': 'Retainers', 'Retainers Loyalty': 'Loyalty' };
+  // The DEX initiative modifier only exists under the individual-initiative rule;
+  // by the book initiative is a d6 per side.
+  const cells = (ab) => ab.table.filter((c) => indiv || !(ab.ability === 'DEX' && c.label === 'Initiative'));
+  const dexMissile = $derived.by(() => {
+    const v = sheet.abilities.find((a) => a.ability === 'DEX')?.table.find((c) => c.label === 'Missile')?.value;
+    const n = v == null || v === 'None' ? 0 : parseInt(String(v).replace('−', '-'), 10) || 0;
+    return n;
+  });
 </script>
 
 {#snippet seal(adv)}
@@ -37,8 +49,7 @@
 {/snippet}
 
 <div class="idrow">
-  <div>
-    <div class="namebox"><h1 class="cname"><span>{sheet.name.charAt(0)}</span>{sheet.name.slice(1)}</h1></div>
+    <div class="namebox"><h1 class="cname" style="--len:{[...sheet.name].length}"><span>{sheet.name.charAt(0)}</span>{sheet.name.slice(1)}</h1></div>
     <div class="f4">
       <div class="f"><span class="k">Class:</span><span class="v">{sheet.advancement.map((a) => a.name).join(' / ')}</span></div>
       <div class="f"><span class="k">Level:</span><span class="v num">{sheet.advancement.map((a) => a.current_level).join(' / ')}</span></div>
@@ -88,7 +99,6 @@
         {/if}
       </div>
     </div>
-  </div>
   <div class="metab">
     <div class="corner">
       <a class="mini" href="{base}/print" target="_blank"><span class="gem"></span>Print</a>
@@ -112,18 +122,19 @@
   <div>
     <h2 class="sech">Abilities</h2>
     {#each sheet.abilities as ab (ab.ability)}
+      {@const row = cells(ab)}
       <div class="abrow">
         <span class="L" title={prime(ab) ? 'Prime requisite' : undefined}>{abbr(ab.ability)}{#if prime(ab)}<sup>✓</sup>{/if}</span>
         <button type="button" class="score num hot" data-modal="modal-ability-{ab.ability}" aria-label="{ab.ability} {ab.score} — breakdown">
           {ab.score}{#if ab.has_conditional}<span class="dag" title={cond}>†</span>{/if}{#if ab.score !== ab.base_score}<sub>{ab.base_score}</sub>{/if}
         </button>
-        <div class={['subs', ab.table.length + 1 >= 4 && 'dense']} style="--cells:{ab.table.length + 1}">
-          {#each ab.table as c (c.label)}
-            <div><span class="cap">{c.label}</span><span class={['num', neg(c.value) && 'neg', c.value.length > 4 && 'long']}>{c.value === 'None' ? '±0' : c.value}</span></div>
+        <div class={['subs', row.length + 1 >= 4 && 'dense']} style="--cells:{row.length + 1}">
+          {#each row as c (c.label)}
+            <div><span class="cap" title={SHORT[c.label] ? c.label : undefined}>{SHORT[c.label] ?? c.label}</span><span class={['num', neg(c.value) && 'neg', c.value.length > 4 && 'long']}>{c.value === 'None' ? '±0' : c.value}</span></div>
           {/each}
           <button type="button" class="tmp hot" data-pop="pop-temp" data-ability={ab.ability}
                   {@attach payload({ ability: ab.ability, tempDelta: ab.temp_delta })}>
-            <span class="cap">Temp. adj.</span><span class={['num', ab.temp_delta < 0 && 'neg']}>{ab.temp_delta === 0 ? '—' : signed(ab.temp_delta)}</span>
+            <span class="cap" title="Temporary adjustment">Temp.</span><span class={['num', ab.temp_delta < 0 && 'neg']}>{ab.temp_delta === 0 ? '—' : signed(ab.temp_delta)}</span>
           </button>
         </div>
       </div>
@@ -152,11 +163,18 @@
         <span class="cap">Armour class{#if sheet.ac_has_conditional} <span class="dag" title={cond}>†</span>{/if}</span>
         <span class="hint">unarmoured {asc ? sheet.unarmored_ac_ascending : sheet.unarmored_ac_descending}</span>
       </button>
-      {#if sheet.individual_initiative}
-        <button type="button" class="cwrap" data-modal="modal-init">
+      {#if indiv}
+        <button type="button" class="cwrap init" data-modal="modal-init">
           <span class="ring num">{signed(sheet.initiative_modifier)}</span>
           <span class="cap">Initiative{#if sheet.initiative_has_conditional} <span class="dag" title={cond}>†</span>{/if}</span>
+          <span class="hint">individual</span>
         </button>
+      {:else}
+        <div class="cwrap init" title="Initiative is rolled per side on a d6, with no individual modifier">
+          <span class="ring num">d6</span>
+          <span class="cap">Initiative</span>
+          <span class="hint">per side</span>
+        </div>
       {/if}
       <button type="button" class="cwrap hpw" data-pop="pop-hp">
         <span class="trap"><span class="num">{sheet.current_hp}<small>/{sheet.max_hp}</small></span></span>
@@ -174,7 +192,7 @@
   <div>
     <table class="weap">
       <thead>
-        <tr><th class="l">Weapon in hand</th><th>Dmg</th><th>{asc ? 'Hit' : 'THAC0'}</th><th colspan="10" class="span">Roll needed to hit armour class</th></tr>
+        <tr><th class="l">Weapon in hand</th><th>Dmg</th><th title={asc ? 'Attack bonus' : 'Bonus to the roll'}>Hit</th><th colspan="10" class="span">Roll needed to hit armour class</th></tr>
         <tr class="ac"><td></td><td></td><td></td>{#each toHitRow(sheet.thac0) as c (c.desc)}<td>{asc ? c.asc : c.desc}</td>{/each}</tr>
       </thead>
       <tbody>
@@ -189,7 +207,7 @@
               {#if atk.range_ft}<em>{atk.range_ft[0]}/{atk.range_ft[1]}/{atk.range_ft[2]}′</em>{/if}
             </td>
             <td class="m">{atk.damage}</td>
-            <td class="m">{asc ? signed(atk.to_hit_ascending) : atk.to_hit_thac0}</td>
+            <td class="m">{asc ? signed(atk.to_hit_ascending) : signed(sheet.thac0 - atk.to_hit_thac0)}</td>
             {#each toHitRow(atk.to_hit_thac0) as c (c.desc)}<td class="m">{c.roll}</td>{/each}
           </tr>
         {/each}
@@ -203,6 +221,10 @@
         <span class="k">{asc ? 'Attack:' : 'THAC0:'}</span>
         <span class="v"><span class="num">{asc ? signed(sheet.attack_bonus) : sheet.thac0}</span>{#if sheet.attack_has_conditional} <span class="dag">†</span>{/if} <i class="of">· full matrix ☞</i></span>
       </button>
+      <div class="f" title={asc ? 'Attack bonus with missiles: attack + Dexterity' : 'Dexterity bonus to missile rolls'}>
+        <span class="k">Missile:</span>
+        <span class="v"><span class="num">{signed(asc ? sheet.attack_bonus + dexMissile : dexMissile)}</span></span>
+      </div>
     </div>
   </div>
   <div>

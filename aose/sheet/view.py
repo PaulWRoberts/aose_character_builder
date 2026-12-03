@@ -142,6 +142,9 @@ class SheetFeature(BaseModel):
     text: str
     source: str
     spell_detail: DetailCard | None = None
+    # data flag ``mechanical.referee_option``: a creation-time option (e.g. the
+    # race's NPC-only classes) — kept for print, left off the live sheet's face
+    referee_option: bool = False
 
 
 class InnateAbilityRow(BaseModel):
@@ -155,10 +158,45 @@ class InnateAbilityRow(BaseModel):
     spell_detail: DetailCard | None = None
 
 
+# Sheet III item glyphs (game-icons.net, self-hosted under static/icons/): picked
+# by an item's catalog type or category, never by its id. A category without a
+# fitting icon gets none rather than a wrong one.
+_GLYPH_BY_ITEM_TYPE = {"container": "backpack"}
+_GLYPH_BY_CATEGORY = {"magic_rods_staves_wands": "wizard-staff", "scrolls": "scroll-unfurled"}
+
+
+def item_glyph(item) -> str | None:
+    """The icon name for a catalog item, from its type/category alone."""
+    return (_GLYPH_BY_ITEM_TYPE.get(getattr(item, "item_type", ""))
+            or _GLYPH_BY_CATEGORY.get(getattr(item, "category", "")))
+
+
+class ItemMeta(BaseModel):
+    """Per-catalog-id facts the Possessions ledger shows beside a row."""
+    weight_cn: int = 0          # per unit, as the catalog lists it
+    glyph: str | None = None
+
+
+def _item_meta(spec: CharacterSpec, data: GameData) -> dict[str, "ItemMeta"]:
+    ids: set[str] = set()
+    for s in [spec, *(r.spec for r in spec.retainers)]:
+        ids.update(i.catalog_id for i in s.items)
+        ids.update(c.catalog_id for c in s.containers)
+        ids.update(m.catalog_id for m in s.magic_items)
+    ids.update(a.armor_id for a in spec.animals if a.armor_id)
+    out = {}
+    for cid in sorted(ids):
+        item = data.items.get(cid)
+        if item is not None:
+            out[cid] = ItemMeta(weight_cn=item.weight_cn, glyph=item_glyph(item))
+    return out
+
+
 class EquippedRow(BaseModel):
     slot: str
     item_name: str
     item_id: str = ""
+    catalog_id: str = ""        # the catalog item (item_id is the PC's instance id)
 
 
 class ProficientWeaponView(BaseModel):
@@ -475,6 +513,7 @@ class CharacterSheet(BaseModel):
     treasure_weight_cn: int = 0
     carrying_treasure: bool = False
     max_load: int = MAX_LOAD
+    item_meta: dict[str, ItemMeta] = Field(default_factory=dict)  # catalog id → glyph/weight
 
     inventory_groups: list[TopLevelGroup] = Field(default_factory=list)
     total_wealth_gp: int = 0
@@ -702,7 +741,9 @@ def _xp_to_next(spec: CharacterSpec, data: GameData) -> tuple[int | None, int | 
 def _feature_row(feat, source: str, data: GameData) -> SheetFeature:
     spell_id = getattr(feat, "spell_id", None)
     detail = spell_card(data.spells[spell_id]) if spell_id in (data.spells or {}) else None
-    return SheetFeature(name=feat.name, text=feat.text, source=source, spell_detail=detail)
+    referee = bool((getattr(feat, "mechanical", None) or {}).get("referee_option"))
+    return SheetFeature(name=feat.name, text=feat.text, source=source, spell_detail=detail,
+                        referee_option=referee)
 
 
 def _feature_visible(feat, ruleset: RuleSet) -> bool:
@@ -753,7 +794,8 @@ def _equipped(spec: CharacterSpec, data: GameData) -> list[EquippedRow]:
             continue
         item = data.items.get(inst.catalog_id)
         name = item.name if item is not None else inst.catalog_id
-        rows.append(EquippedRow(slot=inst.equip, item_name=name, item_id=inst.instance_id))
+        rows.append(EquippedRow(slot=inst.equip, item_name=name, item_id=inst.instance_id,
+                                catalog_id=inst.catalog_id))
     return rows
 
 
@@ -2063,6 +2105,7 @@ def build_sheet(spec: CharacterSpec, data: GameData) -> CharacterSheet:
         carrying_treasure=spec.carrying_treasure,
         max_load=MAX_LOAD,
         inventory_groups=build_inventory_groups(spec, data),
+        item_meta=_item_meta(spec, data),
         total_wealth_gp=valuables_engine.total_wealth_gp(spec),
         enabled_optional_rules=_enabled_optional_rules(spec.ruleset),
         encumbrance_mode=spec.ruleset.encumbrance,

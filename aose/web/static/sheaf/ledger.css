@@ -5,7 +5,7 @@
    ============================================================ */
 
 .ledger{max-width:1100px}
-.ledger .campaign-nav{font-family:var(--unc);font-size:16px;letter-spacing:0;gap:22px;margin-bottom:18px}
+.ledger .campaign-nav{font-family:var(--sc);font-size:17px;letter-spacing:0;gap:22px;margin-bottom:18px}
 .ledger .campaign-nav a{text-decoration:none;color:var(--ink)}
 .ledger .campaign-nav a::before{content:"☞ ";color:var(--rubric)}
 .ledger .campaign-heading{border-bottom:3px double var(--ink);padding-bottom:10px;margin-bottom:18px}
@@ -38,7 +38,7 @@
 .ledger .campaign-notice{border-left:4px solid var(--rubric);background:rgba(163,22,13,.06);font-style:italic}
 
 /* gem actions */
-.ledger .btn{display:inline-flex;align-items:center;gap:7px;font-family:var(--unc);font-weight:400;font-size:15px;letter-spacing:0;text-transform:none;
+.ledger .btn{display:inline-flex;align-items:center;gap:7px;font-family:var(--sc);font-weight:400;font-size:16px;letter-spacing:0;text-transform:none;
   line-height:1.2;min-height:0;padding:3px 10px 3px 4px;border:1.5px solid var(--ink);background:rgba(255,250,230,.35);color:var(--ink);text-decoration:none}
 .ledger .btn::before{content:"";width:20px;height:14px;flex:none;border-radius:2px;
   background:radial-gradient(ellipse at 40% 35%,#ff9a86 0,#e1281a 22%,#8c0e07 62%,#3d0402 100%);box-shadow:0 0 0 2.5px #1c0703}

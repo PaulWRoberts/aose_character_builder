@@ -52,7 +52,7 @@
 .wizard-page .strip .seal{width:20px;height:20px}
 .wizard-steps{list-style:none;display:flex;flex-wrap:wrap;gap:0;margin:0 0 18px;padding:0;border-bottom:2px solid var(--ink)}
 .wizard-steps li{position:relative;margin:0 -4px -2px 0}
-.wizard-steps li > a,.wizard-steps li > span.tabface{display:flex;align-items:center;gap:6px;padding:6px 14px 5px;font-family:var(--unc);font-size:14.5px;color:var(--ink);text-decoration:none;
+.wizard-steps li > a,.wizard-steps li > span.tabface{display:flex;align-items:center;gap:6px;padding:6px 14px 5px;font-family:var(--sc);font-size:16px;color:var(--ink);text-decoration:none;
   background:linear-gradient(var(--paper-hi),var(--paper));border:1.5px solid var(--ink);border-bottom:0;border-radius:6px 6px 0 0;box-shadow:inset 0 -3px 4px rgba(90,60,20,.12)}
 .wizard-steps .step-num{font-family:var(--cap);font-weight:800;font-size:11px;color:var(--rubric-dk)}
 .wizard-steps li.done > a:hover{background:var(--paper-hi);color:var(--rubric-dk)}
@@ -74,7 +74,7 @@
 .so-opt.selected .gem{opacity:1}
 .so-opt.active{background:rgba(163,22,13,.08)}
 .so-opt:focus-within{outline:2px solid rgba(163,22,13,.35);outline-offset:-2px}
-.so-opt .so-name{font-family:var(--unc);font-size:17px}
+.so-opt .so-name{font-family:var(--sc);font-size:17px;letter-spacing:.02em}
 .so-opt .so-sub{margin-left:auto;font-family:var(--sc);font-size:13px;color:var(--mute);text-align:right}
 .so-opt.disabled{cursor:pointer;color:var(--mute)}
 .so-opt.disabled .so-name{text-decoration:line-through;text-decoration-color:rgba(163,22,13,.5)}
@@ -115,7 +115,7 @@
 }
 
 /* the older step forms inside the wizard: their primary buttons become gem buttons */
-.leafpage button.primary,.leafpage .button.primary{display:inline-flex;align-items:center;gap:8px;font-family:var(--unc);font-size:16px;font-weight:400;text-transform:none;letter-spacing:0;
+.leafpage button.primary,.leafpage .button.primary{display:inline-flex;align-items:center;gap:8px;font-family:var(--sc);font-size:16.5px;font-weight:400;text-transform:none;letter-spacing:0;
   background:rgba(255,250,230,.35);color:var(--ink);border:1.5px solid var(--ink);border-radius:0;padding:4px 12px;box-shadow:none;cursor:pointer}
 .leafpage button.primary::before,.leafpage .button.primary::before{content:"";width:22px;height:15px;flex:none;border-radius:2px;
   background:radial-gradient(ellipse at 40% 35%,#ff9a86 0,#e1281a 22%,#8c0e07 62%,#3d0402 100%);box-shadow:0 0 0 3px #1c0703,0 1px 3px 3px rgba(0,0,0,.35);margin:0 4px 0 3px}
@@ -135,7 +135,7 @@
 .leafpage .wizard-steps li.current::after,.leafpage .wizard-steps li.locked .step-label::after{content:none}
 .leafpage .wizard-steps li.locked{opacity:1}
 .leafpage .wizard-steps .step-num{display:inline;width:auto;height:auto;border:0;background:none;font-family:var(--cap);font-weight:800;font-size:11px;color:var(--rubric-dk)}
-.leafpage .wizard-steps .step-label{font-family:var(--unc);font-weight:400;font-size:14.5px;letter-spacing:0;text-transform:none}
+.leafpage .wizard-steps .step-label{font-family:var(--sc);font-weight:400;font-size:16px;letter-spacing:0;text-transform:none}
 .leafpage .wizard-steps li.done > a:hover{color:var(--rubric-dk)}
 .leafpage .wizard-steps li.todo .step-num{color:rgba(42,26,14,.55)}
 .wiz-body h2{margin:0 0 6px;font-size:26px;border-bottom:2px solid var(--ink);padding-bottom:6px}

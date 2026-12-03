@@ -2,7 +2,7 @@
   // The roster: each character is a small sheaf on the desk. The top card opens
   // the sheet; its gem actions export, share with the campaign, or strike it.
   import DeleteCharacter from '../components/DeleteCharacter.svelte';
-  import { seedFrom, tornPolygon } from '../lib/sheaf.js';
+  import { ringStain, seedFrom, tornPolygon } from '../lib/sheaf.js';
   let { data } = $props();
   const n = $derived(data.characters.length);
 </script>
@@ -31,7 +31,7 @@
         <li class="rcard" data-char={c.id}>
           <div class="rpile" aria-hidden="true"><i></i><i></i></div>
           <div class="rlay">
-            <div class="parch rtop" style="clip-path:{tornPolygon(seedFrom(`roster:${c.id}`), { depth: 5 })}">
+            <div class="parch rtop" style="clip-path:{tornPolygon(seedFrom(`roster:${c.id}`), { depth: 5 })};{ringStain(seedFrom(`ring:${c.id}`), { r: [30, 44] })}">
               <a class="rname" href="/character/{c.id}"><span class="cap1">{c.name.slice(0, 1)}</span>{c.name.slice(1)}</a>
               <span class="char-meta">{c.class_name}{#if c.separate_race_class} · {c.race_name}{/if}</span>
               <div class="rmarks">

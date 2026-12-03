@@ -108,3 +108,11 @@ def test_login_is_one_card_on_the_desk(tmp_path):
     assert 'class="parch lost auth-card"' in html
     assert 'id="google-signin"' in html and "Sign in with Google" in html
     assert "/static/sheaf/pages.css" in html
+
+
+def test_select_one_names_are_legible_not_uncial():
+    """Race/class names in the wizard's Select one menu are click targets;
+    Uncial misreads them ("Duergar" as "Ouersar"), so they use IM Fell SC."""
+    css = (PROJECT_ROOT / "aose" / "web" / "static" / "sheaf" / "pages.css").read_text(encoding="utf-8")
+    assert ".so-opt .so-name{font-family:var(--sc)" in css
+    assert ".so-opt .so-name{font-family:var(--unc)" not in css

@@ -30,7 +30,7 @@ body{
 .brass::before,.brass::after{content:"";position:absolute;top:50%;width:6px;height:6px;margin-top:-3px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#fff3c8,#7a5a18)}
 .brass::before{left:7px} .brass::after{right:7px}
 .plaque nav{margin-left:auto;display:flex;gap:26px;align-items:center;min-width:0}
-.plaque nav a{font-family:var(--unc);color:#ead2a0;text-decoration:none;font-size:17px;text-shadow:0 2px 3px #000}
+.plaque nav a{font-family:var(--sc);color:#ead2a0;text-decoration:none;font-size:18.5px;letter-spacing:.02em;text-shadow:0 2px 3px #000}
 .plaque nav a:hover{color:#fff}
 .plaque nav a.on{color:#fff;border-bottom:2px solid var(--rubric)}
 .plaque .who{font-family:var(--body);font-style:italic;font-size:14px;opacity:.85;display:inline-block;max-width:22ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:bottom}
@@ -68,7 +68,7 @@ select,textarea{font-family:var(--body);background-color:rgba(255,250,230,.4);bo
 input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid rgba(163,22,13,.35);outline-offset:1px}
 
 /* gem button: an Uncial label set beside a red gem */
-.gbtn{display:inline-flex;align-items:center;gap:8px;font-family:var(--unc);font-size:16px;background:rgba(255,250,230,.35);border:1.5px solid var(--ink);padding:4px 12px 4px 6px;cursor:pointer;color:var(--ink);text-decoration:none}
+.gbtn{display:inline-flex;align-items:center;gap:8px;font-family:var(--sc);font-size:16.5px;background:rgba(255,250,230,.35);border:1.5px solid var(--ink);padding:4px 12px 4px 6px;cursor:pointer;color:var(--ink);text-decoration:none}
 .gbtn:hover{background:rgba(163,22,13,.12)}
 .gbtn.plain{padding-left:12px}
 

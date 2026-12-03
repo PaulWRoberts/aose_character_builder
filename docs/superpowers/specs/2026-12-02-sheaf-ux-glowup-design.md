@@ -89,9 +89,9 @@ These come from C5.
 
 | Role | Face | Use |
 |---|---|---|
-| `--unc` display | Uncial Antiqua | sheet titles, names, banner lettering, tab labels, button labels |
+| `--unc` display | Uncial Antiqua | sheet titles, names, banner lettering, the sheets' divider-tab labels. **Not** button labels or nav links (owner review, 2026-12-02: on short click targets Uncial misleads — "Hire" reads "Dire", "Settings" reads "Sectings"; see `ux-report/REPORT.md` §2) |
 | `--body` | IM Fell English (+ italic) | prose, item names, field values |
-| `--sc` | IM Fell English SC | field keys ("Class:", "Experience:") |
+| `--sc` | IM Fell English SC | field keys ("Class:", "Experience:"); **every clickable label**: gem buttons (`.mini`, `.gbtn`), wizard/ledger buttons, footer prev/next, Level up, plaque and campaign nav, wizard step tabs. Its digits map to Alegreya (lining) |
 | `--num` | Alegreya 500/700/800 | **every number**: lining, tabular figures (`.num`). IM Fell's old-style numerals are illegible ("11" reads as "II") |
 | `--cap` | Alegreya Sans SC 700/800 | tiny uppercase captions under boxes and table headers |
 
@@ -103,9 +103,9 @@ The floor is 12px rendered for anything a player must read during play. Captions
   - Poly Haven `dark_wood` (CC0), self-hosted 1k JPEG;
   - a darkening gradient and a vignette;
   - a warm candle-glow gradient with a slow flicker (none under `prefers-reduced-motion`).
-- **Plaque.** The top bar: a brass nameplate (app title, links to the roster) and Uncial nav links. On phones the nav collapses to the current section plus a ☰ menu.
+- **Plaque.** The top bar: a brass nameplate (app title, links to the roster) and Fell small-caps nav links: Characters · Campaigns (hosted only) · Settings, the current one underlined in rubric. On phones the nav collapses to the current section plus a ☰ menu.
 - **Parchment** (`.parch`):
-  - a layered gradient texture with stains, a faint ring and fibres;
+  - a layered gradient texture with stains, fibres and a faint cup ring seeded per sheet (position on a margin, size, echo angle; about one sheet in three has none);
   - inset burn shadows;
   - a **torn edge** as a seeded clip-path;
   - a drop shadow on a wrapper element, so the shadow follows the tear.
@@ -117,7 +117,7 @@ The floor is 12px rendered for anything a player must read during play. Captions
   - parchment-coloured Uncial lettering;
   - each one leans slightly differently (deterministic per banner).
   A tool row (Shop, Manage…) may sit beside it and wraps under it on narrow widths.
-- **Gem button.** A small faceted red gem with an Uncial label; it glows on hover. Used for every on-sheet action.
+- **Gem button.** A small faceted red gem with a Fell small-caps label; it glows on hover. Used for every on-sheet action.
 - **Wax seal.** A round red seal:
   - the overlay close button (×);
   - Level Up (live when `can_level`, greyed when not);
@@ -370,6 +370,8 @@ Owner decisions are recorded in the body: approach A, one design language, locat
 - Player and Begun are dropped from the meta block, since the data has neither.
 - Placement of the remaining current-sheet elements (table in §5.4), including level-up pickers opening from the Level-up seal.
 - Read-only and print renders stay Jinja (no Node in production), restyled and grouped by sheet but not pixel-matched. Campaign game state becomes a final "Campaign Ledger" sheet.
+- Sheet II special abilities: a feature with the data flag `mechanical.referee_option` (the races' "NPC-Only Classes (Referee Option)") is a creation-time eligibility rule, not something the character can do, so the live sheet's face leaves it out (`SheetFeature.referee_option`); the print sheet still lists it. Every other feature stays, with its source inline in small caps ("Combat · dwarf", "Combat · fighter"), so same-named race and class entries read apart and each keeps its own modal. A trailing "(Optional Rule)" moves from the name into the source ("Magic-Users and Staves · magic-user · optional rule"); the modal keeps the full title.
+- Sheet IV: every book spell leads with C5's circle — hollow (in the book; a button that memorises it through the drawer's own `POST /spells/assign`, or opens the drawer when its circle has no free slot), filled (memorised, ready), struck (memorised, spent). A "Memorised today · n of m" line heads each caster block: "the slate is clean — Memorise ☞" when empty, the memorised names for an arcane caster (whose circles list the whole book), nothing more for a divine caster (whose circles list only what is memorised). The header names each caster type's level ("arcane caster · level 3"; a multiclass shows the casting class's level).
 
 ## 13. Left to the builder
 
