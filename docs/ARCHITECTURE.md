@@ -1234,6 +1234,15 @@ host (`git pull && docker compose up -d --build`) — no registry, no CI.
   tarball; live database/sidecars are excluded. Local files are archived too.
   Fourteen-day rotation and optional S3 copy via `AOSE_BACKUP_S3` remain in
   the shell wrapper. Restore into a clean state directory with the app stopped.
+- **`deploy/deploy.sh` + `deploy.ps1`** — `deploy.sh` runs on the box:
+  preflight (`.env`, session secret, `deploy/data` owned by uid 1000, clean
+  checkout), fast-forward to `origin/<branch>`, pre-deploy `backup.sh`,
+  `docker compose up -d --build app`, then waits on the container healthcheck.
+  The prior image is kept as `aose-builder:previous`; an unhealthy new
+  container restores that image and the old commit. The body is one brace
+  group so the `git merge` that rewrites the script can't corrupt the running
+  copy. `deploy.ps1` is the Windows-side wrapper: refuses unpushed/dirty work,
+  then runs `deploy.sh` over SSH (`-SshHost` or `AOSE_DEPLOY_HOST`).
 
 The operator runbook is [`DEPLOYMENT.md`](DEPLOYMENT.md).
 

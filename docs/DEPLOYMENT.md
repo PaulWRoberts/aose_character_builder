@@ -228,7 +228,32 @@ in the database. Local auth-off JSON characters are unaffected. Export/import
 remains the portable character format, without campaign membership or share
 tokens. Campaigns are available only with `AOSE_AUTH=1`.
 
-No registry, no CI — the box builds from its own checkout:
+No registry, no CI — the box builds from its own checkout. `deploy/deploy.sh`
+does the whole update: checks `.env` and `deploy/data` ownership, refuses a
+dirty checkout, fast-forwards to `origin/main` (or a branch given as the first
+argument), takes a backup with `backup.sh`, rebuilds and restarts the app, and
+waits for the container healthcheck. If the new container doesn't turn healthy
+within 120 s, it restores the previous image and commit and exits non-zero.
+
+On the box:
+
+```bash
+/srv/aose/aose-builder/deploy/deploy.sh
+```
+
+From a Windows dev machine (checks the branch is committed and pushed, then
+runs the same script over SSH):
+
+```powershell
+.\deploy\deploy.ps1 -SshHost ubuntu@ose-builder.dungeoncrawl.quest
+```
+
+Set `AOSE_DEPLOY_HOST` (a `user@host` or an `~/.ssh/config` alias) to drop
+`-SshHost`. `-SkipBackup` (or `AOSE_DEPLOY_SKIP_BACKUP=1` on the box) skips the
+pre-deploy backup; `AOSE_DEPLOY_HEALTH_TIMEOUT` changes the wait. Backups land
+in the same `/srv/aose/backups` rotation as the nightly cron job.
+
+The manual equivalent, if ever needed:
 
 ```bash
 cd /srv/aose/aose-builder
