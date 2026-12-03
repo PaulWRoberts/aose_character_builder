@@ -840,7 +840,13 @@ Illusionist/Magic-user/Thief). New languages: `hephaestan`, `language_of_wolves`
   result is cleared (0.0.12 bug) and d4 numerals are drawn larger. Mode
   (`sound`/`silent`/`off`, `localStorage aose.dice`, default off under
   `prefers-reduced-motion`) is the plaque's `DiceToggle`. Sounds are self-hosted
-  in `aose/web/static/dice/sounds/`.
+  in `aose/web/static/dice/sounds/`. So only 3d6 tumble at a time, the wizard
+  rolls abilities one score per press (`POST …/abilities/roll` rolls the next of
+  STR→CHA into `draft["ability_dice"]`; `draft["abilities"]` appears only with all
+  six, so downstream code sees a full set or none). *Roll again*
+  (`POST …/abilities/reset`) shows once all six are in, wipes them and restarts at
+  STR; under Strict Mode only a hopeless set may start over, and the first roll
+  already locks the rules step.
   `lib/events.js` installs the document listeners: same-origin links and every
   form submit go through the cycle (a component vetoes with `preventDefault`,
   e.g. a confirm), Back/Forward re-fetch. Native URLs — `/static`, login/logout,

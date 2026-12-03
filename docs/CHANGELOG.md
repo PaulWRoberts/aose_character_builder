@@ -8,6 +8,7 @@ For the living architecture (how the subsystems fit together *now*), see
 
 | Date | Feature | Branch | Spec/Plan slug |
 |---|---|---|---|
+| 2026-12-03 | Abilities rolled one score per press (STR→CHA, 3d6 each); Roll again (`/abilities/reset`, after all six, Strict-gated) starts over at STR; brighter dice red; d20 favicon | sheaf-ux-glowup | 2026-12-03-3d-dice-roller(-design) |
 | 2026-12-03 | 3D dice roller: server-rolled dice replayed as tumbling oxblood dice (IM Fell numerals, plastic-on-wood sound) before the result shows; plaque toggle sound/silent/off | sheaf-ux-glowup | 2026-12-03-3d-dice-roller(-design) |
 | 2026-12-02 | Sheaf review follow-ups: Possessions as a C5 ledger (worn & wielded, ×qty, glyphs, no Unarmed/coin rows, empty locations hidden, engine thresholds + state on the bar); Sheet I initiative ring, Hit column, rebalanced meta, 10px floor, fitted names; notes from the top, referee options off the sheet, memorise circles + memorised-today strip; action labels and nav off Uncial; Characters/Campaigns nav; seeded ring stains | sheaf-ux-glowup | docs/ux-review/2026-12-02/REPORT.md; spec §4.2, §12 rulings |
 | 2026-12-02 | Sheaf UX test fixes: legacy `button:hover` ink no longer bleeds into sheaf controls (glow restored); multiclass XP one aligned row per class; ability cells size to content and stack on phone; phone tabs on one baseline; phone full lists truly full-screen; single-class XP stacks on phone; wax-seal favicon | sheaf-ux-glowup | docs/ux-review/2026-12-02/REPORT.md |

@@ -47,18 +47,53 @@ def test_abilities_page_shows_roll_button_before_rolling(client):
     assert r.status_code == 200
     assert "Abilities" in r.text
     assert f'/wizard/{draft_id}/abilities/roll' in r.text
+    assert "Roll STR" in r.text
+
+
+def test_each_press_rolls_the_next_score_in_order(client, tmp_path):
+    draft_id = _start_draft(client)
+    order = ["STR", "INT", "WIS", "DEX", "CON", "CHA"]
+    for i, name in enumerate(order):
+        client.post(f"/wizard/{draft_id}/abilities/roll")
+        draft = load_draft(draft_id, tmp_path / "drafts")
+        assert list(draft["ability_dice"]) == order[:i + 1]
+        assert len(draft["ability_dice"][name]) == 3
+        assert ("abilities" in draft) == (name == "CHA")
+        page = client.get(f"/wizard/{draft_id}/abilities").text
+        if name != "CHA":
+            assert f"Roll {order[i + 1]}" in page and "Continue" not in page
+    assert client.post(f"/wizard/{draft_id}/abilities/roll").status_code == 400
+
+
+def test_roll_again_appears_after_all_six_and_starts_over(client, tmp_path):
+    draft_id = _start_draft(client)
+    # Strict Mode off (its checkbox absent): Roll again is a free start-over
+    client.post(f"/wizard/{draft_id}/rules",
+                data={"encumbrance": "basic", "creation_method": "advanced"})
+    client.post(f"/wizard/{draft_id}/abilities/roll")
+    assert "Roll again" not in client.get(f"/wizard/{draft_id}/abilities").text
+    for _ in range(5):
+        client.post(f"/wizard/{draft_id}/abilities/roll")
+    page = client.get(f"/wizard/{draft_id}/abilities").text
+    assert f"/wizard/{draft_id}/abilities/reset" in page and "Roll again" in page
+    assert client.post(f"/wizard/{draft_id}/abilities/reset").status_code == 303
+    draft = load_draft(draft_id, tmp_path / "drafts")
+    assert "abilities" not in draft and not draft.get("ability_dice")
+    assert "Roll STR" in client.get(f"/wizard/{draft_id}/abilities").text
 
 
 def test_abilities_page_shows_scores_after_rolling(client):
     draft_id = _start_draft(client)
-    client.post(f"/wizard/{draft_id}/abilities/roll")
+    for _ in range(6):
+        client.post(f"/wizard/{draft_id}/abilities/roll")
     r = client.get(f"/wizard/{draft_id}/abilities")
     assert "Continue" in r.text
 
 
 def test_roll_stores_per_die_results_on_draft(client, tmp_path):
     draft_id = _start_draft(client)
-    client.post(f"/wizard/{draft_id}/abilities/roll")
+    for _ in range(6):
+        client.post(f"/wizard/{draft_id}/abilities/roll")
     draft = load_draft(draft_id, tmp_path / "drafts")
     dice = draft["ability_dice"]
     assert set(dice) == set(draft["abilities"])
@@ -70,7 +105,7 @@ def test_roll_stores_per_die_results_on_draft(client, tmp_path):
 
 def test_abilities_page_shows_individual_dice(client, tmp_path):
     draft_id = _start_draft(client)
-    client.post(f"/wizard/{draft_id}/abilities/roll")
+    client.post(f"/wizard/{draft_id}/abilities/roll")  # STR shows as soon as it lands
     draft = load_draft(draft_id, tmp_path / "drafts")
     str_dice = draft["ability_dice"]["STR"]
     r = client.get(f"/wizard/{draft_id}/abilities")

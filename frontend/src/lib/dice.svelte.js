@@ -18,9 +18,9 @@ const FADE_MS = 450;            // …then fade away
 const COLORSET = {
   name: 'aose-oxblood',
   foreground: '#0d0806',
-  background: '#7a0d0d',
+  background: '#b3140f',
   outline: 'none',
-  edge: '#650a0a',
+  edge: '#960f0b',
   texture: 'none',
   material: 'none', // the library's matte "plastic" (phong) finish
 };

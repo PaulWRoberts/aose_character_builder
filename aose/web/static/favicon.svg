@@ -1,20 +1,17 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <!-- the sheaf's red wax seal: a pressed rim round a domed gem -->
-  <defs>
-    <radialGradient id="wax" cx="36%" cy="32%" r="75%">
-      <stop offset="0" stop-color="#e8584a"/>
-      <stop offset=".38" stop-color="#b3180f"/>
-      <stop offset=".78" stop-color="#6d0a05"/>
-      <stop offset="1" stop-color="#3c0402"/>
-    </radialGradient>
-    <radialGradient id="gem" cx="38%" cy="34%" r="70%">
-      <stop offset="0" stop-color="#ff8a7a"/>
-      <stop offset=".45" stop-color="#c8200f"/>
-      <stop offset="1" stop-color="#5a0703"/>
-    </radialGradient>
-  </defs>
-  <path fill="url(#wax)" d="M32 2l5 4 6-2 3 5 6 1 1 6 5 3-2 6 4 5-4 5 2 6-5 3-1 6-6 1-3 5-6-2-5 4-5-4-6 2-3-5-6-1-1-6-5-3 2-6-4-5 4-5-2-6 5-3 1-6 6-1 3-5 6 2z"/>
-  <circle cx="32" cy="32" r="19" fill="none" stroke="#3c0402" stroke-opacity=".55" stroke-width="3"/>
-  <circle cx="32" cy="32" r="12" fill="url(#gem)"/>
-  <ellipse cx="28" cy="27.5" rx="4" ry="2.6" fill="#fff" fill-opacity=".55"/>
+  <!-- a red d20 like the rolling dice, lit from the upper left -->
+  <g stroke="#3c0402" stroke-width="1.4" stroke-linejoin="round">
+    <path fill="#ef5a45" d="M32 3L7 17.5 32 17z"/>
+    <path fill="#c7231a" d="M32 3l25 14.5L32 17z"/>
+    <path fill="#dc3a2b" d="M7 17.5L32 17 16 43z"/>
+    <path fill="#a8150f" d="M7 17.5L16 43 7 46.5z"/>
+    <path fill="#b81a12" d="M57 17.5L32 17l16 26z"/>
+    <path fill="#86100a" d="M57 17.5L48 43l9 3.5z"/>
+    <path fill="#94120c" d="M7 46.5L16 43l16 18z"/>
+    <path fill="#b3140f" d="M16 43h32L32 61z"/>
+    <path fill="#6e0a06" d="M48 43l9 3.5L32 61z"/>
+    <path fill="#e8402f" d="M32 17L16 43h32z"/>
+  </g>
+  <path fill="none" stroke="#2a0301" stroke-width="2.6" stroke-linejoin="round" d="M32 3l25 14.5v29L32 61 7 46.5v-29z"/>
+  <text x="32" y="38" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="13" font-weight="700" fill="#140504">20</text>
 </svg>

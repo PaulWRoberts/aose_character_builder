@@ -79,9 +79,9 @@ def test_spa_roll_redirect_carries_the_dice(client):
     assert r.status_code == 200
     body = r.json()
     assert body["redirect"]
-    assert len(body["dice"]) == 18
-    scores = load_draft(draft_id, client._drafts)["abilities"]
-    assert sum(d["value"] for d in body["dice"]) == sum(scores.values())
+    assert len(body["dice"]) == 3                      # one score: STR's 3d6
+    str_dice = load_draft(draft_id, client._drafts)["ability_dice"]["STR"]
+    assert [d["value"] for d in body["dice"]] == str_dice
     assert all(d["sides"] == 6 for d in body["dice"])
 
 

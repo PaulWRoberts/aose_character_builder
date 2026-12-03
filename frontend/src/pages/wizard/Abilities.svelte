@@ -6,11 +6,8 @@
 <h2>Abilities</h2>
 
 {#if !data.abilities_rolled}
-  <p class="muted">Roll <strong>3d6 in order</strong> for your six ability scores.
-     Once rolled they're fixed for this character.</p>
-  <form method="post" action="/wizard/{data.draft_id}/abilities/roll" class="inline-form">
-    <button type="submit" class="primary">Roll 3d6</button>
-  </form>
+  <p class="muted">Roll <strong>3d6 in order</strong>, one score at a time, from
+     Strength down to Charisma.</p>
 {:else}
   <p class="muted">Rolled 3d6 in order.</p>
   {#if data.subpar}
@@ -26,21 +23,35 @@
       You may use <em>Roll again</em> for a fresh set.
     </p>
   {/if}
-  <table class="abilities-roll">
-    <thead><tr><th>Ability</th><th>Dice</th><th>Score</th><th>Mod</th></tr></thead>
-    <tbody>
-      {#each data.ability_rows as ab (ab.name)}
-        <tr>
-          <td>{ab.name}</td>
+{/if}
+
+<table class="abilities-roll">
+  <thead><tr><th>Ability</th><th>Dice</th><th>Score</th><th>Mod</th></tr></thead>
+  <tbody>
+    {#each data.ability_rows as ab (ab.name)}
+      <tr class:pending={ab.score == null}>
+        <td>{ab.name}</td>
+        {#if ab.score != null}
           <td class="muted">{#if ab.dice?.length}{ab.dice.join(' + ')}{/if}</td>
           <td class="num">{ab.score}</td>
           <td class="num">{signed(ab.modifier)}</td>
-        </tr>
-      {/each}
-    </tbody>
-  </table>
+        {:else if ab.name === data.next_ability}
+          <td colspan="3">
+            <form method="post" action="/wizard/{data.draft_id}/abilities/roll" class="inline-form">
+              <button type="submit" class="primary">Roll {ab.name}</button>
+            </form>
+          </td>
+        {:else}
+          <td class="muted" colspan="3">&mdash;</td>
+        {/if}
+      </tr>
+    {/each}
+  </tbody>
+</table>
+
+{#if data.abilities_rolled}
   {#if data.can_reroll}
-    <form method="post" action="/wizard/{data.draft_id}/abilities/roll" class="inline-form">
+    <form method="post" action="/wizard/{data.draft_id}/abilities/reset" class="inline-form">
       <button type="submit">Roll again</button>
     </form>
   {/if}

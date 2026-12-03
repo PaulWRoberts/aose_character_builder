@@ -241,7 +241,7 @@ def test_no_hover_paints_an_ink_slab_or_light_text_on_parchment():
             raise AssertionError(f"{name}: `{sel}` paints an ink slab on hover")
 
 
-# ── favicon: the sheaf's red wax seal, never a 404 ─────────────────────────
+# ── favicon: a red d20 like the rolling dice, never a 404 ─────────────────────────
 
 FAVICON_LINK = '<link rel="icon" href="/static/favicon.svg" type="image/svg+xml">'
 

@@ -68,6 +68,13 @@ def roll_3d6_in_order_detailed(
     return [[_die(r, 6) for _ in range(3)] for _ in range(6)]
 
 
+def roll_3d6_detailed(rng: Optional[random.Random] = None) -> list[int]:
+    """One ability score's three d6, kept individually (the score is the sum).
+    The wizard rolls the six scores one at a time with this."""
+    r = rng or random.Random()
+    return [_die(r, 6) for _ in range(3)]
+
+
 def roll_blessed_hp_sets(
     hit_dice: list[str],
     *,

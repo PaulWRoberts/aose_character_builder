@@ -26,7 +26,7 @@ from aose.engine.ability_mods import (
 from aose.engine.alignment import allowed_alignments as _allowed_alignments
 from aose.engine import spells as spell_engine
 from aose.engine.dice import (
-    roll_3d6_in_order_detailed,
+    roll_3d6_detailed,
     roll_blessed_hp_sets,
     roll_first_level_hp,
     roll_hp,
@@ -331,7 +331,7 @@ def _strict_floor_index(draft: dict[str, Any], steps: list[str]) -> int:
     if not _ruleset_of(draft).strict_mode:
         return 0
     floor = 0
-    if "abilities" in draft:
+    if "abilities" in draft or draft.get("ability_dice"):
         floor = max(floor, steps.index("abilities"))
     if _has_hp(draft):
         floor = max(floor, steps.index("class_setup"))
@@ -349,20 +349,40 @@ def _strict_back_gate(draft: dict[str, Any], step: str,
     return None
 
 
-def _seed_draft_abilities(draft: dict[str, Any]) -> None:
-    """Roll 3d6 in order and store the six scores on the draft.
+def _next_unrolled_ability(draft: dict[str, Any]) -> str | None:
+    """The next ability (in STR→CHA order) still to roll, or None when done."""
+    if "abilities" in draft:
+        return None
+    rolled = draft.get("ability_dice") or {}
+    return next((a.value for a in ABILITY_ORDER if a.value not in rolled), None)
 
-    Abilities are always 3d6 down the line — there are no alternate methods,
-    and the roll is locked once the draft exists.
 
-    The individual dice are stashed in ``draft["ability_dice"]`` (draft-only,
-    never persisted to the character) so the abilities step can show what each
-    die rolled.
+def _roll_next_ability(draft: dict[str, Any]) -> None:
+    """Roll 3d6 for the next ability in order (one button press per score).
+
+    Abilities are always 3d6 down the line — there are no alternate methods.
+    Each score's dice are kept in ``draft["ability_dice"]`` (draft-only, never
+    persisted to the character); ``draft["abilities"]`` appears only once all
+    six are rolled, so everything downstream still sees a complete set or none.
     """
-    names = [a.value for a in ABILITY_ORDER]
-    dice = roll_3d6_in_order_detailed()
-    draft["abilities"] = {name: sum(d) for name, d in zip(names, dice)}
-    draft["ability_dice"] = {name: d for name, d in zip(names, dice)}
+    name = _next_unrolled_ability(draft)
+    if name is None:
+        return
+    rolled = draft.setdefault("ability_dice", {})
+    rolled[name] = roll_3d6_detailed()
+    if len(rolled) == len(ABILITY_ORDER):
+        draft["abilities"] = {a.value: sum(rolled[a.value]) for a in ABILITY_ORDER}
+
+
+def _may_start_over(draft: dict[str, Any]) -> bool:
+    """Roll again (start over at STR) is free unless Strict Mode holds a
+    complete, non-hopeless set."""
+    if not _ruleset_of(draft).strict_mode:
+        return True
+    if "abilities" not in draft:
+        return False
+    warn = ability_warnings(draft["abilities"])
+    return warn["subpar"] or bool(warn["rock_bottom"])
 
 
 @router.get("/new")
@@ -526,14 +546,29 @@ async def post_abilities_roll(request: Request, draft_id: str):
     blocked = _strict_back_gate(draft, "abilities", draft_id)
     if blocked:
         return blocked
-    if "abilities" in draft:
-        warn = ability_warnings(draft["abilities"])
-        hopeless = warn["subpar"] or bool(warn["rock_bottom"])
-        if _ruleset_of(draft).strict_mode and not hopeless:
-            raise HTTPException(400, "Ability scores are already rolled and locked.")
+    if _next_unrolled_ability(draft) is None:
+        raise HTTPException(400, "All six ability scores are rolled — use Roll again to start over.")
+    if not draft.get("ability_dice"):
+        # first score of a fresh set: nothing downstream can stand on it yet
+        _clear_after_abilities(draft)
+        draft.pop("abilities_confirmed", None)
+    _roll_next_ability(draft)
+    save_draft(draft_id, draft, _drafts_dir(request))
+    return _redirect(f"/wizard/{draft_id}/abilities")
+
+
+@router.post("/{draft_id}/abilities/reset")
+async def post_abilities_reset(request: Request, draft_id: str):
+    """Roll again: wipe every rolled score and start over at STR."""
+    draft = _load(request, draft_id)
+    blocked = _strict_back_gate(draft, "abilities", draft_id)
+    if blocked:
+        return blocked
+    if not _may_start_over(draft):
+        raise HTTPException(400, "Ability scores are already rolled and locked.")
     _clear_after_abilities(draft)
-    draft.pop("abilities_confirmed", None)
-    _seed_draft_abilities(draft)
+    for key in ("abilities", "ability_dice", "abilities_confirmed"):
+        draft.pop(key, None)
     save_draft(draft_id, draft, _drafts_dir(request))
     return _redirect(f"/wizard/{draft_id}/abilities")
 
@@ -545,23 +580,28 @@ async def get_abilities(request: Request, draft_id: str):
     if blocked:
         return blocked
     ctx = _base_context(request, draft_id, draft, "abilities")
-    rolled = "abilities" in draft
-    ctx["abilities_rolled"] = rolled
-    if rolled:
-        ability_dice = draft.get("ability_dice", {})
-        ctx["ability_rows"] = [
-            {
-                "name": ab.value,
-                "score": draft["abilities"][ab.value],
-                "modifier": ability_modifier(draft["abilities"][ab.value]),
-                "dice": ability_dice.get(ab.value),
-            }
-            for ab in ABILITY_ORDER
-        ]
-        warn = ability_warnings(draft["abilities"])
-        ctx.update(warn)  # subpar, rock_bottom
-        hopeless = warn["subpar"] or bool(warn["rock_bottom"])
-        ctx["can_reroll"] = (not _ruleset_of(draft).strict_mode) or hopeless
+    complete = "abilities" in draft
+    ctx["abilities_rolled"] = complete
+    ctx["next_ability"] = _next_unrolled_ability(draft)
+    ability_dice = draft.get("ability_dice") or {}
+    rows = []
+    for ab in ABILITY_ORDER:
+        if complete:
+            score = draft["abilities"][ab.value]
+        elif ab.value in ability_dice:
+            score = sum(ability_dice[ab.value])
+        else:
+            score = None
+        rows.append({
+            "name": ab.value,
+            "score": score,
+            "modifier": None if score is None else ability_modifier(score),
+            "dice": ability_dice.get(ab.value),
+        })
+    ctx["ability_rows"] = rows
+    if complete:
+        ctx.update(ability_warnings(draft["abilities"]))  # subpar, rock_bottom
+        ctx["can_reroll"] = _may_start_over(draft)
     return page(request, "wizard", ctx)
 
 
