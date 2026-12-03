@@ -27,6 +27,8 @@ from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
 from starlette.responses import HTMLResponse, JSONResponse, Response
 
+from aose.engine import dice as dice_engine
+
 SPA_HEADER = "x-aose-spa"
 APP_DIR = Path(__file__).parent / "static" / "app"
 
@@ -134,13 +136,22 @@ class SpaRedirectMiddleware(BaseHTTPMiddleware):
     """
 
     async def dispatch(self, request: Request, call_next):  # type: ignore[override]
-        response = await call_next(request)
-        if not wants_json(request) or not (300 <= response.status_code < 400):
+        if not wants_json(request):
+            return await call_next(request)
+        # Every physical die the engine rolls for this request lands in the
+        # tray; the app replays them as 3D dice before showing the result.
+        # (The list is shared with call_next's task through the copied context.)
+        with dice_engine.tray() as rolled:
+            response = await call_next(request)
+        if not (300 <= response.status_code < 400):
             return response
         location = response.headers.get("location")
         if location is None:
             return response
-        converted = JSONResponse({"redirect": location})
+        body: dict[str, Any] = {"redirect": location}
+        if rolled:
+            body["dice"] = rolled
+        converted = JSONResponse(body)
         for key, value in response.raw_headers:
             if key.lower() == b"set-cookie":
                 converted.raw_headers.append((key, value))

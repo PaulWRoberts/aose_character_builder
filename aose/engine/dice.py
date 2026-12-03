@@ -1,9 +1,43 @@
 import random
 import re
-from typing import Optional
+from contextlib import contextmanager
+from contextvars import ContextVar
+from typing import Generator, Optional
 
 _DICE_RE = re.compile(r"^\s*(\d+)d(\d+)\s*([+-]\s*\d+)?\s*$")
 _NDS_RE = re.compile(r"^\s*(\d+)d(\d+)")
+
+# -- the dice tray -----------------------------------------------------------
+# While a tray is open (one per app request, see ``SpaRedirectMiddleware``),
+# every real die the engine rolls is recorded as ``{"sides", "value"}`` so the
+# front end can replay it as 3D dice landing on the same faces. Table picks with
+# an odd number of rows (``1d7``) are not physical dice and are not recorded.
+PHYSICAL_SIDES = frozenset({2, 3, 4, 6, 8, 10, 12, 20, 100})
+_TRAY: ContextVar[Optional[list[dict]]] = ContextVar("dice_tray", default=None)
+
+
+@contextmanager
+def tray() -> Generator[list[dict], None, None]:
+    """Record every physical die rolled inside the block into the yielded list."""
+    rolled: list[dict] = []
+    token = _TRAY.set(rolled)
+    try:
+        yield rolled
+    finally:
+        _TRAY.reset(token)
+
+
+def record(sides: int, value: int) -> None:
+    """Put one rolled die in the open tray (no-op without one)."""
+    rolled = _TRAY.get()
+    if rolled is not None and sides in PHYSICAL_SIDES:
+        rolled.append({"sides": sides, "value": value})
+
+
+def _die(r: random.Random, sides: int) -> int:
+    value = r.randint(1, sides)
+    record(sides, value)
+    return value
 
 
 def roll(dice: str, rng: Optional[random.Random] = None) -> int:
@@ -14,12 +48,12 @@ def roll(dice: str, rng: Optional[random.Random] = None) -> int:
     n, s = int(m.group(1)), int(m.group(2))
     mod = int(m.group(3).replace(" ", "")) if m.group(3) else 0
     r = rng or random.Random()
-    return sum(r.randint(1, s) for _ in range(n)) + mod
+    return sum(_die(r, s) for _ in range(n)) + mod
 
 
 def roll_3d6_in_order(rng: Optional[random.Random] = None) -> list[int]:
     r = rng or random.Random()
-    return [sum(r.randint(1, 6) for _ in range(3)) for _ in range(6)]
+    return [sum(_die(r, 6) for _ in range(3)) for _ in range(6)]
 
 
 def roll_3d6_in_order_detailed(
@@ -31,7 +65,7 @@ def roll_3d6_in_order_detailed(
     wizard to show what each die rolled; this detail is draft-only and never
     persisted to the character."""
     r = rng or random.Random()
-    return [[r.randint(1, 6) for _ in range(3)] for _ in range(6)]
+    return [[_die(r, 6) for _ in range(3)] for _ in range(6)]
 
 
 def roll_blessed_hp_sets(
@@ -100,5 +134,6 @@ def roll_hp(
         v = r.randint(1, s)
         while v < effective_min:
             v = r.randint(1, s)
+        record(s, v)          # only the kept die is shown
         total += v
     return total
