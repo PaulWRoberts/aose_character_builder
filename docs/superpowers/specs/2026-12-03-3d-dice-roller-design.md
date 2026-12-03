@@ -52,6 +52,17 @@ MP3s.
 - **Assets.** The plastic dicehit + wood-table surface MP3s are copied into
   `aose/web/static/dice/sounds/` (committed, small).
 
+## Follow-up: the player throws every extra die
+
+Abilities roll one score per press. HP rolls one set per press: Blessed humans
+throw a second set on a second press and keep the better total; under the
+*re-roll 1s & 2s* rule a 1 or 2 stays on the page (struck once re-rolled) and the
+player re-rolls just those dice until none is left. The secondary skill's d100 is
+a real die; "roll for two skills" asks for two more presses, and a repeat or a
+further roll-twice is struck and rolled again. Feature-choice tables stay one
+press (weighted picks, not physical dice); level-up HP and retainers have no
+re-roll rule.
+
 ## Left to the builder
 
 Toss strength / scale tuning, linger timing, exact toggle placement and icon.

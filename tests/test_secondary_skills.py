@@ -14,6 +14,17 @@ PROJECT_ROOT = Path(__file__).parent.parent
 DATA_DIR = PROJECT_ROOT / "data"
 
 
+def _roll_skill_through(client, draft_id, presses=40):
+    """Press Roll skill until it settles (a "roll for two skills" result needs
+    more presses, re-rolling repeats and further roll-twice results)."""
+    for _ in range(presses):
+        draft = load_draft(draft_id, client._drafts_dir)
+        if "secondary_skill" in draft:
+            return draft["secondary_skill"]
+        assert client.post(f"/wizard/{draft_id}/identity/skill-roll").status_code == 303
+    raise AssertionError("skill never settled")
+
+
 @pytest.fixture
 def client(tmp_path):
     characters_dir = tmp_path / "characters"
@@ -187,7 +198,7 @@ def test_identity_get_does_not_autoroll_skill(client):
 
 def test_identity_get_does_not_replace_existing_skill(client):
     draft_id = _drive_to_identity(client)
-    client.post(f"/wizard/{draft_id}/identity/skill-roll")
+    _roll_skill_through(client, draft_id)
     first = load_draft(draft_id, client._drafts_dir)["secondary_skill"]
     client.get(f"/wizard/{draft_id}/identity")
     second = load_draft(draft_id, client._drafts_dir)["secondary_skill"]
@@ -199,10 +210,11 @@ def test_identity_get_does_not_replace_existing_skill(client):
 def test_skill_reroll_changes_skill_when_not_strict(client):
     _disable_strict(client)
     draft_id = _drive_to_identity(client)
-    client.post(f"/wizard/{draft_id}/identity/skill-roll")  # first roll
+    _roll_skill_through(client, draft_id)  # first roll
     before = load_draft(draft_id, client._drafts_dir)["secondary_skill"]
     for _ in range(20):
         client.post(f"/wizard/{draft_id}/identity/skill-roll")
+        _roll_skill_through(client, draft_id)
         after = load_draft(draft_id, client._drafts_dir)["secondary_skill"]
         if after != before:
             return
@@ -219,7 +231,7 @@ def test_skill_reroll_redirects_to_identity_when_not_strict(client):
 
 def test_skill_reroll_rejected_when_strict(client):
     draft_id = _drive_to_identity(client)
-    client.post(f"/wizard/{draft_id}/identity/skill-roll")  # first roll OK
+    _roll_skill_through(client, draft_id)  # first roll OK
     r = client.post(f"/wizard/{draft_id}/identity/skill-roll")  # second rejected
     assert r.status_code == 400
 
@@ -233,7 +245,7 @@ def test_identity_get_hides_controls_when_strict(client):
 def test_identity_get_shows_controls_when_not_strict(client):
     _disable_strict(client)
     draft_id = _drive_to_identity(client)
-    client.post(f"/wizard/{draft_id}/identity/skill-roll")
+    _roll_skill_through(client, draft_id)
     r = client.get(f"/wizard/{draft_id}/identity")
     assert "Re-roll skill" in r.text
 
@@ -243,7 +255,7 @@ def test_identity_get_shows_controls_when_not_strict(client):
 def test_post_identity_manual_pick_collapses_to_one_when_not_strict(client):
     _disable_strict(client)
     draft_id = _drive_to_identity(client)
-    client.post(f"/wizard/{draft_id}/identity/skill-roll")
+    _roll_skill_through(client, draft_id)
     r = client.post(
         f"/wizard/{draft_id}/identity",
         data={"name": "Gloin", "alignment": "law", "secondary_skill": "Mason"},
@@ -255,7 +267,7 @@ def test_post_identity_manual_pick_collapses_to_one_when_not_strict(client):
 
 def test_post_identity_strict_ignores_submitted_skill(client):
     draft_id = _drive_to_identity(client)
-    client.post(f"/wizard/{draft_id}/identity/skill-roll")
+    _roll_skill_through(client, draft_id)
     locked = load_draft(draft_id, client._drafts_dir)["secondary_skill"]
     client.post(
         f"/wizard/{draft_id}/identity",
@@ -267,7 +279,7 @@ def test_post_identity_strict_ignores_submitted_skill(client):
 def test_post_identity_rejects_unknown_skill_when_not_strict(client):
     _disable_strict(client)
     draft_id = _drive_to_identity(client)
-    client.post(f"/wizard/{draft_id}/identity/skill-roll")
+    _roll_skill_through(client, draft_id)
     r = client.post(
         f"/wizard/{draft_id}/identity",
         data={"name": "X", "alignment": "law", "secondary_skill": "Astronaut"},
@@ -310,7 +322,7 @@ def test_two_skill_result_persists_and_renders(client):
 def test_skill_appears_on_print_page(client):
     _disable_strict(client)
     draft_id = _drive_to_identity(client)
-    client.post(f"/wizard/{draft_id}/identity/skill-roll")
+    _roll_skill_through(client, draft_id)
     client.post(
         f"/wizard/{draft_id}/identity",
         data={"name": "Gloin", "alignment": "law", "secondary_skill": "Mason"},
@@ -339,7 +351,7 @@ def test_skill_does_not_render_when_absent(client):
 def test_review_page_includes_skill(client):
     _disable_strict(client)
     draft_id = _drive_to_identity(client)
-    client.post(f"/wizard/{draft_id}/identity/skill-roll")
+    _roll_skill_through(client, draft_id)
     client.post(
         f"/wizard/{draft_id}/identity",
         data={"name": "Gloin", "alignment": "law", "secondary_skill": "Mason"},
@@ -348,3 +360,69 @@ def test_review_page_includes_skill(client):
     client.post(f"/wizard/{draft_id}/equipment")
     r = client.get(f"/wizard/{draft_id}/review")
     assert "Mason" in r.text
+
+
+# ── A press at a time: roll for two skills is rolled out by the player ─────
+
+@pytest.fixture
+def d100_seq(monkeypatch):
+    import aose.engine.secondary_skills as ss
+    seq: list[int] = []
+    monkeypatch.setattr(ss, "roll_die", lambda sides, rng=None: seq.pop(0))
+    return seq
+
+
+def test_roll_step_two_skills_rerolls_repeats_and_roll_twice(d100_seq):
+    from aose.engine.secondary_skills import resolved, roll_step
+    entries = GameData.load(DATA_DIR).secondary_skills
+    # 99 roll twice → 36 Farmer → 40 Farmer again → 100 roll twice → 1 Animal Trainer
+    d100_seq[:] = [99, 36, 40, 100, 1]
+    history: list[dict] = []
+    for _ in range(5):
+        assert resolved(history) is None
+        history.append(roll_step(entries, history))
+    assert [h["status"] for h in history] == [
+        "roll_twice", "kept", "reroll", "reroll", "kept"]
+    assert [h["value"] for h in history] == [99, 36, 40, 100, 1]
+    assert resolved(history) == ["Farmer", "Animal Trainer"]
+
+
+def test_roll_step_single_result_settles_at_once(d100_seq):
+    from aose.engine.secondary_skills import SecondarySkillError, resolved, roll_step
+    entries = GameData.load(DATA_DIR).secondary_skills
+    d100_seq[:] = [36]
+    history = [roll_step(entries, [])]
+    assert resolved(history) == ["Farmer"]
+    with pytest.raises(SecondarySkillError):
+        roll_step(entries, history)
+
+
+def test_wizard_rolls_two_skills_one_press_at_a_time(client, d100_seq):
+    draft_id = _drive_to_identity(client)
+    d100_seq[:] = [99, 36, 36, 60]
+    client.post(f"/wizard/{draft_id}/identity/skill-roll")
+    draft = load_draft(draft_id, client._drafts_dir)
+    assert "secondary_skill" not in draft
+    assert [r["status"] for r in draft["skill_rolls"]] == ["roll_twice"]
+    page = client.get(f"/wizard/{draft_id}/identity")
+    assert "Roll first skill" in page.text
+    # Next stays closed until the skills settle.
+    assert client.post(f"/wizard/{draft_id}/identity",
+                       data={"name": "G", "alignment": "law"}).status_code == 400
+    client.post(f"/wizard/{draft_id}/identity/skill-roll")
+    assert "Roll second skill" in client.get(f"/wizard/{draft_id}/identity").text
+    client.post(f"/wizard/{draft_id}/identity/skill-roll")       # Farmer again
+    assert "secondary_skill" not in load_draft(draft_id, client._drafts_dir)
+    client.post(f"/wizard/{draft_id}/identity/skill-roll")       # strict: still allowed
+    draft = load_draft(draft_id, client._drafts_dir)
+    assert draft["secondary_skill"] == ["Farmer", "Lapidary / Jeweller"]
+    assert client.post(f"/wizard/{draft_id}/identity/skill-roll").status_code == 400
+
+
+def test_spa_skill_roll_reports_the_d100(client):
+    draft_id = _drive_to_identity(client)
+    r = client.post(f"/wizard/{draft_id}/identity/skill-roll",
+                    headers={"X-AOSE-SPA": "1", "Accept": "application/json"})
+    dice = r.json()["dice"]
+    rolled = load_draft(draft_id, client._drafts_dir)["skill_rolls"][0]["value"]
+    assert dice == [{"sides": 100, "value": rolled}]

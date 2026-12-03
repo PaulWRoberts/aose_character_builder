@@ -9,6 +9,9 @@
     langs = on ? [...langs, id] : langs.filter((x) => x !== id);
   }
   const current = $derived(d.current_skills ?? []);
+  const skillRolls = $derived(d.skill_rolls ?? []);
+  const keptSoFar = $derived(skillRolls.filter((r) => r.status === 'kept').length);
+  const d100 = (v) => (v === 100 ? '00' : String(v).padStart(2, '0'));
 </script>
 
 <h2>Identity &amp; Background</h2>
@@ -36,16 +39,34 @@
   {#if d.show_skill}
     <fieldset class="wfield">
       <legend>Secondary Skill</legend>
-      {#if !d.skill_rolled}
+      {#if skillRolls.length}
+        <ol class="skill-rolls">
+          {#each skillRolls as r, i (i)}
+            <li class={['skill-roll', r.status]}>
+              <span class="skill-d100">{d100(r.value)}</span>
+              {#if r.status === 'reroll'}<s>{r.name}</s>
+                <span class="muted small">&mdash; {r.name === skillRolls[0].name ? 'roll again' : 'already have it, roll again'}</span>
+              {:else if r.status === 'roll_twice'}<strong>{r.name}</strong>
+                <span class="muted small">&mdash; roll twice more</span>
+              {:else}<strong>{r.name}</strong>{/if}
+            </li>
+          {/each}
+        </ol>
+      {/if}
+      {#if !d.skill_rolled && !d.skill_rolling}
         <p class="muted">A humble trade from before adventuring — roll for it.</p>
         <button type="submit" formaction="/wizard/{d.draft_id}/identity/skill-roll" formnovalidate>Roll skill</button>
+      {:else if d.skill_rolling}
+        <button type="submit" class="primary" formaction="/wizard/{d.draft_id}/identity/skill-roll" formnovalidate>Roll {keptSoFar === 0 ? 'first' : 'second'} skill</button>
       {:else if d.skill_locked}
         <p class="muted">A humble trade rolled at character creation (Strict Mode — locked).</p>
-        <p style="margin:0">{current.length ? current.join(', ') : '—'}</p>
+        {#if !skillRolls.length}<p style="margin:0">{current.length ? current.join(', ') : '—'}</p>{/if}
       {:else}
         <p class="muted">A humble trade from before adventuring — re-roll, or choose one instead.</p>
-        <p style="margin:0 0 6px"><strong>Rolled:</strong>
-           {current.length ? current.join(', ') : '—'}</p>
+        {#if !skillRolls.length}
+          <p style="margin:0 0 6px"><strong>Rolled:</strong>
+             {current.length ? current.join(', ') : '—'}</p>
+        {/if}
         <div class="skill-row">
           <label class="wfield">
             <span>Or choose a skill</span>

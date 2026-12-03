@@ -176,69 +176,6 @@ def test_post_racial_no_optional_when_flag_off(tmp_path):
     assert pr["CON"] == 13 and pr["CHA"] == 13
 
 
-# ── Task 3: Blessed / locked HP roll helper ────────────────────────────────
-
-import random
-from aose.engine.dice import roll_first_level_hp
-
-
-def test_non_blessed_single_rolls_once():
-    rng = random.Random(1)
-    result = roll_first_level_hp(["1d8"], blessed=False, min_die=1, rng=rng)
-    # One class -> one roll; reproduce the exact sequence the helper consumed.
-    expected = random.Random(1).randint(1, 8)
-    assert result == [expected]
-
-
-def test_blessed_single_keeps_higher():
-    # With seed 1 the first two d8 rolls are A then B; helper keeps max(A, B).
-    probe = random.Random(1)
-    a = probe.randint(1, 8)
-    b = probe.randint(1, 8)
-    result = roll_first_level_hp(["1d8"], blessed=True, min_die=1,
-                                 rng=random.Random(1))
-    assert result == [max(a, b)]
-    assert a != b  # seed 1 yields distinct rolls so the test is meaningful
-
-
-def test_blessed_multi_keeps_better_complete_set():
-    # Two classes (d8, d4). Blessed rolls set A (two dice) then set B (two dice)
-    # and keeps the set with the larger SUM — never a cross-set cherry-pick.
-    probe = random.Random(7)
-    a = [probe.randint(1, 8), probe.randint(1, 4)]
-    b = [probe.randint(1, 8), probe.randint(1, 4)]
-    winner = a if sum(a) >= sum(b) else b
-    result = roll_first_level_hp(["1d8", "1d4"], blessed=True, min_die=1,
-                                 rng=random.Random(7))
-    assert result == winner
-    # Prove the cross-set cherry-pick (max per die) is NOT what we returned,
-    # for a seed where it would differ.
-    cherry = [max(a[0], b[0]), max(a[1], b[1])]
-    if cherry != winner:
-        assert result != cherry
-
-
-def test_blessed_tie_keeps_first_set():
-    # Construct a tie via a fake RNG yielding set A sum == set B sum.
-    class _FakeRng:
-        def __init__(self, seq):
-            self.seq = list(seq)
-        def randint(self, lo, hi):
-            return self.seq.pop(0)
-    # set A = [5, 2] (sum 7), set B = [3, 4] (sum 7) -> keep A.
-    fake = _FakeRng([5, 2, 3, 4])
-    result = roll_first_level_hp(["1d8", "1d4"], blessed=True, min_die=1, rng=fake)
-    assert result == [5, 2]
-
-
-def test_reroll_min_die_applies():
-    # min_die=3 must never yield 1 or 2 on any die across many rolls.
-    rng = random.Random(123)
-    for _ in range(60):
-        result = roll_first_level_hp(["1d8", "1d4"], blessed=True, min_die=3, rng=rng)
-        assert all(v >= 3 for v in result)
-
-
 # ── Task 4: Blessed + locked HP via the roll route ─────────────────────────
 
 def _drive_to_class_setup(client, draft_id, race="human", cls="fighter",
@@ -266,56 +203,168 @@ def test_hp_locked_after_first_roll(tmp_path):
     assert load_draft(draft_id, client._drafts_dir)["hp_roll"] == first
 
 
-def test_blessed_human_hp_uses_two_sets(tmp_path, monkeypatch):
+def _roll_hp_through(client, draft_id, presses=30):
+    """Press Roll until HP settles (Blessed sets, re-rolled 1s & 2s)."""
+    for _ in range(presses):
+        draft = load_draft(draft_id, client._drafts_dir)
+        if "hp_roll" in draft or "hp_rolls" in draft:
+            return draft
+        assert client.post(f"/wizard/{draft_id}/hp/roll").status_code == 303
+    raise AssertionError("HP never settled")
+
+
+@pytest.fixture
+def dice_seq(monkeypatch):
+    """Load the wizard's hit dice with fixed results, in press order."""
     import aose.web.wizard as wiz
-    captured = {}
-    real = wiz.roll_blessed_hp_sets
+    seq: list[int] = []
 
-    def spy(hit_dice, *, min_die, rng=None):
-        captured["called"] = True
-        return real(hit_dice, min_die=min_die, rng=rng)
+    def fake(sides, rng=None):
+        v = seq.pop(0)
+        assert 1 <= v <= sides
+        return v
 
-    monkeypatch.setattr(wiz, "roll_blessed_hp_sets", spy)
-    client = _make_client(tmp_path)
-    draft_id = _new_draft(client)
-    _drive_to_class_setup(client, draft_id, race="human", flag=True)
-    client.post(f"/wizard/{draft_id}/hp/roll")
-    assert captured.get("called") is True
+    monkeypatch.setattr(wiz, "roll_die", fake)
+    return seq
 
 
-def test_hp_context_exposes_both_blessed_sets(tmp_path):
+def _hp_state(client, draft_id):
     from aose.web.wizard import _hp_context
+    draft = load_draft(draft_id, client._drafts_dir)
+    return draft, _hp_context(draft, GameData.load(DATA_DIR))
+
+
+def test_plain_roll_is_one_die_one_press_and_keeps_a_1(tmp_path, dice_seq):
     client = _make_client(tmp_path)
     draft_id = _new_draft(client)
-    _drive_to_class_setup(client, draft_id, race="human", flag=True)
+    _drive_to_class_setup(client, draft_id, race="elf")
+    dice_seq[:] = [1]
+    client.post(f"/wizard/{draft_id}/hp/roll")
+    draft, ctx = _hp_state(client, draft_id)
+    assert draft["hp_roll"] == 1 and draft["hp_sets"] == [[[1]]]
+    assert ctx["hp_done"] and ctx["hp_action"] is None and not ctx["blessed"]
+
+
+def test_reroll_rule_shows_the_low_die_until_rerolled(tmp_path, dice_seq):
+    client = _make_client(tmp_path, RuleSet(reroll_1s_2s_hp_l1=True))
+    draft_id = _new_draft(client)
+    client.post(f"/wizard/{draft_id}/rules", data=_rules_form(reroll_1s_2s_hp_l1="on"))
+    _set_abilities(client, draft_id, dict(_GOOD))
+    client.post(f"/wizard/{draft_id}/abilities", data={})
+    client.post(f"/wizard/{draft_id}/race", data={"race_id": "elf"})
+    client.post(f"/wizard/{draft_id}/class", data={"class_id": "fighter"})
+    client.post(f"/wizard/{draft_id}/adjust", data={})
+    dice_seq[:] = [2, 1, 5]
+    client.post(f"/wizard/{draft_id}/hp/roll")
+    draft, ctx = _hp_state(client, draft_id)
+    assert "hp_roll" not in draft
+    assert ctx["hp_action"] == "Re-roll the 1s and 2s"
+    assert ctx["hp_sets"][0]["dice"][0] == {
+        "class_name": "Fighter", "hit_die": "1d8", "rerolled": [], "value": 2, "low": True}
+    page = client.get(f"/wizard/{draft_id}/class_setup")
+    assert "Re-roll the 1s and 2s" in page.text
+    client.post(f"/wizard/{draft_id}/hp/roll")
+    draft, ctx = _hp_state(client, draft_id)
+    assert draft["hp_sets"] == [[[2, 1]]] and "hp_roll" not in draft
+    client.post(f"/wizard/{draft_id}/hp/roll")
+    draft, ctx = _hp_state(client, draft_id)
+    assert draft["hp_roll"] == 5
+    assert ctx["hp_sets"][0]["dice"][0]["rerolled"] == [2, 1]
+    assert ctx["hp_action"] is None
+    # Strict: the settled roll is locked.
+    assert client.post(f"/wizard/{draft_id}/hp/roll").status_code == 400
+
+
+def test_reroll_rerolls_only_the_low_dice_of_a_multiclass_set(tmp_path, dice_seq):
+    client = _make_client(tmp_path, RuleSet(multiclassing=True, reroll_1s_2s_hp_l1=True))
+    draft_id = _new_draft(client)
+    client.post(f"/wizard/{draft_id}/rules", data=_rules_form(
+        multiclassing="on", reroll_1s_2s_hp_l1="on"))
+    _set_abilities(client, draft_id, dict(_GOOD))
+    client.post(f"/wizard/{draft_id}/abilities", data={})
+    client.post(f"/wizard/{draft_id}/race", data={"race_id": "elf"})
+    client.post(f"/wizard/{draft_id}/class", data={"class_id": ["fighter", "magic_user"]})
+    client.post(f"/wizard/{draft_id}/adjust", data={})
+    dice_seq[:] = [6, 2, 4]
+    client.post(f"/wizard/{draft_id}/hp/roll")
     client.post(f"/wizard/{draft_id}/hp/roll")
     draft = load_draft(draft_id, client._drafts_dir)
-    assert "hp_blessed_sets" in draft
-    ctx = _hp_context(draft, GameData.load(DATA_DIR))
-    sets = ctx["blessed_sets"]
-    assert len(sets) == 2
-    # Exactly one set is flagged higher, and it has the >= total.
-    higher = [s for s in sets if s["higher"]]
-    assert len(higher) == 1
-    assert higher[0]["total"] == max(s["total"] for s in sets)
+    assert draft["hp_sets"] == [[[6], [2, 4]]]
+    assert draft["hp_rolls"] == [6, 4]
 
 
-def test_non_human_not_blessed(tmp_path, monkeypatch):
-    import aose.web.wizard as wiz
-    captured = {}
-    real = wiz.roll_first_level_hp
-
-    def spy(hit_dice, *, blessed, min_die, rng=None):
-        captured["blessed"] = blessed
-        return real(hit_dice, blessed=blessed, min_die=min_die, rng=rng)
-
-    monkeypatch.setattr(wiz, "roll_first_level_hp", spy)
+def test_blessed_rolls_one_set_per_press_and_keeps_the_better(tmp_path, dice_seq):
     client = _make_client(tmp_path)
     draft_id = _new_draft(client)
-    # Elf with the flag on -> Blessed is human-only, so blessed must be False.
+    _drive_to_class_setup(client, draft_id, race="human", flag=True)
+    dice_seq[:] = [3, 7]
+    client.post(f"/wizard/{draft_id}/hp/roll")
+    draft, ctx = _hp_state(client, draft_id)
+    assert "hp_roll" not in draft and ctx["blessed"]
+    assert ctx["hp_action"] == "Roll second set"
+    assert ctx["total_hp"] is None
+    client.post(f"/wizard/{draft_id}/hp/roll")
+    draft, ctx = _hp_state(client, draft_id)
+    assert draft["hp_roll"] == 7
+    assert [s["kept"] for s in ctx["hp_sets"]] == [False, True]
+
+
+def test_blessed_with_reroll_settles_each_set_before_the_next(tmp_path, dice_seq):
+    client = _make_client(tmp_path)
+    draft_id = _new_draft(client)
+    client.post(f"/wizard/{draft_id}/rules", data=_rules_form(
+        lift_demihuman_restrictions="on", human_racial_abilities="on",
+        reroll_1s_2s_hp_l1="on"))
+    _set_abilities(client, draft_id, dict(_GOOD))
+    client.post(f"/wizard/{draft_id}/abilities", data={})
+    client.post(f"/wizard/{draft_id}/race", data={"race_id": "human"})
+    client.post(f"/wizard/{draft_id}/class", data={"class_id": "fighter"})
+    client.post(f"/wizard/{draft_id}/adjust", data={})
+    dice_seq[:] = [1, 4, 2, 4]
+    _roll_hp_through(client, draft_id)
+    draft, ctx = _hp_state(client, draft_id)
+    assert draft["hp_sets"] == [[[1, 4]], [[2, 4]]]
+    assert draft["hp_roll"] == 4
+    assert [s["kept"] for s in ctx["hp_sets"]] == [True, False]   # tie keeps the first
+    assert dice_seq == []
+
+
+def test_partial_blessed_roll_already_locks_earlier_steps(tmp_path, dice_seq):
+    client = _make_client(tmp_path)
+    draft_id = _new_draft(client)
+    _drive_to_class_setup(client, draft_id, race="human", flag=True)
+    dice_seq[:] = [3]
+    client.post(f"/wizard/{draft_id}/hp/roll")
+    r = client.get(f"/wizard/{draft_id}/race")
+    assert r.status_code == 303 and r.headers["location"].endswith("/class_setup")
+
+
+def test_non_strict_reroll_after_settling_starts_over(tmp_path, dice_seq):
+    client = _make_client(tmp_path)
+    draft_id = _new_draft(client)
+    client.post(f"/wizard/{draft_id}/rules", data=_rules_form(
+        strict_mode=None, lift_demihuman_restrictions="on", human_racial_abilities="on"))
+    _set_abilities(client, draft_id, dict(_GOOD))
+    client.post(f"/wizard/{draft_id}/abilities", data={})
+    client.post(f"/wizard/{draft_id}/race", data={"race_id": "human"})
+    client.post(f"/wizard/{draft_id}/class", data={"class_id": "fighter"})
+    client.post(f"/wizard/{draft_id}/adjust", data={})
+    dice_seq[:] = [5, 6, 2]
+    _roll_hp_through(client, draft_id)
+    client.post(f"/wizard/{draft_id}/hp/roll")
+    draft, ctx = _hp_state(client, draft_id)
+    assert draft["hp_sets"] == [[[2]]] and "hp_roll" not in draft
+    assert ctx["hp_action"] == "Roll second set"
+
+
+def test_non_human_not_blessed(tmp_path):
+    client = _make_client(tmp_path)
+    draft_id = _new_draft(client)
+    # Elf with the flag on -> Blessed is human-only: one press settles HP.
     _drive_to_class_setup(client, draft_id, race="elf", cls="fighter", flag=True)
     client.post(f"/wizard/{draft_id}/hp/roll")
-    assert captured["blessed"] is False
+    draft = load_draft(draft_id, client._drafts_dir)
+    assert len(draft["hp_sets"]) == 1 and "hp_roll" in draft
 
 
 def test_human_plus_one_con_raises_hp(tmp_path):
@@ -327,7 +376,7 @@ def test_human_plus_one_con_raises_hp(tmp_path):
     client = _make_client(tmp_path)
     draft_id = _new_draft(client)
     _drive_to_class_setup(client, draft_id, race="human", flag=True, abilities=abil)
-    client.post(f"/wizard/{draft_id}/hp/roll")
+    _roll_hp_through(client, draft_id)
     client.post(f"/wizard/{draft_id}/identity", data={"name": "H", "alignment": "law"})
     data = GameData.load(DATA_DIR)
     spec = _draft_to_spec(load_draft(draft_id, client._drafts_dir), data)
@@ -396,8 +445,7 @@ def test_flag_toggle_clears_hp_and_adjustments(tmp_path):
     client = _make_client(tmp_path)
     draft_id = _new_draft(client)
     _drive_to_class_setup(client, draft_id, race="human", flag=True)
-    client.post(f"/wizard/{draft_id}/hp/roll")
-    assert "hp_roll" in load_draft(draft_id, client._drafts_dir)
+    _roll_hp_through(client, draft_id)
     # Disable strict mode so the rules step is navigable (this test checks
     # cascade clearing, not strict-mode enforcement).
     draft = load_draft(draft_id, client._drafts_dir)
@@ -484,7 +532,7 @@ def test_full_flow_caster_with_proficiencies_and_blessed(tmp_path):
     assert "Dagger" in page.text          # magic-user proficiency picker
     assert "Magic Missile" in page.text   # arcane spell section
 
-    client.post(f"/wizard/{draft_id}/hp/roll")
+    _roll_hp_through(client, draft_id)
     client.post(f"/wizard/{draft_id}/proficiencies", data={"weapon": ["dagger"]})
     client.post(f"/wizard/{draft_id}/spells",
                 data={"class_id": "magic_user", "spell_magic_user": ["magic_user_magic_missile"]})
@@ -538,7 +586,7 @@ def test_consolidated_next_without_markers_still_advances(tmp_path):
     client.post(f"/wizard/{draft_id}/race", data={"race_id": "human"})
     client.post(f"/wizard/{draft_id}/class", data={"class_id": "magic_user"})
     client.post(f"/wizard/{draft_id}/adjust", data={})
-    client.post(f"/wizard/{draft_id}/hp/roll")
+    _roll_hp_through(client, draft_id)
     client.post(f"/wizard/{draft_id}/proficiencies", data={"weapon": ["dagger"]})
     client.post(f"/wizard/{draft_id}/spells",
                 data={"class_id": "magic_user", "spell_magic_user": ["magic_user_magic_missile"]})
@@ -588,3 +636,17 @@ def test_proficiency_table_carries_cap_metadata(tmp_path):
     body = client.get(f"/wizard/{draft_id}/class_setup").text
     assert 'data-required="1"' in body  # magic_user: 1 slot
     assert "prof-weapon" in body
+
+
+def test_finalize_refuses_unsettled_hp(tmp_path, dice_seq):
+    client = _make_client(tmp_path, RuleSet(reroll_1s_2s_hp_l1=True))
+    draft_id = _new_draft(client)
+    client.post(f"/wizard/{draft_id}/rules", data=_rules_form(reroll_1s_2s_hp_l1="on"))
+    _set_abilities(client, draft_id, dict(_GOOD))
+    client.post(f"/wizard/{draft_id}/abilities", data={})
+    client.post(f"/wizard/{draft_id}/race", data={"race_id": "elf"})
+    client.post(f"/wizard/{draft_id}/class", data={"class_id": "fighter"})
+    client.post(f"/wizard/{draft_id}/adjust", data={})
+    dice_seq[:] = [1]
+    client.post(f"/wizard/{draft_id}/hp/roll")
+    assert client.post(f"/wizard/{draft_id}/finalize").status_code == 400

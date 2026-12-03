@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from aose.characters import load_character, load_settings, save_settings
+from aose.characters import load_draft, load_character, load_settings, save_settings
 from aose.models import RuleSet
 from aose.web.app import create_app
 
@@ -168,7 +168,10 @@ def _run_wizard_to_completion(client, drafts_dir, name="Thorin"):
     client.post(f"/wizard/{draft_id}/race", data={"race_id": "dwarf"})
     client.post(f"/wizard/{draft_id}/class", data={"class_id": "fighter"})
     client.post(f"/wizard/{draft_id}/adjust", data={})
-    client.post(f"/wizard/{draft_id}/hp/roll")
+    for _ in range(30):                      # re-rolled 1s & 2s take more presses
+        client.post(f"/wizard/{draft_id}/hp/roll")
+        if "hp_roll" in load_draft(draft_id, drafts_dir):
+            break
     client.post(f"/wizard/{draft_id}/hp")
     client.post(f"/wizard/{draft_id}/identity", data={"name": name, "alignment": "law"})
     r = client.post(f"/wizard/{draft_id}/finalize")
@@ -239,11 +242,16 @@ def test_reroll_rule_never_yields_1_or_2_after_many_rolls(client, tmp_path):
     """Statistical: with reroll active, hp_roll on a d8 must stay ≥ 3."""
     from aose.characters import load_draft
     save_settings(client._settings_path, RuleSet(reroll_1s_2s_hp_l1=True))
-    # HP is locked after the first roll, so each iteration uses a fresh draft.
+    # HP is locked once settled, so each iteration uses a fresh draft. A 1 or 2
+    # is shown and must be re-rolled by further presses before HP settles.
     for _ in range(40):
         fresh = _start_draft_with(client, tmp_path / "drafts")
-        client.post(f"/wizard/{fresh}/hp/roll")
-        draft = load_draft(fresh, tmp_path / "drafts")
+        for _press in range(30):
+            client.post(f"/wizard/{fresh}/hp/roll")
+            draft = load_draft(fresh, tmp_path / "drafts")
+            if "hp_roll" in draft:
+                break
+            assert draft["hp_sets"][-1][0][-1] < 3     # only a low die holds it up
         assert draft["hp_roll"] >= 3, f"got {draft['hp_roll']} which should have been rerolled"
 
 

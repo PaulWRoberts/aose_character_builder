@@ -8,7 +8,7 @@ from fastapi.testclient import TestClient
 
 from aose.characters.drafts import load_draft
 from aose.engine.dice import (
-    roll, roll_3d6_in_order_detailed, roll_blessed_hp_sets, roll_hp, tray,
+    roll, roll_3d6_in_order_detailed, roll_hp, tray,
 )
 from aose.web.app import create_app
 
@@ -39,13 +39,10 @@ def test_roll_hp_records_only_the_kept_value():
     assert all(d["sides"] == 8 and 3 <= d["value"] <= 8 for d in t)
 
 
-def test_detailed_abilities_and_blessed_sets_are_recorded():
+def test_detailed_abilities_are_recorded():
     with tray() as t:
         sets = roll_3d6_in_order_detailed(random.Random(2))
-        a, b = roll_blessed_hp_sets(["1d8", "1d4"], rng=random.Random(3))
-    assert [d["value"] for d in t[:18]] == [v for s in sets for v in s]
-    assert [(d["sides"], d["value"]) for d in t[18:]] == [
-        (8, a[0]), (4, a[1]), (8, b[0]), (4, b[1])]
+    assert [d["value"] for d in t] == [v for s in sets for v in s]
 
 
 def test_nothing_recorded_outside_a_tray():

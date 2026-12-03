@@ -12,6 +12,17 @@ PROJECT_ROOT = Path(__file__).parent.parent
 DATA_DIR = PROJECT_ROOT / "data"
 
 
+def _roll_skill_through(client, draft_id, presses=40):
+    """Press Roll skill until it settles (a "roll for two skills" result needs
+    more presses, re-rolling repeats and further roll-twice results)."""
+    for _ in range(presses):
+        draft = load_draft(draft_id, client._drafts_dir)
+        if "secondary_skill" in draft:
+            return draft["secondary_skill"]
+        assert client.post(f"/wizard/{draft_id}/identity/skill-roll").status_code == 303
+    raise AssertionError("skill never settled")
+
+
 def _make_client(tmp_path, ruleset=None):
     examples_dir = tmp_path / "examples"
     examples_dir.mkdir()
@@ -181,6 +192,7 @@ def test_identity_skill_roll_populates(tmp_path):
     draft_id = _drive_to_identity(client)
     r = client.post(f"/wizard/{draft_id}/identity/skill-roll")
     assert r.status_code in (200, 303)
+    _roll_skill_through(client, draft_id)
     rolled = load_draft(draft_id, client._drafts_dir)["secondary_skill"]
     valid = selectable_names(GameData.load(DATA_DIR).secondary_skills)
     assert isinstance(rolled, list) and all(s in valid for s in rolled)
@@ -189,7 +201,7 @@ def test_identity_skill_roll_populates(tmp_path):
 def test_identity_skill_strict_locks_after_roll(tmp_path):
     client = _make_client(tmp_path, RuleSet(secondary_skills=True, strict_mode=True))
     draft_id = _drive_to_identity(client)
-    client.post(f"/wizard/{draft_id}/identity/skill-roll")
+    _roll_skill_through(client, draft_id)
     locked = load_draft(draft_id, client._drafts_dir)["secondary_skill"]
     r = client.post(f"/wizard/{draft_id}/identity/skill-roll")
     assert r.status_code == 400
@@ -207,10 +219,11 @@ def test_identity_advance_requires_rolled_skill(tmp_path):
 def test_identity_skill_reroll_changes_value(tmp_path):
     client = _make_client(tmp_path, RuleSet(secondary_skills=True, strict_mode=False))
     draft_id = _drive_to_identity(client)
-    client.post(f"/wizard/{draft_id}/identity/skill-roll")  # first roll
+    _roll_skill_through(client, draft_id)  # first roll
     before = load_draft(draft_id, client._drafts_dir)["secondary_skill"]
     for _ in range(20):
         client.post(f"/wizard/{draft_id}/identity/skill-roll")
+        _roll_skill_through(client, draft_id)
         after = load_draft(draft_id, client._drafts_dir)["secondary_skill"]
         if after != before:
             return
@@ -221,7 +234,7 @@ def test_identity_requires_skill_when_rule_on(tmp_path):
     # Non-strict: an invalid submitted skill is rejected.
     client = _make_client(tmp_path, RuleSet(secondary_skills=True, strict_mode=False))
     draft_id = _drive_to_identity(client)
-    client.post(f"/wizard/{draft_id}/identity/skill-roll")
+    _roll_skill_through(client, draft_id)
     r = client.post(
         f"/wizard/{draft_id}/identity",
         data={"name": "X", "alignment": "law", "secondary_skill": "Astronaut"},
@@ -234,7 +247,7 @@ def test_identity_requires_skill_when_rule_on(tmp_path):
 def test_class_change_clears_alignment_keeps_name_and_skill(tmp_path):
     client = _make_client(tmp_path, RuleSet(secondary_skills=True, strict_mode=False))
     draft_id = _drive_to_identity(client)
-    client.post(f"/wizard/{draft_id}/identity/skill-roll")  # explicit roll
+    _roll_skill_through(client, draft_id)  # explicit roll
     client.post(
         f"/wizard/{draft_id}/identity",
         data={"name": "Keeper", "alignment": "law"},

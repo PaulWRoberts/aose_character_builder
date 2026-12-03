@@ -26,10 +26,10 @@ from aose.engine.ability_mods import (
 from aose.engine.alignment import allowed_alignments as _allowed_alignments
 from aose.engine import spells as spell_engine
 from aose.engine.dice import (
+    hit_die_sides,
+    hp_reroll_floor,
     roll_3d6_detailed,
-    roll_blessed_hp_sets,
-    roll_first_level_hp,
-    roll_hp,
+    roll_die,
 )
 from aose.engine.enchant import (
     _kind_of_instance as _enchanted_kind,
@@ -187,7 +187,7 @@ def _casts_at_level_1(cls) -> bool:
 
 def _clear_after_abilities(draft: dict[str, Any]) -> None:
     for k in ("race_id", "class_id", "class_ids", "ability_adjustments",
-              "hp_roll", "hp_rolls", "proficiencies",
+              "hp_roll", "hp_rolls", "hp_sets", "proficiencies",
               "spellcasting", "spellbooks", "spells_done", "languages",
               "feature_choices", "_has_feature_choices", "_feature_choice_group_ids", "_roll_group_ids"):
         draft.pop(k, None)
@@ -195,7 +195,7 @@ def _clear_after_abilities(draft: dict[str, Any]) -> None:
 
 def _clear_after_race(draft: dict[str, Any]) -> None:
     for k in ("class_id", "class_ids", "ability_adjustments",
-              "hp_roll", "hp_rolls", "proficiencies",
+              "hp_roll", "hp_rolls", "hp_sets", "proficiencies",
               "spellcasting", "spellbooks", "spells_done", "languages",
               "feature_choices", "_has_feature_choices", "_feature_choice_group_ids", "_roll_group_ids"):
         draft.pop(k, None)
@@ -204,7 +204,7 @@ def _clear_after_race(draft: dict[str, Any]) -> None:
 def _clear_after_class(draft: dict[str, Any]) -> None:
     # A class change can invalidate the chosen alignment (e.g. picking paladin
     # after choosing chaos). name and secondary_skill don't depend on class.
-    for k in ("ability_adjustments", "hp_roll", "hp_rolls", "proficiencies",
+    for k in ("ability_adjustments", "hp_roll", "hp_rolls", "hp_sets", "proficiencies",
               "spellcasting", "spellbooks", "spells_done", "alignment", "languages",
               "feature_choices", "_has_feature_choices", "_feature_choice_group_ids", "_roll_group_ids"):
         draft.pop(k, None)
@@ -333,7 +333,7 @@ def _strict_floor_index(draft: dict[str, Any], steps: list[str]) -> int:
     floor = 0
     if "abilities" in draft or draft.get("ability_dice"):
         floor = max(floor, steps.index("abilities"))
-    if _has_hp(draft):
+    if _has_hp(draft) or draft.get("hp_sets"):
         floor = max(floor, steps.index("class_setup"))
     return floor
 
@@ -477,12 +477,14 @@ def _apply_rule_changes(draft: dict[str, Any], old_rs: RuleSet, new_rs: RuleSet,
     if new_rs.reroll_1s_2s_hp_l1 != old_rs.reroll_1s_2s_hp_l1:
         draft.pop("hp_roll", None)
         draft.pop("hp_rolls", None)
+        draft.pop("hp_sets", None)
 
     if new_rs.human_racial_abilities != old_rs.human_racial_abilities:
         # Blessed eligibility AND post-racial scores changed; clear the HP roll
         # and any ability adjustments computed off the old post-racial baseline.
         draft.pop("hp_roll", None)
         draft.pop("hp_rolls", None)
+        draft.pop("hp_sets", None)
         draft.pop("ability_adjustments", None)
         draft.pop("languages", None)
 
@@ -1011,12 +1013,23 @@ def _available_skills(request: Request) -> list[str]:
     return selectable_names(request.app.state.game_data.secondary_skills)
 
 
-def _roll_skill(request: Request) -> list[str] | None:
-    from aose.engine.secondary_skills import roll
+def _roll_skill_step(request: Request, draft: dict[str, Any]) -> None:
+    """One press of the secondary-skill roll: append it to
+    ``draft["skill_rolls"]`` and set ``secondary_skill`` once the presses
+    settle (a "roll for two skills" asks for two more rolls, re-rolling a
+    repeat or a further roll-twice)."""
+    from aose.engine.secondary_skills import SecondarySkillError, resolved, roll_step
     entries = request.app.state.game_data.secondary_skills
     if not entries:
-        return None
-    return roll(entries)
+        raise HTTPException(500, "No secondary skills configured.")
+    history = draft.setdefault("skill_rolls", [])
+    try:
+        history.append(roll_step(entries, history))
+    except SecondarySkillError as e:
+        raise HTTPException(400, str(e))
+    names = resolved(history)
+    if names is not None:
+        draft["secondary_skill"] = names
 
 
 # ── Identity & Background (name + alignment + optional skill, after class setup)
@@ -1117,6 +1130,8 @@ async def get_identity(request: Request, draft_id: str):
         ctx["skill_locked"] = rs.strict_mode
         ctx["skill_rolled"] = "secondary_skill" in draft
         ctx["current_skills"] = draft.get("secondary_skill") or []
+        ctx["skill_rolls"] = draft.get("skill_rolls") or []
+        ctx["skill_rolling"] = bool(ctx["skill_rolls"]) and "secondary_skill" not in draft
     ctx.update(_languages_context(draft, data))
     return page(request, "wizard", ctx)
 
@@ -1145,10 +1160,10 @@ async def post_identity_skill_roll(request: Request, draft_id: str):
     if chosen_languages:
         draft["languages"] = chosen_languages
 
-    skill = _roll_skill(request)
-    if skill is None:
-        raise HTTPException(500, "No secondary skills configured.")
-    draft["secondary_skill"] = skill
+    if "secondary_skill" in draft:            # a re-roll starts over
+        draft.pop("secondary_skill")
+        draft.pop("skill_rolls", None)
+    _roll_skill_step(request, draft)
     save_draft(draft_id, draft, _drafts_dir(request))
     return _redirect(f"/wizard/{draft_id}/identity")
 
@@ -1178,6 +1193,7 @@ async def post_identity(request: Request, draft_id: str):
                 if submitted not in _available_skills(request):
                     raise HTTPException(400, f"Unknown skill: {submitted!r}")
                 draft["secondary_skill"] = [submitted]  # manual collapses to one
+                draft.pop("skill_rolls", None)
 
     from aose.engine.languages import LanguageError, validate_languages
 
@@ -1435,54 +1451,108 @@ def _multiclass_total_hp(rolls: list[int], con_mod: int) -> int:
     return max(1, sum(rolls) // len(rolls) + con_mod)
 
 
+def _hp_plan(draft: dict[str, Any], data) -> tuple[list[str], int, int]:
+    """``(hit_dice, sets_needed, min_die)`` for the level-1 HP roll: one hit
+    die per class in a set; Blessed (human racial ability) needs two sets and
+    keeps the better; "re-roll 1s & 2s" makes 3 the lowest die a set keeps."""
+    ruleset = _ruleset_of(draft)
+    hit_dice = [data.classes[cid].hit_die for cid in _class_ids(draft)]
+    blessed = draft.get("race_id") == "human" and ruleset.human_racial_abilities
+    return hit_dice, (2 if blessed else 1), (3 if ruleset.reroll_1s_2s_hp_l1 else 1)
+
+
+def _hp_low_dice(hp_set: list[list[int]], hit_dice: list[str],
+                 min_die: int) -> list[int]:
+    """Indexes of the dice in a rolled set still showing a result the
+    re-roll rule makes the player roll again (its current, last value)."""
+    return [i for i, (history, hd) in enumerate(zip(hp_set, hit_dice))
+            if history[-1] < hp_reroll_floor(hit_die_sides(hd), min_die)]
+
+
+def _roll_hp_step(draft: dict[str, Any], data) -> None:
+    """One press of the HP roll button. Re-rolls the latest set's 1s and 2s
+    when the re-roll rule leaves any; otherwise rolls the next set (one die per
+    class). Once every needed set is rolled and settled, keeps the set with the
+    larger sum (ties keep the first) as ``hp_roll`` / ``hp_rolls``.
+
+    ``draft["hp_sets"]`` holds each set as one result history per class die
+    (the last value is the one that counts), so a re-rolled 1 or 2 stays on
+    the page."""
+    hit_dice, needed, min_die = _hp_plan(draft, data)
+    sets: list = draft.setdefault("hp_sets", [])
+    if sets and len(sets[-1]) == len(hit_dice) and _hp_low_dice(sets[-1], hit_dice, min_die):
+        for i in _hp_low_dice(sets[-1], hit_dice, min_die):
+            sets[-1][i].append(roll_die(hit_die_sides(hit_dice[i])))
+    elif len(sets) < needed:
+        sets.append([[roll_die(hit_die_sides(hd))] for hd in hit_dice])
+    else:
+        raise HTTPException(400, "Hit points are already rolled.")
+    if len(sets) < needed or _hp_low_dice(sets[-1], hit_dice, min_die):
+        return
+    finals = [[h[-1] for h in st] for st in sets]
+    kept = max(finals, key=sum)              # max keeps the first on a tie
+    if len(hit_dice) == 1:
+        draft["hp_roll"] = kept[0]
+        draft.pop("hp_rolls", None)
+    else:
+        draft["hp_rolls"] = kept
+        draft.pop("hp_roll", None)
+
+
 def _hp_context(draft: dict[str, Any], data) -> dict:
-    """Per-class HP rolls + total for the Class Setup HP section. Rolls are
-    None until the locked roll happens."""
+    """Template context for the HP section. Totals stay None until every
+    needed set is rolled (and, under the re-roll rule, free of 1s and 2s)."""
     ruleset = _ruleset_of(draft)
     con_mod = ability_modifier(_creation_abilities(draft, data)["CON"])
     ids = _class_ids(draft)
     classes = [data.classes[cid] for cid in ids]
     is_multi = len(ids) > 1
+    hit_dice, needed, min_die = _hp_plan(draft, data)
 
-    rolls_for_template: list[dict] = []
     total = None
-    if is_multi:
-        existing = draft.get("hp_rolls", [None] * len(ids))
-        for cls, roll_val in zip(classes, existing):
-            rolls_for_template.append({
-                "class_name": cls.name, "hit_die": cls.hit_die, "roll": roll_val,
-            })
-        if existing and all(r is not None for r in existing):
-            total = _multiclass_total_hp(existing, con_mod)
-    else:
-        rolls_for_template.append({
-            "class_name": classes[0].name, "hit_die": classes[0].hit_die,
-            "roll": draft.get("hp_roll"),
-        })
-        if "hp_roll" in draft:
-            total = max(1, draft["hp_roll"] + con_mod)
+    if is_multi and draft.get("hp_rolls"):
+        total = _multiclass_total_hp(draft["hp_rolls"], con_mod)
+    elif not is_multi and "hp_roll" in draft:
+        total = max(1, draft["hp_roll"] + con_mod)
+    hp_done = total is not None
 
-    blessed = (draft.get("race_id") == "human" and ruleset.human_racial_abilities)
-    blessed_sets = None
-    raw_sets = draft.get("hp_blessed_sets")
-    if raw_sets and len(raw_sets) == 2:
-        totals = [sum(s) for s in raw_sets]
-        higher_idx = 0 if totals[0] >= totals[1] else 1
-        blessed_sets = [
-            {"rolls": s, "total": t, "higher": (i == higher_idx)}
-            for i, (s, t) in enumerate(zip(raw_sets, totals))
-        ]
+    raw_sets = draft.get("hp_sets") or []
+    sums = [sum(h[-1] for h in st) for st in raw_sets]
+    kept_idx = sums.index(max(sums)) if hp_done and sums else None
+    hp_sets = []
+    for i, st in enumerate(raw_sets):
+        low = set(_hp_low_dice(st, hit_dice, min_die))
+        hp_sets.append({
+            "dice": [{
+                "class_name": cls.name, "hit_die": cls.hit_die,
+                "rerolled": history[:-1], "value": history[-1], "low": j in low,
+            } for j, (cls, history) in enumerate(zip(classes, st))],
+            "total": sums[i],
+            "kept": kept_idx == i and needed > 1,
+        })
+
+    action = None
+    if not hp_done:
+        if raw_sets and _hp_low_dice(raw_sets[-1], hit_dice, min_die):
+            action = "Re-roll the 1s and 2s"
+        elif not raw_sets:
+            action = "Roll first set" if needed > 1 else "Roll HP"
+        else:
+            action = "Roll second set"
     return {
         "is_multi": is_multi,
         "hp_class_name": " / ".join(c.name for c in classes),
         "hit_die": classes[0].hit_die,
         "con_mod": con_mod,
-        "rolls": rolls_for_template,
+        "hp_rolls_kept": (draft["hp_rolls"] if is_multi else [draft["hp_roll"]])
+                         if hp_done else None,
+        "hp_dice": [{"class_name": c.name, "hit_die": c.hit_die} for c in classes],
         "total_hp": total,
         "reroll_rule": ruleset.reroll_1s_2s_hp_l1,
-        "blessed": blessed,
-        "hp_done": (total is not None),
-        "blessed_sets": blessed_sets,
+        "blessed": needed > 1,
+        "hp_done": hp_done,
+        "hp_sets": hp_sets,
+        "hp_action": action,
         "can_reroll_hp": not ruleset.strict_mode,
     }
 
@@ -1529,32 +1599,16 @@ async def get_class_setup(request: Request, draft_id: str):
 
 @router.post("/{draft_id}/hp/roll")
 async def post_hp_roll(request: Request, draft_id: str):
+    """Roll the next HP set, or re-roll the latest set's 1s and 2s (see
+    :func:`_roll_hp_step`). Once HP is settled, a press starts over with a
+    fresh first set — refused under Strict Mode."""
     draft = _load(request, draft_id)
-    ruleset = _ruleset_of(draft)
-    if _has_hp(draft) and ruleset.strict_mode:
-        raise HTTPException(400, "Hit points are already rolled and locked.")
-    data = request.app.state.game_data
-    ids = _class_ids(draft)
-    classes = [data.classes[cid] for cid in ids]
-    hit_dice = [c.hit_die for c in classes]
-
-    blessed = (draft.get("race_id") == "human" and ruleset.human_racial_abilities)
-    min_die = 3 if ruleset.reroll_1s_2s_hp_l1 else 1
-
-    if blessed:
-        set_a, set_b = roll_blessed_hp_sets(hit_dice, min_die=min_die)
-        rolls = set_a if sum(set_a) >= sum(set_b) else set_b
-        draft["hp_blessed_sets"] = [set_a, set_b]
-    else:
-        rolls = roll_first_level_hp(hit_dice, blessed=False, min_die=min_die)
-        draft.pop("hp_blessed_sets", None)
-
-    if len(ids) == 1:
-        draft["hp_roll"] = rolls[0]
-        draft.pop("hp_rolls", None)
-    else:
-        draft["hp_rolls"] = rolls
-        draft.pop("hp_roll", None)
+    if _has_hp(draft):
+        if _ruleset_of(draft).strict_mode:
+            raise HTTPException(400, "Hit points are already rolled and locked.")
+        for k in ("hp_sets", "hp_roll", "hp_rolls"):
+            draft.pop(k, None)
+    _roll_hp_step(draft, request.app.state.game_data)
     save_draft(draft_id, draft, _drafts_dir(request))
     return _redirect(f"/wizard/{draft_id}/class_setup")
 
@@ -2149,6 +2203,8 @@ async def post_equipment_continue(request: Request, draft_id: str):
 def _draft_to_spec(draft: dict[str, Any], data) -> CharacterSpec:
     ruleset = RuleSet(**draft.get("ruleset", {}))
     ids = _class_ids(draft)
+    if not _has_hp(draft):
+        raise HTTPException(400, "Roll hit points first.")
     if "hp_rolls" in draft:
         hp_rolls = draft["hp_rolls"]
     else:

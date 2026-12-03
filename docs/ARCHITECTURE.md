@@ -689,10 +689,14 @@ Illusionist/Magic-user/Thief). New languages: `hephaestan`, `language_of_wolves`
   `data/secondary_skills.yaml` is the exact d100 table (loader validates the sum =
   100 and exactly one roll-twice). `aose/engine/secondary_skills.py`:
   `selectable_names` (excludes roll-twice), `roll(entries, rng)` (weighted; roll-
-  twice expands to two distinct trades, never nests). `CharacterSpec.secondary_skills:
-  list[str]`. Roll-first: `GET /identity` never auto-rolls; `POST
-  /identity/skill-roll` performs the roll (strict locks after one press; non-strict
-  allows re-roll). `POST /identity` requires the skill to be present before
+  twice expands to two distinct trades, never nests), and the press-at-a-time
+  `roll_step(entries, history)` / `resolved(history)` the wizard uses (the d100 is
+  a real recorded die). `CharacterSpec.secondary_skills: list[str]`. Roll-first:
+  `GET /identity` never auto-rolls; each `POST /identity/skill-roll` rolls once
+  into `draft["skill_rolls"]` (`{value, name, status: kept|roll_twice|reroll}`);
+  "roll for two skills" asks for two more presses, and a repeat trade or a further
+  roll-twice is shown struck and rolled again. `draft["secondary_skill"]` appears
+  only once settled (strict locks it then; non-strict re-roll starts over). `POST /identity` requires the skill to be present before
   advancing; non-strict accepts a manual dropdown override.
 
 ---
@@ -780,8 +784,14 @@ Illusionist/Magic-user/Thief). New languages: `hephaestan`, `language_of_wolves`
   ability set (`subpar` or any score 3) re-enables the Roll button under strict.
   Back-nav gates: rolling abilities locks the rules step; rolling HP locks every
   step before HP (`class_setup`) — gates show a 🔒 breadcrumb state.
-  `draft["hp_blessed_sets"]` (draft-only, never persisted) stores both Blessed HP
-  sets so Class Setup can bold the higher.
+  HP is rolled a press at a time (`_roll_hp_step` in `wizard.py`): a set is one
+  hit die per class; Blessed humans roll a second set on a second press and keep
+  the larger sum (ties keep the first); under *re-roll 1s & 2s* each press first
+  re-rolls only the latest set's dice still under 3, so the player sees every low
+  die. `draft["hp_sets"]` (draft-only) keeps each die's result history (last value
+  counts); `hp_roll` / `hp_rolls` appear only once every set is settled, and a
+  partial roll already locks the earlier steps under Strict Mode. Non-strict
+  *Re-roll HP* starts over from the first set.
 - **Class Setup — consolidated advance** — `POST /{id}/hp` is the single "Next"
   handler. Sections present in the consolidated form declare themselves via hidden
   `<input name="section" value="...">` markers (values: `proficiencies`, `spells`,
@@ -826,7 +836,7 @@ Illusionist/Magic-user/Thief). New languages: `hephaestan`, `language_of_wolves`
   `versions` (optimistic concurrency without the old HTML rewriter).
 - **3D dice** — the server stays authoritative. `aose/engine/dice.py` keeps a
   request-scoped *tray* (`contextvars`): every physical die the engine draws
-  (`roll`, `roll_hp` — the kept die only, `roll_3d6_*`, blessed sets) is recorded
+  (`roll`, `roll_die`, `roll_hp` — the kept die only, `roll_3d6_*`) is recorded
   as `{sides, value}` when sides ∈ {2,3,4,6,8,10,12,20,100}; odd table picks
   (`1d7` rows, weighted `random.choices`) are not dice and are not recorded.
   Roll code must draw through `dice._die`/`dice.record`, not bare `randint`, to be
@@ -846,7 +856,9 @@ Illusionist/Magic-user/Thief). New languages: `hephaestan`, `language_of_wolves`
   six, so downstream code sees a full set or none). *Roll again*
   (`POST …/abilities/reset`) shows once all six are in, wipes them and restarts at
   STR; under Strict Mode only a hopeless set may start over, and the first roll
-  already locks the rules step.
+  already locks the rules step. HP and the secondary skill follow the same rule: any
+  extra or re-rolled die (Blessed's second set, 1s & 2s, "roll for two skills")
+  is a press of its own, so the player throws it.
   `lib/events.js` installs the document listeners: same-origin links and every
   form submit go through the cycle (a component vetoes with `preventDefault`,
   e.g. a confirm), Back/Forward re-fetch. Native URLs — `/static`, login/logout,

@@ -568,7 +568,18 @@ input:focus-visible, select:focus-visible, textarea:focus-visible{
   font-size:13px; color:var(--ink);
 }
 .creation-note{ color:var(--stamp); font-size:13px; margin:8px 0; }
-.blessed-sets{ margin:12px 0; }
+/* HP rolled a press at a time: re-rolled 1s & 2s stay, struck through */
+.hp-set-label{ margin:10px 0 2px; }
+.hp-set-label:first-child{ margin-top:0; }
+.hp-die{ display:inline-flex; align-items:baseline; gap:6px; }
+.hp-rerolled{ color:var(--stamp); opacity:.7; font-variant-numeric:lining-nums tabular-nums; }
+.stat-big.hp-low{ color:var(--stamp); }
+.hp-low-note{ margin:2px 0 6px; }
+.skill-rolls{ list-style:none; margin:4px 0 10px; padding:0; }
+.skill-roll{ display:flex; align-items:baseline; gap:8px; padding:2px 0; }
+.skill-d100{ min-width:2ch; font-family:var(--display); font-variant-numeric:lining-nums tabular-nums; }
+.skill-roll.reroll{ color:var(--stamp); }
+.skill-roll.reroll s{ opacity:.75; }
 .stat-row{ display:flex; justify-content:space-between; gap:12px; padding:5px 0; border-bottom:1px solid var(--hair); }
 .stat-row:last-child{ border-bottom:none; }
 

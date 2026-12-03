@@ -68,22 +68,40 @@
     for level&nbsp;1 HP. CON modifier: <strong>{signed(d.con_mod)}</strong>.
   </p>
   {#if d.reroll_rule}
-    <p class="rule-active"><strong>Reroll 1s &amp; 2s at L1</strong> is active &mdash; any 1 or 2 on a hit die is rerolled.</p>
+    <p class="rule-active"><strong>Reroll 1s &amp; 2s at L1</strong> is active &mdash; a hit die
+       showing a 1 or 2 must be rolled again until it doesn&rsquo;t.</p>
   {/if}
   {#if d.blessed}
-    <p class="rule-active"><strong>Blessed</strong> &mdash; rolled twice, kept the better result.</p>
+    <p class="rule-active"><strong>Blessed</strong> &mdash; roll two sets and keep the better.</p>
   {/if}
   {#if d.is_multi}
     <p class="muted small">Multi-class HP: <em>floor(average of class rolls)</em> + CON modifier (minimum&nbsp;1).</p>
   {/if}
 
-  {#if d.rolls?.length}
+  {#if d.hp_sets?.length}
     <div class="hp-display">
-      {#each d.rolls as r, i (i)}
-        <div class="stat-row">
-          <span>{r.class_name} ({r.hit_die})</span>
-          <span class="stat-big">{r.roll !== null && r.roll !== undefined ? r.roll : '—'}</span>
-        </div>
+      {#each d.hp_sets as s, i (i)}
+        {#if d.blessed}
+          <p class="muted small hp-set-label">{i === 0 ? 'First' : 'Second'} set{#if s.kept}{' '}&mdash; kept{/if}</p>
+        {/if}
+        {#each s.dice as die, j (j)}
+          <div class="stat-row">
+            <span>{die.class_name} ({die.hit_die})</span>
+            <span class="hp-die">
+              {#each die.rerolled as v, k (k)}<s class="hp-rerolled" title="re-rolled">{v}</s>{' '}{/each}
+              <span class={['stat-big', die.low && 'hp-low']}>{die.value}</span>
+            </span>
+          </div>
+          {#if die.low}
+            <p class="creation-note hp-low-note">A {die.value} &mdash; roll this die again.</p>
+          {/if}
+        {/each}
+        {#if d.blessed || d.is_multi}
+          <div class="stat-row muted">
+            <span>Set total</span>
+            <span>{#if s.kept}<strong>{s.total}</strong>{:else}{s.total}{/if}</span>
+          </div>
+        {/if}
       {/each}
       {#if d.total_hp !== null && d.total_hp !== undefined}
         <div class="stat-row" style="border-top: 1px solid #c8b89a; margin-top: 6px; padding-top: 6px;">
@@ -92,23 +110,26 @@
         </div>
       {/if}
     </div>
-  {/if}
-
-  {#if d.blessed_sets?.length}
-    <div class="blessed-sets">
-      <p class="muted small">Blessed &mdash; rolled twice, keeping the better:</p>
-      {#each d.blessed_sets as s, i (i)}
+  {:else}
+    <div class="hp-display">
+      {#each d.hp_dice as die, j (j)}
         <div class="stat-row">
-          <span>Set {i + 1} ({s.rolls.join(', ')}){#if s.higher} &mdash; kept{/if}</span>
-          <span class="stat-big">{#if s.higher}<strong>{s.total}</strong>{:else}{s.total}{/if}</span>
+          <span>{die.class_name} ({die.hit_die})</span>
+          <span class="stat-big">{d.hp_done ? d.hp_rolls_kept[j] : '—'}</span>
         </div>
       {/each}
+      {#if d.hp_done}
+        <div class="stat-row" style="border-top: 1px solid #c8b89a; margin-top: 6px; padding-top: 6px;">
+          <span><strong>Total HP</strong></span>
+          <span class="stat-big">{d.total_hp}</span>
+        </div>
+      {/if}
     </div>
   {/if}
 
-  {#if !d.hp_done}
+  {#if d.hp_action}
     <form method="post" action="/wizard/{d.draft_id}/hp/roll" class="inline-form">
-      <button type="submit">Roll HP</button>
+      <button type="submit" class="primary">{d.hp_action}</button>
     </form>
   {:else if d.can_reroll_hp}
     <form method="post" action="/wizard/{d.draft_id}/hp/roll" class="inline-form">

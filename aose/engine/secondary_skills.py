@@ -1,10 +1,16 @@
 """Secondary-skill rolling (AOSE optional rule).
 
-Cycle-free: imports only ``random`` and the ``SecondarySkillEntry`` model.
+Cycle-free: imports ``random``, the leaf ``dice`` module (so a percentile
+table's d100 lands in the dice tray) and the ``SecondarySkillEntry`` model.
 A table is a list of weighted entries; exactly one may be ``roll_twice``.
+
+The wizard rolls a press at a time with :func:`roll_step` /
+:func:`resolved`: a "roll for two skills" result asks the player to roll twice
+more, and a further roll-twice or a repeat trade is shown and rolled again.
 """
 import random as _random
 
+from aose.engine.dice import roll_die
 from aose.models import SecondarySkillEntry
 
 
@@ -22,13 +28,60 @@ def _weighted_pick(
     entries: list[SecondarySkillEntry], rng: _random.Random
 ) -> SecondarySkillEntry:
     total = sum(e.weight for e in entries)
-    r = rng.randint(1, total)
+    return entry_for(entries, roll_die(total, rng))
+
+
+def entry_for(
+    entries: list[SecondarySkillEntry], value: int
+) -> SecondarySkillEntry:
+    """The table row a roll of ``value`` (1..sum of weights) lands on."""
     upto = 0
     for e in entries:
         upto += e.weight
-        if r <= upto:
+        if value <= upto:
             return e
     return entries[-1]  # unreachable with positive integer weights
+
+
+def roll_step(
+    entries: list[SecondarySkillEntry],
+    history: list[dict],
+    rng: _random.Random | None = None,
+) -> dict:
+    """One press of the skill roll, given the earlier presses ``history``.
+    Returns ``{"value", "name", "status"}``: ``kept`` (a trade the character
+    has), ``roll_twice`` (the first roll said "roll for two skills") or
+    ``reroll`` (a later roll-twice or a repeat trade, to be rolled again).
+    Raises ``SecondarySkillError`` on an empty table, a roll-twice that cannot
+    draw two distinct trades, or a press after the skill is settled."""
+    _rng = rng or _random.Random()
+    if not entries:
+        raise SecondarySkillError("No secondary skills configured.")
+    if resolved(history) is not None:
+        raise SecondarySkillError("The secondary skill is already rolled.")
+    total = sum(e.weight for e in entries)
+    value = roll_die(total, _rng)
+    e = entry_for(entries, value)
+    if not history:
+        if e.roll_twice and len(selectable_names(entries)) < 2:
+            raise SecondarySkillError(
+                "Roll-for-two needs at least two real trades in the table."
+            )
+        status = "roll_twice" if e.roll_twice else "kept"
+    else:
+        kept = {h["name"] for h in history if h["status"] == "kept"}
+        status = "reroll" if e.roll_twice or e.name in kept else "kept"
+    return {"value": value, "name": e.name, "status": status}
+
+
+def resolved(history: list[dict]) -> list[str] | None:
+    """The trades a press history settles on, or None while rolls remain."""
+    if not history:
+        return None
+    if history[0]["status"] == "kept":
+        return [history[0]["name"]]
+    kept = [h["name"] for h in history[1:] if h["status"] == "kept"]
+    return kept if len(kept) >= 2 else None
 
 
 def roll(

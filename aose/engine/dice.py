@@ -75,46 +75,24 @@ def roll_3d6_detailed(rng: Optional[random.Random] = None) -> list[int]:
     return [_die(r, 6) for _ in range(3)]
 
 
-def roll_blessed_hp_sets(
-    hit_dice: list[str],
-    *,
-    min_die: int = 1,
-    rng: Optional[random.Random] = None,
-) -> tuple[list[int], list[int]]:
-    """Roll two complete first-level HP sets (one die per class each) for the
-    Human Blessed ability. Returns ``(set_a, set_b)`` in draw order; the caller
-    decides which to keep (larger sum, ties keep ``set_a``)."""
-    r = rng or random.Random()
-    set_a = [roll_hp(hd, r, min_die=min_die) for hd in hit_dice]
-    set_b = [roll_hp(hd, r, min_die=min_die) for hd in hit_dice]
-    return set_a, set_b
+def hit_die_sides(hit_die: str) -> int:
+    """The die size of a ``1dS`` hit die (``"1d8"`` → 8)."""
+    m = _NDS_RE.match(hit_die)
+    if not m:
+        raise ValueError(f"Invalid dice notation: {hit_die!r}")
+    return int(m.group(2))
 
 
-def roll_first_level_hp(
-    hit_dice: list[str],
-    *,
-    blessed: bool,
-    min_die: int = 1,
-    rng: Optional[random.Random] = None,
-) -> list[int]:
-    """Roll first-level HP, one entry per class in ``hit_dice`` order.
+def hp_reroll_floor(sides: int, min_die: int) -> int:
+    """Lowest result a hit die may keep: ``min_die`` (3 under "re-roll 1s & 2s"),
+    or 1 when the die can't reach it."""
+    return min_die if min_die <= sides else 1
 
-    ``min_die`` is forwarded to :func:`roll_hp` (the reroll-1s-2s house rule
-    passes 3). When ``blessed`` is set (Human Blessed racial ability) two
-    *complete* sets are rolled — one die per class each — and the set with the
-    larger sum of rolls is kept; ties keep the first set. There is no per-class
-    cherry-picking across sets (N and CON are identical, so summed rolls is the
-    correct comparison).
-    """
-    r = rng or random.Random()
 
-    def one_set() -> list[int]:
-        return [roll_hp(hd, r, min_die=min_die) for hd in hit_dice]
-
-    if not blessed:
-        return one_set()
-    set_a, set_b = roll_blessed_hp_sets(hit_dice, min_die=min_die, rng=r)
-    return set_a if sum(set_a) >= sum(set_b) else set_b
+def roll_die(sides: int, rng: Optional[random.Random] = None) -> int:
+    """One die, recorded in the open tray. The wizard rolls hit dice one press
+    at a time with this, so a 1 or 2 is shown and re-rolled by the player."""
+    return _die(rng or random.Random(), sides)
 
 
 def roll_hp(
@@ -123,7 +101,9 @@ def roll_hp(
     *,
     min_die: int = 1,
 ) -> int:
-    """Roll first-level HP from a hit die, with an optional re-roll house rule.
+    """Roll HP from a hit die in one go, with an optional re-roll house rule.
+    Used where the player doesn't roll (level-up, retainers); the creation
+    wizard rolls a die per press with :func:`roll_die` instead.
 
     min_die > 1 -> any single-die result below ``min_die`` is re-rolled until it
                    lands at or above it ("re-roll 1s & 2s" uses 3). Silently
