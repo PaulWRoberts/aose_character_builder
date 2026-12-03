@@ -11,6 +11,7 @@ const MODE_KEY = 'aose.dice';
 const MODES = ['sound', 'silent', 'off'];
 const ASSETS = '/static/dice/';
 const FONT = '"IM Fell English"';
+const LOAD_TIMEOUT_MS = 6000;   // a first roll waits this long for the library
 const SETTLE_TIMEOUT_MS = 9000; // never hold a page hostage to the physics
 const LINGER_MS = 1400;         // dice stay on the desk after they settle…
 const FADE_MS = 450;            // …then fade away
@@ -104,6 +105,17 @@ async function loadBox() {
   });
   // A little sheen on the plastic, like the reference set.
   Object.assign(b.DiceFactory.material_options, { shininess: 18, specular: 0x3a3030 });
+  // The library waits for each sound's `canplaythrough`, which iOS Safari
+  // never fires for media it won't preload without a tap — so initialize()
+  // would hang forever. Hand back the element straight away instead: it
+  // buffers in the background and play() failures are already swallowed.
+  b.loadAudio = (src) => {
+    const audio = new Audio();
+    audio.crossOrigin = 'anonymous';
+    audio.preload = 'auto';
+    audio.src = src;
+    return Promise.resolve(audio);
+  };
   // Library bug (0.0.12): the d4 face swap forgets to drop the die's stored
   // result, which every other shape does — so a forced d4 reports its
   // pre-swap value. Clearing it makes the d4 read back the face it shows.
@@ -183,7 +195,12 @@ export async function rollDice(rolled) {
   const text = notation(rolled);
   if (!text) return;
   try {
-    const b = await warmUp();
+    // Loading is bounded too: a box that never finishes loading must not
+    // hold the page (it may still finish and serve later rolls).
+    const b = await Promise.race([
+      warmUp(),
+      new Promise((resolve) => setTimeout(() => resolve(null), LOAD_TIMEOUT_MS)),
+    ]);
     if (!b) return;
     clearTimeout(fadeTimer);
     tray.classList.add('on');
