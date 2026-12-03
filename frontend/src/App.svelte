@@ -5,6 +5,8 @@
   import { installGlobalHandlers } from './lib/events.js';
   import { pages } from './pages/registry.js';
   import NotFound from './pages/NotFound.svelte';
+  import DiceToggle from './components/DiceToggle.svelte';
+  import { warmUp } from './lib/dice.svelte.js';
   import { ringStain, seedFrom, tornPolygon } from './lib/sheaf.js';
 
   let { initial = null } = $props();
@@ -19,6 +21,9 @@
   onMount(() => {
     const uninstall = installGlobalHandlers();
     if (!initial) refresh();
+    // fetch the 3D dice in the background so the first roll needn't wait
+    const idle = window.requestIdleCallback ?? ((fn) => setTimeout(fn, 1500));
+    idle(() => warmUp());
     return uninstall;
   });
 </script>
@@ -37,6 +42,7 @@
       {/if}
     {/snippet}
     {@render links()}
+    <DiceToggle />
     <details class="menu" bind:this={menu}>
       <summary aria-label="Menu"><span class="burger" aria-hidden="true"></span></summary>
       <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->

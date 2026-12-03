@@ -21,6 +21,13 @@ https://creativecommons.org/licenses/by/3.0/ — from https://game-icons.net
 | wizard-staff, lantern-flame, evil-book, scroll-unfurled | Lorc |
 | backpack | Delapouite |
 
+## Dice
+
+| Asset | Source | Licence |
+|---|---|---|
+| 3D dice (`@3d-dice/dice-box-threejs`, bundled) | https://github.com/3d-dice/dice-box-threejs | MIT |
+| `dice/sounds/**` (plastic dice hits, coin, wood-table surface) | shipped with `@3d-dice/dice-box-threejs` (from Major's 3D Dice) | MIT |
+
 ## Images
 
 | File | Source | Licence |

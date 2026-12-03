@@ -123,6 +123,8 @@ route redirects to `#modal-levelup-{class_id}`, which reopens the modal after th
 
 1. **Closed overlays must not capture clicks** — `pointer-events:none` until `.on`.
    Any new always-present overlay needs the same discipline.
+   The 3D dice tray (`#dice-tray`, z-index 70, appended to `<body>`) is always
+   `pointer-events:none` — dice are shown, never clicked.
 2. **Overlays live outside transformed or filtered ancestors.** The sheaf stage is
    transformed and leaves carry filters; a `position:fixed` overlay inside them is
    anchored to the leaf, not the viewport. Render overlays beside `<Sheaf>`, never in a sheet.

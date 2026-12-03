@@ -824,6 +824,23 @@ Illusionist/Magic-user/Thief). New languages: `hephaestan`, `language_of_wolves`
   redirect, and renders the result. Requests run one at a time through a queue,
   and hosted forms are stamped with the character's `revision`/`identity` from
   `versions` (optimistic concurrency without the old HTML rewriter).
+- **3D dice** — the server stays authoritative. `aose/engine/dice.py` keeps a
+  request-scoped *tray* (`contextvars`): every physical die the engine draws
+  (`roll`, `roll_hp` — the kept die only, `roll_3d6_*`, blessed sets) is recorded
+  as `{sides, value}` when sides ∈ {2,3,4,6,8,10,12,20,100}; odd table picks
+  (`1d7` rows, weighted `random.choices`) are not dice and are not recorded.
+  Roll code must draw through `dice._die`/`dice.record`, not bare `randint`, to be
+  shown. `SpaRedirectMiddleware` opens the tray per app request and adds
+  `"dice"` to `{"redirect"}`. On the client, `handle()` starts
+  `rollDice(dice)` (`lib/dice.svelte.js`) in parallel with GETting the target and
+  commits only once the dice settle. The library (`@3d-dice/dice-box-threejs`,
+  three.js + cannon-es; predetermined `NdS@v,…` notation, d100 = tens die + d10)
+  is a lazy chunk warmed on idle, never imported in SSR; any failure or a 9 s
+  timeout just skips the show. Two library patches live there: the forced-d4
+  result is cleared (0.0.12 bug) and d4 numerals are drawn larger. Mode
+  (`sound`/`silent`/`off`, `localStorage aose.dice`, default off under
+  `prefers-reduced-motion`) is the plaque's `DiceToggle`. Sounds are self-hosted
+  in `aose/web/static/dice/sounds/`.
   `lib/events.js` installs the document listeners: same-origin links and every
   form submit go through the cycle (a component vetoes with `preventDefault`,
   e.g. a confirm), Back/Forward re-fetch. Native URLs — `/static`, login/logout,

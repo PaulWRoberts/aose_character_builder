@@ -8,6 +8,7 @@
 // carries the revision produced by the first (hosted optimistic concurrency).
 import { tick } from 'svelte';
 import { closeOverlay, dropOrphanOverlay, kindOf, openOverlay, resetOverlay } from './overlay.svelte.js';
+import { rollDice } from './dice.svelte.js';
 
 const SPA_HEADERS = { 'X-AOSE-SPA': '1', Accept: 'application/json' };
 
@@ -126,8 +127,14 @@ async function handle(res, ctx) {
   if (type.includes('application/json')) {
     let body;
     try { body = await res.json(); } catch { body = null; }
-    if (body && body.redirect) return follow(body.redirect, ctx);
+    if (body && body.redirect) {
+      // The server rolled dice for this action: throw them while the result
+      // page loads, and show it only once they have settled.
+      const settled = body.dice?.length ? rollDice(body.dice) : ctx.settled;
+      return follow(body.redirect, { ...ctx, settled });
+    }
     if (body && body.page) {
+      if (ctx.settled) await ctx.settled;
       await commit(body, ctx);
       return true;
     }

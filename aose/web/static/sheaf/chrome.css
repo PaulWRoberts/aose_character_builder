@@ -36,6 +36,14 @@ body{
 .plaque .who{font-family:var(--body);font-style:italic;font-size:14px;opacity:.85;display:inline-block;max-width:22ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:bottom}
 
 /* phone menu: hidden on desktop; on phones only the current section shows beside ☰ */
+/* 3D dice on/off (lib/dice.svelte.js) */
+.dice-toggle{position:relative;display:inline-flex;align-items:center;background:none;border:0;padding:2px;cursor:pointer;color:#ead2a0;filter:drop-shadow(0 2px 2px #000)}
+.dice-toggle svg{width:24px;height:24px;fill:currentColor}
+.dice-toggle .body{fill:none;stroke:currentColor;stroke-width:1.8}
+.dice-toggle .slash{stroke:var(--rubric);stroke-width:2.4;stroke-linecap:round}
+.dice-toggle .hush{position:absolute;right:-6px;bottom:-4px;font:700 13px/1 var(--body);color:var(--rubric)}
+.plaque .dice-toggle:hover{color:#fff}
+.dice-toggle.off{opacity:.7}
 .plaque .menu{display:none;position:relative}
 .plaque .menu summary{list-style:none;cursor:pointer;color:#ead2a0;font-size:22px;line-height:1;text-shadow:0 2px 3px #000;padding:2px 4px}
 .plaque .menu summary::-webkit-details-marker{display:none}

@@ -38,3 +38,16 @@
 @media print {
   .app-progress, .app-toasts { display: none !important; }
 }
+
+/* 3D dice (lib/dice.svelte.js): a see-through layer over everything, outside
+   the transformed stage, that never takes a click. */
+.dice-tray {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.45s ease;
+}
+.dice-tray.on { opacity: 1; transition: none; }
+.dice-tray canvas { display: block; pointer-events: none; }
