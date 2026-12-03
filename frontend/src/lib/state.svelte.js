@@ -242,6 +242,29 @@ export function savePicks(url, picks) {
   });
 }
 
+/** …/roll, …/roll-gold, …/skill-roll: actions whose answer is thrown as dice. */
+export function isRollAction(action) {
+  const last = new URL(action, 'http://local').pathname.split('/').filter(Boolean).pop() || '';
+  return /(^|-)roll(-|$)/.test(last);
+}
+
+/**
+ * A pressed roll button leaves the page until its result is shown, so it can't
+ * look pressable (or be pressed again) while the dice tumble. It keeps its
+ * space — nothing jumps — and comes back if the result page still has it.
+ */
+function putAway(button) {
+  if (!button) return null;
+  const { visibility } = button.style;
+  const { disabled } = button;
+  button.style.visibility = 'hidden';
+  button.disabled = true;
+  return () => {
+    button.style.visibility = visibility;
+    button.disabled = disabled;
+  };
+}
+
 export function submit(form, submitter = null) {
   const method = (submitter?.getAttribute('formmethod') || form.getAttribute('method') || 'get').toLowerCase();
   const action = submitter?.getAttribute('formaction') || form.getAttribute('action') || currentPath();
@@ -252,12 +275,17 @@ export function submit(form, submitter = null) {
   }
   // drawers and keep-open cards (companion mini sheets) stay open across their own actions
   const inDrawer = !!form.closest('.overlay.drawer, .overlay[data-keep-open]');
+  const restore = isRollAction(action) ? putAway(submitter) : null;
   return enqueue(async () => {
-    stampVersion(formData, action);
-    const res = await send(action, { method: 'POST', body: formData });
-    if (!res) return false;
-    const ok = await handle(res, { url: currentPath(), history: 'none', submitted: { inDrawer } });
-    if (ok && form.isConnected && form.hasAttribute('data-reset')) form.reset();
-    return ok;
+    try {
+      stampVersion(formData, action);
+      const res = await send(action, { method: 'POST', body: formData });
+      if (!res) return false;
+      const ok = await handle(res, { url: currentPath(), history: 'none', submitted: { inDrawer } });
+      if (ok && form.isConnected && form.hasAttribute('data-reset')) form.reset();
+      return ok;
+    } finally {
+      restore?.();
+    }
   });
 }
