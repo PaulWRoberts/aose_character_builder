@@ -2,6 +2,7 @@
   import AbilitySummary from './AbilitySummary.svelte';
   import SelectOne from './SelectOne.svelte';
   let { data } = $props();
+  let picked = $state(data.races.some((r) => r.selected) ? 1 : 0);
   const items = $derived(data.races.map((r) => ({
     ...r, enabled: !!r.meets_requirements, reason: r.select_reason || '',
   })));
@@ -13,7 +14,7 @@
 <AbilitySummary rows={data.ability_summary} />
 
 <form method="post" action="/wizard/{data.draft_id}/race" class="step-form">
-  <SelectOne {items} inputName="race_id" required label="Select one race">
+  <SelectOne {items} inputName="race_id" required label="Select one race" bind:count={picked}>
     {#snippet sub(race)}{#if race.infravision}infravision {race.infravision}′{/if}{/snippet}
     {#snippet facts(race)}
       {#if race.requirements && Object.keys(race.requirements).length}
@@ -25,5 +26,5 @@
       {#if race.infravision}<span class="card-detail">Infravision: {race.infravision}'</span>{/if}
     {/snippet}
   </SelectOne>
-  <div class="form-actions"><button type="submit" class="gbtn"><span class="gem"></span>Next: Class ☞</button></div>
+  <div class="form-actions"><button type="submit" class="gbtn" disabled={picked === 0}><span class="gem"></span>Next: Class ☞</button></div>
 </form>

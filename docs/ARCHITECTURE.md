@@ -804,6 +804,23 @@ Illusionist/Magic-user/Thief). New languages: `hephaestan`, `language_of_wolves`
   `draft["_feature_choice_group_ids"]` (set at class-pick time) lets
   `_feature_choices_complete` determine completeness without threading `data` into
   `_next_incomplete_step`. `feature_choices_done` is retired.
+- **Pending picks (remembered as made)** — on the multi-section steps every
+  selection is posted as it is made (`savePicks` in `lib/state.svelte.js`, a queued
+  JSON `POST /{id}/picks/{step}` → 204, no re-render), so a roll that refreshes the
+  page, or leaving and returning, keeps it. Class Setup picks can't touch the
+  canonical keys early (their presence marks a section done), so they wait in
+  `draft["picks"]["class_setup"]`, keyed like the form fields (`weapon`,
+  `specialise`, `spell_<cid>`, `cantrip_<cid>`, `choice_<gid>`, `param_<opt>`; a
+  present key is authoritative, `[]` = none) and `_overlay_class_setup_picks` lays
+  them over the page. Next validates and saves for real, then drops them; a feature
+  roll drops its group's pick; downstream clears and any rules change drop all.
+  Identity writes name/alignment/languages straight through (as the skill roll
+  did) and holds only the skill dropdown pending. Rules is a single settings form
+  and deliberately not auto-saved (each save can cascade-clear later steps).
+- **Next gating** — every step's Next is disabled until the step is complete:
+  Race/Class until a pick (`SelectOne`'s bindable `count`), Adjust until balanced,
+  Class Setup until HP settles and every section is exactly spent (incl. option
+  parameters), Identity until name + alignment (+ the skill roll when on).
 
 ---
 

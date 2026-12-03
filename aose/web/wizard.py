@@ -3,7 +3,7 @@ from pathlib import Path
 from typing import Any
 
 from fastapi import APIRouter, Form, HTTPException, Request
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from aose.web.spa import page
 
 from aose.web.book import class_entry, race_entry, spell_entry
@@ -189,7 +189,8 @@ def _clear_after_abilities(draft: dict[str, Any]) -> None:
     for k in ("race_id", "class_id", "class_ids", "ability_adjustments",
               "hp_roll", "hp_rolls", "hp_sets", "proficiencies",
               "spellcasting", "spellbooks", "spells_done", "languages",
-              "feature_choices", "_has_feature_choices", "_feature_choice_group_ids", "_roll_group_ids"):
+              "feature_choices", "_has_feature_choices", "_feature_choice_group_ids", "_roll_group_ids",
+              "picks"):
         draft.pop(k, None)
 
 
@@ -197,7 +198,8 @@ def _clear_after_race(draft: dict[str, Any]) -> None:
     for k in ("class_id", "class_ids", "ability_adjustments",
               "hp_roll", "hp_rolls", "hp_sets", "proficiencies",
               "spellcasting", "spellbooks", "spells_done", "languages",
-              "feature_choices", "_has_feature_choices", "_feature_choice_group_ids", "_roll_group_ids"):
+              "feature_choices", "_has_feature_choices", "_feature_choice_group_ids", "_roll_group_ids",
+              "picks"):
         draft.pop(k, None)
 
 
@@ -206,7 +208,8 @@ def _clear_after_class(draft: dict[str, Any]) -> None:
     # after choosing chaos). name and secondary_skill don't depend on class.
     for k in ("ability_adjustments", "hp_roll", "hp_rolls", "hp_sets", "proficiencies",
               "spellcasting", "spellbooks", "spells_done", "alignment", "languages",
-              "feature_choices", "_has_feature_choices", "_feature_choice_group_ids", "_roll_group_ids"):
+              "feature_choices", "_has_feature_choices", "_feature_choice_group_ids", "_roll_group_ids",
+              "picks"):
         draft.pop(k, None)
 
 
@@ -449,6 +452,9 @@ def _apply_rule_changes(draft: dict[str, Any], old_rs: RuleSet, new_rs: RuleSet,
     * multiclassing turned OFF while a combo is picked → clear class + below.
     """
     draft["ruleset"] = new_rs.model_dump()
+    if new_rs != old_rs:
+        # Pending (unsaved) picks were made under the old rules.
+        draft.pop("picks", None)
 
     # Equipment clears apply regardless of how far through the wizard the draft is.
     if old_rs.two_weapon_fighting and not new_rs.two_weapon_fighting and data is not None:
@@ -1132,6 +1138,10 @@ async def get_identity(request: Request, draft_id: str):
         ctx["current_skills"] = draft.get("secondary_skill") or []
         ctx["skill_rolls"] = draft.get("skill_rolls") or []
         ctx["skill_rolling"] = bool(ctx["skill_rolls"]) and "secondary_skill" not in draft
+        current = ctx["current_skills"]
+        ctx["skill_choice"] = draft.get("picks", {}).get("identity", {}).get(
+            "secondary_skill",
+            current[0] if len(current) == 1 and current[0] in skills else "")
     ctx.update(_languages_context(draft, data))
     return page(request, "wizard", ctx)
 
@@ -1210,6 +1220,7 @@ async def post_identity(request: Request, draft_id: str):
     draft["name"] = name
     draft["alignment"] = alignment
     draft["languages"] = chosen_languages
+    _drop_picks(draft, "identity")
     save_draft(draft_id, draft, _drafts_dir(request))
     return _redirect(f"/wizard/{draft_id}/{_next_incomplete_step(draft)}")
 
@@ -1369,6 +1380,7 @@ async def post_proficiencies(request: Request, draft_id: str):
     data = request.app.state.game_data
     form = await request.form()
     _apply_proficiencies(draft, form, data)
+    _drop_picks(draft, "class_setup", lambda k: k in ("weapon", "specialise"))
     save_draft(draft_id, draft, _drafts_dir(request))
     return _redirect(f"/wizard/{draft_id}/class_setup")
 
@@ -1420,6 +1432,7 @@ async def post_feature_choices(request: Request, draft_id: str):
         raise HTTPException(400, "Feature choices are locked in Strict Mode.")
     form = await request.form()
     _apply_feature_overrides(draft, form, data)
+    _drop_picks(draft, "class_setup", lambda k: k.startswith(("choice_", "param_")))
     save_draft(draft_id, draft, _drafts_dir(request))
     return _redirect(f"/wizard/{draft_id}/class_setup")
 
@@ -1440,6 +1453,9 @@ async def post_feature_choice_roll(request: Request, draft_id: str):
         raise HTTPException(400, "Feature is already rolled and locked (Strict Mode).")
     chosen[group_id] = roll_choice(groups[group_id])
     draft["feature_choices"] = chosen
+    # The roll replaces any pending hand-pick for this group.
+    option_ids = {f"param_{o.id}" for o in groups[group_id].options}
+    _drop_picks(draft, "class_setup", lambda k: k == f"choice_{group_id}" or k in option_ids)
     save_draft(draft_id, draft, _drafts_dir(request))
     return _redirect(f"/wizard/{draft_id}/class_setup")
 
@@ -1594,6 +1610,7 @@ async def get_class_setup(request: Request, draft_id: str):
         and all(gid in chosen for gid in roll_group_ids)
     )
     ctx["ready"] = _class_setup_complete(draft)
+    _overlay_class_setup_picks(ctx, draft, ruleset)
     return page(request, "wizard", ctx)
 
 
@@ -1631,8 +1648,127 @@ async def post_hp(request: Request, draft_id: str):
         # _apply_feature_overrides itself leaves rolled groups locked under
         # Strict Mode; pick-only groups (Combat Talents) remain editable.
         _apply_feature_overrides(draft, form, data)
+    _drop_picks(draft, "class_setup")
     save_draft(draft_id, draft, _drafts_dir(request))
     return _redirect(f"/wizard/{draft_id}/{_next_incomplete_step(draft)}")
+
+
+# ── Pending picks: selections remembered as they are made ─────────────────
+#
+# The multi-section steps (Class Setup, Identity) save each selection as it is
+# made, so a roll that refreshes the page — or leaving and coming back — keeps
+# it. Class Setup picks can't be written to the canonical keys before they are
+# complete (their presence marks a section done), so they wait in
+# ``draft["picks"]["class_setup"]`` keyed like the form's fields and are laid
+# over the page; Next validates and saves them properly, then drops them.
+# Identity writes name/alignment/languages straight through (as the skill roll
+# already did) and holds only the skill dropdown pending.
+
+_PICK_LIST_FIELDS = ("weapon", "specialise")
+_PICK_LIST_PREFIXES = ("spell_", "cantrip_", "choice_")
+
+
+def _drop_picks(draft: dict[str, Any], step: str, matches=None) -> None:
+    picks = draft.get("picks", {})
+    held = picks.get(step)
+    if held is None:
+        return
+    if matches is None:
+        picks.pop(step)
+    else:
+        picks[step] = {k: v for k, v in held.items() if not matches(k)}
+    if not picks:
+        draft.pop("picks", None)
+
+
+def _clean_class_setup_picks(raw: dict) -> dict:
+    out: dict[str, Any] = {}
+    for key, value in raw.items():
+        if not isinstance(key, str) or len(key) > 120:
+            continue
+        if key in _PICK_LIST_FIELDS or key.startswith(_PICK_LIST_PREFIXES):
+            if not isinstance(value, list) or not all(isinstance(v, str) for v in value):
+                raise HTTPException(400, f"{key}: expected a list of ids.")
+            out[key] = list(dict.fromkeys(value))[:200]
+        elif key.startswith("param_"):
+            if not isinstance(value, str):
+                raise HTTPException(400, f"{key}: expected text.")
+            out[key] = value.strip()[:200]
+    return out
+
+
+def _overlay_class_setup_picks(ctx: dict, draft: dict[str, Any], ruleset: RuleSet) -> None:
+    """Show pending picks over the saved state. A field the picks hold is
+    authoritative (an empty list means "none picked"); ids no longer offered
+    simply match nothing."""
+    picks = draft.get("picks", {}).get("class_setup", {})
+    if "weapon" in picks:
+        for w in ctx.get("weapons", []):
+            w["selected"] = w["id"] in picks["weapon"]
+            w["specialised"] = w["id"] in picks.get("specialise", [])
+    for c in ctx.get("caster_classes", []):
+        for prefix, rows in (("spell_", "candidates"), ("cantrip_", "cantrip_candidates")):
+            field = f"{prefix}{c['class_id']}"
+            if field in picks:
+                for s in c.get(rows, []):
+                    s["selected"] = s["id"] in picks[field]
+    params = draft.get("choice_params", {})
+    for g in ctx.get("feature_groups", []):
+        locked = ruleset.strict_mode and g["roll_dice"]
+        field = f"choice_{g['id']}"
+        if field in picks and not locked:
+            for o in g["options"]:
+                o["selected"] = o["id"] in picks[field]
+        for o in g["options"]:
+            if o["param"] is None:
+                continue
+            o["param_value"] = picks.get(f"param_{o['id']}", params.get(o["id"], ""))
+
+
+@router.post("/{draft_id}/picks/{step}")
+async def post_picks(request: Request, draft_id: str, step: str):
+    """Remember a step's in-progress selections without advancing (JSON body,
+    answers 204). Counts aren't enforced here — Next does that."""
+    draft = _load(request, draft_id)
+    data = request.app.state.game_data
+    try:
+        raw = await request.json()
+    except ValueError:
+        raise HTTPException(400, "Expected a JSON body.")
+    if not isinstance(raw, dict):
+        raise HTTPException(400, "Expected a JSON object.")
+    if step == "class_setup":
+        draft.setdefault("picks", {})["class_setup"] = _clean_class_setup_picks(raw)
+    elif step == "identity":
+        if "name" in raw:
+            name = str(raw["name"] or "").strip()[:200]
+            if name:
+                draft["name"] = name
+            else:
+                draft.pop("name", None)
+        if "alignment" in raw:
+            allowed = {o["id"] for o in _identity_alignment_options(draft, data)}
+            if raw["alignment"] in allowed:
+                draft["alignment"] = raw["alignment"]
+        if isinstance(raw.get("language"), list):
+            from aose.engine.languages import LanguageError, validate_languages
+            chosen = list(dict.fromkeys(str(x) for x in raw["language"]))
+            try:
+                validate_languages(chosen, data.races[draft["race_id"]],
+                                   draft.get("alignment"),
+                                   _creation_abilities(draft, data)["INT"], data.languages)
+                draft["languages"] = chosen
+            except (LanguageError, KeyError, ValueError, TypeError):
+                pass  # a pick the step wouldn't accept stays unsaved
+        if "secondary_skill" in raw:
+            skill = str(raw["secondary_skill"] or "")
+            if skill and skill not in _available_skills(request):
+                raise HTTPException(400, f"Unknown skill: {skill!r}")
+            draft.setdefault("picks", {}).setdefault("identity", {})["secondary_skill"] = skill
+    else:
+        raise HTTPException(404, f"Step '{step}' has no picks to remember.")
+    save_draft(draft_id, draft, _drafts_dir(request))
+    return Response(status_code=204)
 
 
 # ── Spells (optional step; only when a picked class casts at L1) ───────────
@@ -1763,6 +1899,7 @@ async def post_spells(request: Request, draft_id: str):
     data = request.app.state.game_data
     form = await request.form()
     _apply_spells(draft, form, data)
+    _drop_picks(draft, "class_setup", lambda k: k.startswith(("spell_", "cantrip_")))
     save_draft(draft_id, draft, _drafts_dir(request))
     return _redirect(f"/wizard/{draft_id}/{_next_incomplete_step(draft)}")
 

@@ -1,13 +1,21 @@
 <script>
   // Name · alignment · secondary skill · languages (was identity.html).
+  // Each choice is saved as it is made (savePicks), so rolling the skill —
+  // which refreshes the page — or leaving and coming back keeps it.
+  import { savePicks } from '../../lib/state.svelte.js';
   let { data } = $props();
   const d = $derived(data);
   const slots = $derived(d.language_slots ?? 0);
+  let name = $derived(d.draft.name ?? '');
   let langs = $derived([...(d.chosen_languages ?? [])]);
   let alignment = $derived(d.draft.alignment ?? '');
+  let skillChoice = $derived(d.skill_choice ?? '');
+  const remember = (picks) => savePicks(`/wizard/${d.draft_id}/picks/identity`, picks);
   function toggleLang(id, on) {
     langs = on ? [...langs, id] : langs.filter((x) => x !== id);
+    remember({ language: langs });
   }
+  const ready = $derived(!!name.trim() && !!alignment && (!d.show_skill || !!d.skill_rolled));
   const current = $derived(d.current_skills ?? []);
   const skillRolls = $derived(d.skill_rolls ?? []);
   const keptSoFar = $derived(skillRolls.filter((r) => r.status === 'kept').length);
@@ -20,7 +28,9 @@
   <label class="wfield">
     <span>Character Name</span>
     <!-- svelte-ignore a11y_autofocus -->
-    <input type="text" name="name" required value={d.draft.name || ''} autofocus>
+    <input type="text" name="name" required value={name} autofocus
+           oninput={(e) => { name = e.currentTarget.value; }}
+           onchange={() => remember({ name })}>
   </label>
 
   <fieldset class="wfield">
@@ -29,7 +39,7 @@
       {#each d.alignments as a (a.id)}
         <label class={['radio-card', alignment === a.id && 'selected']}>
           <input type="radio" name="alignment" value={a.id} required checked={alignment === a.id}
-                 onchange={() => { alignment = a.id; }}>
+                 onchange={() => { alignment = a.id; remember({ alignment }); }}>
           <span class="radio-label">{a.label}</span>
         </label>
       {/each}
@@ -70,7 +80,8 @@
         <div class="skill-row">
           <label class="wfield">
             <span>Or choose a skill</span>
-            <select name="secondary_skill" value={current.length === 1 && d.skills.includes(current[0]) ? current[0] : ''}>
+            <select name="secondary_skill" value={skillChoice}
+                    onchange={(e) => { skillChoice = e.currentTarget.value; remember({ secondary_skill: skillChoice }); }}>
               <option value="">— keep rolled —</option>
               {#each d.skills as s (s)}<option value={s}>{s}</option>{/each}
             </select>
@@ -109,5 +120,5 @@
     {/if}
   </fieldset>
 
-  <button type="submit" class="primary" disabled={d.show_skill && !d.skill_rolled}>Next: Equipment &rarr;</button>
+  <button type="submit" class="primary" disabled={!ready}>Next: Equipment &rarr;</button>
 </form>

@@ -215,6 +215,33 @@ function stampVersion(formData, action) {
   formData.set('character_identity', version.identity);
 }
 
+/**
+ * Remember a page's in-progress selections (JSON POST → 204) without leaving
+ * or re-rendering it. Queued with every other request, so a roll pressed
+ * right after a pick sees the pick saved first.
+ */
+export function savePicks(url, picks) {
+  return enqueue(async () => {
+    let res;
+    try {
+      res = await fetch(url, {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { ...SPA_HEADERS, 'Content-Type': 'application/json' },
+        body: JSON.stringify(picks),
+      });
+    } catch {
+      toast('Network error — your last choice was not saved.');
+      return false;
+    }
+    if (res.ok) return true;
+    let body = null;
+    try { body = await res.json(); } catch { /* not JSON */ }
+    toast(errorText(body, res.status));
+    return false;
+  });
+}
+
 export function submit(form, submitter = null) {
   const method = (submitter?.getAttribute('formmethod') || form.getAttribute('method') || 'get').toLowerCase();
   const action = submitter?.getAttribute('formaction') || form.getAttribute('action') || currentPath();

@@ -1,9 +1,11 @@
 <script>
   // HP · weapon proficiencies · starting spells · feature choices (was
   // class_setup.html + its counters and csValidate). Picks start from the
-  // server's view and reset whenever the step data refreshes (a roll), as the
-  // old reload did; Next waits until every section is exactly spent.
+  // server's view, which includes every pick made so far: each one is saved as
+  // it is made (savePicks), so a roll that refreshes the page keeps them. Next
+  // waits until every section is exactly spent.
   import { SvelteSet } from 'svelte/reactivity';
+  import { savePicks } from '../../lib/state.svelte.js';
   import BookEntry from '../../components/BookEntry.svelte';
   import { signed } from '../../lib/format.js';
 
@@ -17,11 +19,14 @@
   const profSpent = $derived(profWeapons.length + profSpecial.length);
   function toggleWeapon(id, on) {
     profWeapons = on ? [...profWeapons, id] : profWeapons.filter((x) => x !== id);
+    if (!on) profSpecial = profSpecial.filter((x) => x !== id);
+    remember();
   }
   function toggleSpecial(id, on) {
     profSpecial = on ? [...profSpecial, id] : profSpecial.filter((x) => x !== id);
     // Specialising implies proficiency.
     if (on && !profWeapons.includes(id)) profWeapons = [...profWeapons, id];
+    remember();
   }
 
   // ── spells: one grid per (class, kind) ──
@@ -34,6 +39,8 @@
     const cur = learned[grid.key] ?? [];
     if (cur.includes(id)) learned = { ...learned, [grid.key]: cur.filter((x) => x !== id) };
     else if (cur.length < grid.required) learned = { ...learned, [grid.key]: [...cur, id] };
+    else return;
+    remember();
   }
   const expanded = new SvelteSet();
   function toggleExpand(event, key) {
@@ -48,12 +55,33 @@
   function toggleChoice(g, id, on) {
     const cur = chosen[g.id] ?? [];
     chosen = { ...chosen, [g.id]: on ? [...cur, id] : cur.filter((x) => x !== id) };
+    remember();
+  }
+  // Parameters some options need (a weapon, a name): option id → value.
+  let params = $derived(Object.fromEntries((d.feature_groups ?? []).flatMap((g) => g.options
+    .filter((o) => o.param)
+    .map((o) => [o.id, o.param_value || (o.param.kind === 'weapon' ? (d.feature_weapon_options?.[0]?.id ?? '') : '')]))));
+  function setParam(id, value) {
+    params = { ...params, [id]: value };
+  }
+  const needsParam = (g) => g.options.some((o) => o.param && (chosen[g.id] ?? []).includes(o.id) && !String(params[o.id] ?? '').trim());
+
+  // Everything picked so far, keyed like the form's fields.
+  function remember() {
+    const picks = {};
+    if (d.show_proficiencies) { picks.weapon = profWeapons; picks.specialise = profSpecial; }
+    for (const g of spellGrids) picks[g.key] = learned[g.key] ?? [];
+    for (const g of manualGroups) {
+      picks[`choice_${g.id}`] = chosen[g.id] ?? [];
+      for (const o of g.options) if (o.param) picks[`param_${o.id}`] = String(params[o.id] ?? '');
+    }
+    savePicks(`/wizard/${d.draft_id}/picks/class_setup`, picks);
   }
 
   const valid = $derived(
     (!d.show_proficiencies || profSpent === required)
     && spellGrids.every((g) => (learned[g.key] ?? []).length === g.required)
-    && manualGroups.every((g) => (chosen[g.id] ?? []).length === g.pick),
+    && manualGroups.every((g) => (chosen[g.id] ?? []).length === g.pick && !needsParam(g)),
   );
   const nextDisabled = $derived(!(d.rolls_ready && valid));
 </script>
@@ -252,11 +280,14 @@
                 </label>
                 {#if o.param}
                   {#if o.param.kind === 'weapon'}
-                    <select name="param_{o.id}" style="margin-bottom:4px">
+                    <select name="param_{o.id}" style="margin-bottom:4px" value={params[o.id]}
+                            onchange={(e) => { setParam(o.id, e.currentTarget.value); remember(); }}>
                       {#each d.feature_weapon_options ?? [] as w (w.id)}<option value={w.id}>{w.name}</option>{/each}
                     </select>
                   {:else}
-                    <input type="text" name="param_{o.id}" placeholder={o.param.label} style="margin-bottom:4px">
+                    <input type="text" name="param_{o.id}" placeholder={o.param.label} style="margin-bottom:4px"
+                           value={params[o.id]} oninput={(e) => setParam(o.id, e.currentTarget.value)}
+                           onchange={remember}>
                   {/if}
                 {/if}
               {/each}
@@ -284,7 +315,9 @@
       <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
       <div class={['card', 'spell-card', on && 'learned', on && 'selected', expanded.has(key) && 'expanded']}
            data-spell onclick={(e) => toggleExpand(e, key)}>
-        <input type="checkbox" name={grid.key} value={s.id} class="spell-checkbox" hidden checked={on}>
+        <!-- A plain hidden input, not a `hidden` checkbox: the sheaf's
+             checkbox styling overrides [hidden] and a ticked box bypasses Learn. -->
+        {#if on}<input type="hidden" name={grid.key} value={s.id}>{/if}
         <div class="card-name">{s.name} <span class="spell-meta">L{s.level}</span></div>
         <div class="spell-actions">
           <button type="button" class="btn-learn" disabled={!on && picks.length >= grid.required}

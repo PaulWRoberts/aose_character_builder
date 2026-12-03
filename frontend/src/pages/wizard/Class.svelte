@@ -2,6 +2,7 @@
   import AbilitySummary from './AbilitySummary.svelte';
   import SelectOne from './SelectOne.svelte';
   let { data } = $props();
+  let picked = $state(data.classes.filter((c) => c.selected).length);
   const items = $derived(data.classes.map((c) => ({
     ...c, enabled: !!c.available, reason: c.select_reason || '',
   })));
@@ -25,7 +26,8 @@
 
 <form method="post" action="/wizard/{data.draft_id}/class" class="step-form">
   <SelectOne {items} inputName="class_id" multi={!!data.multiclass_enabled} cap={data.max_classes}
-             required={!data.multiclass_enabled} label={data.multiclass_enabled ? 'Select classes' : 'Select one class'}>
+             required={!data.multiclass_enabled} label={data.multiclass_enabled ? 'Select classes' : 'Select one class'}
+             bind:count={picked}>
     {#snippet sub(cls)}HD {cls.hit_die}{#if cls.race_locked} · demihuman{/if}{/snippet}
     {#snippet facts(cls)}
       {#if cls.race_locked}
@@ -36,5 +38,5 @@
       {#if cls.level_cap}<span class="card-detail">{data.race_name} max level: {cls.level_cap}</span>{/if}
     {/snippet}
   </SelectOne>
-  <div class="form-actions"><button type="submit" class="gbtn"><span class="gem"></span>Next: Adjustments ☞</button></div>
+  <div class="form-actions"><button type="submit" class="gbtn" disabled={picked === 0}><span class="gem"></span>Next: Adjustments ☞</button></div>
 </form>

@@ -650,3 +650,32 @@ def test_finalize_refuses_unsettled_hp(tmp_path, dice_seq):
     dice_seq[:] = [1]
     client.post(f"/wizard/{draft_id}/hp/roll")
     assert client.post(f"/wizard/{draft_id}/finalize").status_code == 400
+
+
+def test_spell_picks_render_no_clickable_checkbox(tmp_path):
+    """The sheaf styles every checkbox `display:inline-grid`, which beats the
+    `hidden` attribute: a 'hidden' spell checkbox showed on each card, and
+    ticking it bypassed Learn, so the counter stayed at 0 and Next stayed
+    disabled. Picks travel as plain hidden inputs; Learn is the only control."""
+    import re
+    client = _make_client(tmp_path)
+    draft_id = _new_draft(client)
+    client.post(f"/wizard/{draft_id}/rules", data=_rules_form())
+    _set_abilities(client, draft_id, dict(_GOOD))
+    client.post(f"/wizard/{draft_id}/abilities", data={})
+    client.post(f"/wizard/{draft_id}/race", data={"race_id": "human"})
+    client.post(f"/wizard/{draft_id}/class", data={"class_id": "magic_user"})
+    client.post(f"/wizard/{draft_id}/adjust", data={})
+
+    page = client.get(f"/wizard/{draft_id}/class_setup").text
+    assert "Magic Missile" in page
+    spell_inputs = re.findall(r'<input[^>]*name="spell_magic_user"[^>]*>', page)
+    assert spell_inputs == []  # nothing learned yet, nothing to tick
+
+    client.post(f"/wizard/{draft_id}/spells",
+                data={"class_id": "magic_user", "spell_magic_user": ["magic_user_magic_missile"]})
+    page = client.get(f"/wizard/{draft_id}/class_setup").text
+    spell_inputs = re.findall(r'<input[^>]*name="spell_magic_user"[^>]*>', page)
+    assert len(spell_inputs) == 1
+    assert 'type="hidden"' in spell_inputs[0]
+    assert 'value="magic_user_magic_missile"' in spell_inputs[0]

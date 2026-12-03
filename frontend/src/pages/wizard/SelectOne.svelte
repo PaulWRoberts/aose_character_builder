@@ -9,14 +9,17 @@
   import BookEntry from '../../components/BookEntry.svelte';
   import { closeOverlay, openOverlay } from '../../lib/overlay.svelte.js';
 
-  /** items: [{id, name, enabled, reason, selected, entry}]; facts(item) renders the card's short lines. */
-  let { items, inputName, multi = false, cap = 0, required = false, facts, sub = undefined, label = 'Select one' } = $props();
+  /** items: [{id, name, enabled, reason, selected, entry}]; facts(item) renders the card's short lines.
+   *  count (bindable) mirrors how many are picked, so the page can hold Next. */
+  let { items, inputName, multi = false, cap = 0, required = false, facts, sub = undefined, label = 'Select one',
+        count = $bindable(0) } = $props();
 
   // Picks reset to the server's view whenever the step data refreshes.
   let picked = $derived(items.filter((it) => it.selected).map((it) => it.id));
   let activeId = $derived(items.find((it) => it.selected)?.id ?? items.find((it) => it.enabled)?.id ?? items[0]?.id);
   const active = $derived(items.find((it) => it.id === activeId));
   const full = $derived(multi && cap > 0 && picked.length >= cap);
+  $effect.pre(() => { count = picked.length; });
 
   let phone = null;
   onMount(() => { phone = matchMedia('(max-width: 900px)'); });
