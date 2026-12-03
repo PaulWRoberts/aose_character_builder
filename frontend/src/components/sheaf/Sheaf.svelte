@@ -11,9 +11,9 @@
   let { leaves, page, key = 'sheaf' } = $props();
 
   const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI'];
-  // each depth has its own lie on the desk
-  const DEPTH = ['none', 'translate(9px,9px) rotate(.55deg)', 'translate(-8px,15px) rotate(-.5deg)',
-    'translate(5px,21px) rotate(.3deg)', 'translate(-4px,26px) rotate(-.25deg)'];
+  // each depth has its own lie on the desk: sheet.css keys it off data-depth
+  // (0–4), so a phone can square the pile and keep its bottom tabs on one line
+  const MAX_DEPTH = 4;
   const OUT_DESK = 'translate(54%,-12px) rotate(2.4deg)';
   const OUT_PHONE = 'translate(0,48%) rotate(1.2deg)';
 
@@ -46,7 +46,7 @@
     const el = els[id];
     if (reduce || !el?.animate) { layNow(id); return; }
     busy = true;
-    const from = el.style.transform || 'none';
+    const from = getComputedStyle(el).transform || 'none';
     const OUT = out || (phone?.matches ? OUT_PHONE : OUT_DESK);
     let a2 = null;
     const a1 = el.animate([{ transform: from }, { transform: OUT }],
@@ -122,8 +122,8 @@
       {#each leaves as leaf, i (leaf.id)}
         {@const depth = depthOf(leaf.id)}
         <section class={['leaf', 'lay', depth === 0 && 'top']} id={leaf.id} bind:this={els[leaf.id]}
-                 data-sheet-index={i + 1}
-                 style="z-index:{10 - depth};transform:{DEPTH[Math.min(depth, DEPTH.length - 1)]}">
+                 data-sheet-index={i + 1} data-depth={Math.min(depth, MAX_DEPTH)}
+                 style="z-index:{10 - depth}">
           <button class="ltab" type="button" role="tab" id="{leaf.id}-tab" aria-controls="{leaf.id}-panel"
                   aria-selected={depth === 0} tabindex={depth === 0 ? -1 : 0}
                   style="--t:{70 + 168 * i}px;--x:{(i * 100) / leaves.length}%"

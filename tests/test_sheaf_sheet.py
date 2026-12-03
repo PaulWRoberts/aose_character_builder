@@ -169,3 +169,119 @@ def test_hire_is_a_modal_on_possessions(client):
     html = client.get("/character/thorin").text
     assert 'data-modal="modal-hire"' in html and 'id="modal-hire"' in html
     assert 'action="/character/thorin/retainer/add"' in html
+
+
+def _phone_css():
+    css = SHEET_CSS.read_text(encoding="utf-8")
+    return css[css.index("@media (max-width:900px)"):]
+
+
+def test_pile_lie_is_css_so_phone_tabs_share_one_baseline(client):
+    """The pile's per-depth lie lives in sheet.css (keyed by data-depth), not
+    inline, so the phone can square the pile and line its bottom tabs up."""
+    html = client.get("/character/mira").text
+    leaves = re.findall(r'<section class="leaf[^>]*>', html)
+    assert [re.search(r'data-depth="(\d)"', s).group(1) for s in leaves] == ["0", "1", "2", "3"]
+    assert all("transform" not in s for s in leaves)
+    css = SHEET_CSS.read_text(encoding="utf-8")
+    assert '.sheaf .leaf[data-depth="1"]{transform:translate(9px,9px) rotate(.55deg)}' in css
+    phone = _phone_css()
+    assert ".sheaf .leaf[data-depth]{transform:none}" in phone
+    assert "env(safe-area-inset-bottom" in phone
+    # the tabs hang below the page box: it must not clip them, nor the credits cover them
+    assert ".page-lay.bare:has(.sheaf) > main.page{overflow:visible}" in phone
+    assert ".page-lay.bare:has(.sheaf) ~ .credits{display:none}" in phone
+
+
+def test_phone_full_list_escapes_the_leaf(client):
+    """An opened list is a full-screen slip: its leaf drops the filter/transform
+    and the folio its clip-path, which would otherwise anchor and clip it."""
+    phone = _phone_css()
+    open_leaf = re.search(r"\.sheaf \.leaf:has\(\.sa\.open\)\{([^}]*)\}", phone).group(1)
+    assert "filter:none" in open_leaf and "transform:none !important" in open_leaf
+    z = int(re.search(r"z-index:(\d+)", open_leaf).group(1))
+    assert 30 < z < 40  # above the plaque, under the overlay scrim
+    assert ".sheaf .leaf:has(.sa.open) > .folio{clip-path:none !important}" in phone
+    assert re.search(r"\.sheaf \.sa\.open\{position:fixed;inset:0;", phone)
+
+
+# ── Sheet I layout: multiclass XP rows and the ability detail grid ─────────
+
+def _multi_client(tmp_path):
+    chars = tmp_path / "characters"
+    chars.mkdir()
+    spec = CharacterSpec(
+        name="Aerin", race_id="elf",
+        abilities={"STR": 16, "INT": 15, "WIS": 12, "DEX": 13, "CON": 14, "CHA": 15},
+        alignment="neutral",
+        classes=[ClassEntry(class_id="fighter", level=1, xp=300, hp_rolls=[6]),
+                 ClassEntry(class_id="magic_user", level=1, xp=300, hp_rolls=[3])],
+        ruleset=RuleSet(multiclassing=True),
+    )
+    save_character("aerin", spec, chars)
+    app = create_app(data_dir=DATA_DIR, characters_dir=chars,
+                     drafts_dir=tmp_path / "drafts", examples_dir=tmp_path / "examples")
+    return TestClient(app)
+
+
+def test_multiclass_xp_is_one_compact_row_per_class(tmp_path):
+    """Each class of a multiclass is one grid row: label · xp of next · pips ·
+    prime-req note · seal — never the single-class `.f` field whose value
+    column squeezed to a sliver and wrapped over five lines (Sheet I clipped)."""
+    html = _multi_client(tmp_path).get("/character/aerin").text
+    assert re.search(r'class="xprow multi"', html)
+    block = html[html.index('class="xps multi"'):html.index('class="xpgrant"')]
+    assert re.findall(r'<div class="xp-track" data-class="(\w+)">', block) == ["fighter", "magic_user"]
+    for cls in ("fighter", "magic_user"):
+        row = block[block.index(f'data-class="{cls}"'):]
+        row = row[:row.index("Level up") + 8]
+        # label, value, pips, prime-req note, seal — in that order, no `.f` wrapper
+        order = [row.index(s) for s in ('class="k"', 'class="xpv"', 'class="xpline"',
+                                        'class="pr"', 'class="levelup')]
+        assert order == sorted(order), cls
+        assert '<div class="f">' not in row
+    assert "of 2,000" in block and "+10% prime req." in block
+    assert 'data-modal="modal-drain"' in html
+
+
+def test_single_class_xp_keeps_the_experience_field(client):
+    html = client.get("/character/thorin").text
+    assert 'class="xprow"' in html and "xps multi" not in html
+    assert re.search(r'<div class="f"><span class="k">Experience:</span>', html)
+
+
+def test_multiclass_xp_css_shares_one_grid():
+    css = SHEET_CSS.read_text(encoding="utf-8")
+    desk = css[:css.index("@media (max-width:900px)")]
+    assert re.search(r"\.sheaf \.xps\.multi\{display:grid;grid-template-columns:max-content max-content "
+                     r"minmax\(\d+px,1fr\) max-content max-content", desk)
+    assert ".sheaf .xps.multi .xp-track{display:contents}" in desk
+    # the phone splits each class over two lines with named areas
+    assert 'grid-template-areas:"k v s" "p p r"' in _phone_css()
+
+
+def test_ability_cells_size_to_content_and_stack_when_dense(tmp_path):
+    """Detail cells take content-sized tracks (no equal 1fr squeeze, no
+    min-width:0) and rows of four or more cells stack label over value."""
+    html = _multi_client(tmp_path).get("/character/aerin").text
+    # STR (prime: Melee, Open Doors, XP Modifier + Temp) is dense; WIS is not
+    assert re.search(r'<div class="subs dense" style="--cells:4">\s*<div><span class="cap">Melee', html)
+    assert re.search(r'<div class="subs" style="--cells:2">\s*<div><span class="cap">Magic Saves', html)
+    css = SHEET_CSS.read_text(encoding="utf-8")
+    assert ".sheaf .subs{border:1.5px solid var(--ink);display:grid;grid-template-columns:repeat(var(--cells),auto)" in css
+    assert "repeat(var(--cells),1fr)" not in css
+    subs_items = re.search(r"\.sheaf \.subs > \*\{([^}]*)\}", css).group(1)
+    assert "min-width:0" not in subs_items
+    assert ".sheaf .subs.dense > *{grid-template-columns:none;grid-template-rows:auto 1fr" in css
+    phone = _phone_css()
+    assert ".sheaf .subs > *{grid-template-columns:none;grid-template-rows:auto 1fr" in phone
+    assert ".sheaf .subs{height:auto;min-height:44px}" in phone
+
+
+def test_phone_single_class_xp_stacks_so_the_line_does_not_wrap():
+    """On a phone the single-class Experience field takes the full width and
+    the Level-up seal drops beneath it, instead of the desktop two-column grid
+    squeezing "2,500 of 2,000 · +10% prime req." into a narrow column."""
+    phone = _phone_css()
+    assert ".sheaf .xps:not(.multi) .xp-track{grid-template-columns:1fr}" in phone
+    assert ".sheaf .xps:not(.multi) .xp-track .levelup{grid-column:1;grid-row:auto;justify-self:start}" in phone

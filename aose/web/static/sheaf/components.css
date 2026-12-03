@@ -76,8 +76,7 @@ table.t tbody tr + tr td{ border-top:1px solid var(--hair); }
 .tag.stamp{ border-color:var(--stamp); color:var(--stamp); }
 .tag.faint{ border-color:var(--hair); color:var(--faint); }
 .chip{ font-family:var(--body); font-size:13px; line-height:1.1; padding:4px 9px; background:var(--box); border:1.5px solid var(--ink); cursor:pointer; color:var(--ink); text-align:left; }
-.chip:hover{ background:var(--ink); color:#f7f5ed; }
-.chip:hover .src{ color:#d8d2bf; }
+.chip:hover{ background:rgba(163,22,13,.12); color:var(--ink); }
 .chip .src{ color:var(--gray); font-size:11px; font-family:var(--display); letter-spacing:.04em; }
 
 .kv{ display:flex; justify-content:space-between; gap:8px; padding:3px 0; }
@@ -161,13 +160,14 @@ table.t tbody tr + tr td{ border-top:1px solid var(--hair); }
 
 /* buttons */
 .btn{ font-family:var(--display); font-weight:600; font-size:10px; letter-spacing:.07em; text-transform:uppercase; padding:4px 9px; border:1.5px solid var(--ink); background:var(--box); color:var(--ink); cursor:pointer; line-height:1; }
-.btn:hover{ background:var(--ink); color:#f7f5ed; }
+/* sheaf hover = a soft rubric wash, never an ink slab with light text (C5 `.btn:hover`) */
+.btn:hover{ background:rgba(163,22,13,.12); color:var(--ink); }
 .btn.solid{ background:var(--ink); color:#f7f5ed; } .btn.solid:hover{ background:var(--ink-2); }
 .btn.btn-inline{ font-size:9px; padding:3px 6px; }
 .btn.tool{ padding:3px 7px; font-size:9px; border-color:#f7f5ed; color:#f7f5ed; background:transparent; }
 .btn.tool:hover{ background:#f7f5ed; color:var(--ink); }
-.btn.tool.dark{ border-color:var(--ink); color:var(--ink); background:var(--box); } .btn.tool.dark:hover{ background:var(--ink); color:#f7f5ed; }
-.btn.danger{ border-color:var(--stamp); color:var(--stamp); } .btn.danger:hover{ background:var(--stamp); color:#f7f5ed; }
+.btn.tool.dark{ border-color:var(--ink); color:var(--ink); background:var(--box); } .btn.tool.dark:hover{ background:rgba(163,22,13,.12); color:var(--ink); }
+.btn.danger{ border-color:var(--stamp); color:var(--stamp); } .btn.danger:hover{ background:rgba(163,22,13,.15); color:var(--stamp-dk); }
 .btn.link{ border:none; background:none; text-transform:none; letter-spacing:0; font-family:var(--body); font-size:13px; color:var(--stamp); padding:2px 4px; text-decoration:underline; text-underline-offset:2px; }
 .btn.link:hover{ color:var(--stamp-dk); background:none; }
 
@@ -204,8 +204,7 @@ textarea{
    native popup still sizes to its options when open. */
 .row-actions select{ font-size:10px; font-weight:600; letter-spacing:.07em; text-transform:uppercase; background-color:var(--box); }
 .row-actions select.move-dest, .row-actions select.sell-dest{ width:6rem; }
-.row-actions select:hover{ background-color:var(--ink); color:#f7f5ed;
-  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%23f7f5ed'/%3E%3C/svg%3E"); }
+.row-actions select:hover{ background-color:#f6e4d8; color:var(--ink); }
 
 /* ── overlays ──────────────────────────────────────────────── */
 .scrim{ position:fixed; inset:0; z-index:40; background:rgba(24,22,15,.42); opacity:0; visibility:hidden; transition:opacity .16s; }
@@ -343,13 +342,19 @@ button, .button{
   color:var(--ink); cursor:pointer; line-height:1.1; text-decoration:none;
   transition:background .12s,color .12s;
 }
-button:hover, .button:hover{ background:var(--ink); color:#f7f5ed; }
+/* Generic hovers are wrapped in :where() so they weigh only the :hover's
+   (0,1,0): every later sheaf rule that dresses a button (.mini, .gbtn, the
+   `.sheaf :where(button.sv,…)` reset, overlay seals, steppers) outranks them,
+   so a chrome-less sheaf control never picks up a wash it didn't ask for. The
+   wash is the C5 rubric glow and text stays ink — never light text on
+   parchment. tests/test_sheaf_chrome.py guards this. */
+:where(button, .button):hover{ background:rgba(163,22,13,.12); color:var(--ink); }
 button:disabled{ opacity:.4; cursor:not-allowed; }
-button:disabled:hover{ background:var(--box); color:var(--ink); }
+:where(button, .button):disabled:hover{ background:var(--box); color:var(--ink); }
 .primary, button.primary, .button.primary{ background:var(--ink); color:#f7f5ed; }
-.primary:hover, button.primary:hover, .button.primary:hover{ background:var(--ink-2); color:#f7f5ed; }
+:where(.primary, button.primary, .button.primary):hover{ background:var(--ink-2); color:#f7f5ed; }
 .danger, button.danger, .button.danger{ border-color:var(--stamp); color:var(--stamp); background:var(--box); }
-.danger:hover, button.danger:hover, .button.danger:hover{ background:var(--stamp); color:#f7f5ed; }
+:where(.danger, button.danger, .button.danger):hover{ background:rgba(163,22,13,.15); color:var(--stamp-dk); }
 
 /* ── inputs (site-wide; sheet input rules live above) ──────── */
 .wizard select, .panel select{ min-width:220px; }
@@ -397,8 +402,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible{
   color:var(--faint);
 }
 .wizard-steps li.done{ border-color:var(--ink); color:var(--ink); }
-.wizard-steps li.done:hover{ background:var(--ink); color:#f7f5ed; cursor:pointer; }
-.wizard-steps li.done:hover .step-num{ background:#f7f5ed; color:var(--ink); border-color:#f7f5ed; }
+.wizard-steps li.done:hover{ cursor:pointer; }
 .wizard-steps li.current{
   border-color:var(--ink); background:var(--ink); color:#f7f5ed;
   position:relative; overflow:hidden;

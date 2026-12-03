@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- the sheaf's red wax seal: a pressed rim round a domed gem -->
+  <defs>
+    <radialGradient id="wax" cx="36%" cy="32%" r="75%">
+      <stop offset="0" stop-color="#e8584a"/>
+      <stop offset=".38" stop-color="#b3180f"/>
+      <stop offset=".78" stop-color="#6d0a05"/>
+      <stop offset="1" stop-color="#3c0402"/>
+    </radialGradient>
+    <radialGradient id="gem" cx="38%" cy="34%" r="70%">
+      <stop offset="0" stop-color="#ff8a7a"/>
+      <stop offset=".45" stop-color="#c8200f"/>
+      <stop offset="1" stop-color="#5a0703"/>
+    </radialGradient>
+  </defs>
+  <path fill="url(#wax)" d="M32 2l5 4 6-2 3 5 6 1 1 6 5 3-2 6 4 5-4 5 2 6-5 3-1 6-6 1-3 5-6-2-5 4-5-4-6 2-3-5-6-1-1-6-5-3 2-6-4-5 4-5-2-6 5-3 1-6 6-1 3-5 6 2z"/>
+  <circle cx="32" cy="32" r="19" fill="none" stroke="#3c0402" stroke-opacity=".55" stroke-width="3"/>
+  <circle cx="32" cy="32" r="12" fill="url(#gem)"/>
+  <ellipse cx="28" cy="27.5" rx="4" ry="2.6" fill="#fff" fill-opacity=".55"/>
+</svg>

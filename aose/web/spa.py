@@ -36,6 +36,8 @@ _STYLESHEETS = (
     "/static/sheaf/sheet.css", "/static/sheaf/pages.css", "/static/sheaf/ledger.css",
 )
 
+FAVICON_LINK = '<link rel="icon" href="/static/favicon.svg" type="image/svg+xml">'
+
 _NOT_BUILT = (
     '<main class="page"><section class="panel"><h1>Front end not built</h1>'
     "<p>The Svelte bundle is missing. From the project root run:</p>"
@@ -99,7 +101,7 @@ def render_shell(payload: dict[str, Any]) -> str:
     return (
         '<!DOCTYPE html>\n<html lang="en">\n<head>\n<meta charset="UTF-8">\n'
         '<meta name="viewport" content="width=device-width, initial-scale=1.0">\n'
-        f"{title}{links}{head}\n</head>\n<body>\n"
+        f"{FAVICON_LINK}\n{title}{links}{head}\n</head>\n<body>\n"
         f'<div id="app">{body}</div>\n'
         f'<script id="aose-initial" type="application/json">{_script_json(payload)}</script>\n'
         '<script type="module" src="/static/app/app.js"></script>\n'

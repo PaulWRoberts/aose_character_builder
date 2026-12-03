@@ -8,6 +8,7 @@ For the living architecture (how the subsystems fit together *now*), see
 
 | Date | Feature | Branch | Spec/Plan slug |
 |---|---|---|---|
+| 2026-12-02 | Sheaf UX test fixes: legacy `button:hover` ink no longer bleeds into sheaf controls (glow restored); multiclass XP one aligned row per class; ability cells size to content and stack on phone; phone tabs on one baseline; phone full lists truly full-screen; single-class XP stacks on phone; wax-seal favicon | sheaf-ux-glowup | ux-report/REPORT.md (Playwright run, untracked) |
 | 2026-12-02 | Sheaf stage 7: the old design retired — zine `sheet.css`, `wizard_cards.css`, `campaigns.css` pruned of dead rules and folded into `sheaf/components.css`; Oswald and Bitter removed; STYLE-GUIDE rewritten for the sheaf; C5 frozen as the reference | sheaf-ux-glowup | specs/2026-12-02-sheaf-ux-glowup-design, plans/2026-12-02-sheaf-stage-7-retire |
 | 2026-12-02 | Sheaf stage 6: campaign pages as ledger sheets (banderole banners, ruled tables, gem actions); the read-only render grouped into sheets I–IV plus a Campaign Ledger sheet, on the desk on screen and one landscape page per sheet in print; print saves no longer blank | sheaf-ux-glowup | specs/2026-12-02-sheaf-ux-glowup-design, plans/2026-12-02-sheaf-stage-6-ledger-print |
 | 2026-12-02 | Sheaf stage 5: roster as small sheafs on the desk, wizard as a record with divider-tab breadcrumb and "Select one" menus, Rules of the Table settings, login and not-found cards | sheaf-ux-glowup | specs/2026-12-02-sheaf-ux-glowup-design, plans/2026-12-02-sheaf-stage-5-pages |

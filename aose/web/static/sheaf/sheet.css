@@ -20,6 +20,11 @@
 .sheaf .fit{width:calc(1180px * var(--k));height:calc(890px * var(--k));margin:6px auto 0}
 .sheaf .stage{position:relative;width:1180px;height:890px;transform:scale(var(--k));transform-origin:0 0}
 .sheaf .leaf{position:absolute;left:40px;top:14px;width:1100px;height:850px;transition:transform .34s cubic-bezier(.3,.7,.3,1)}
+/* each depth in the pile has its own lie on the desk (Sheaf.svelte sets data-depth) */
+.sheaf .leaf[data-depth="1"]{transform:translate(9px,9px) rotate(.55deg)}
+.sheaf .leaf[data-depth="2"]{transform:translate(-8px,15px) rotate(-.5deg)}
+.sheaf .leaf[data-depth="3"]{transform:translate(5px,21px) rotate(.3deg)}
+.sheaf .leaf[data-depth="4"]{transform:translate(-4px,26px) rotate(-.25deg)}
 .sheaf .folio{position:relative;z-index:1;height:100%;padding:40px 54px 30px 66px;display:flex;flex-direction:column;overflow:hidden}
 .sheaf .leaf:not(.top) .folio::after{content:"";position:absolute;inset:0;background:rgba(45,22,6,.16);pointer-events:none}
 @media (prefers-reduced-motion:reduce){ .sheaf .leaf{transition:none} }
@@ -69,13 +74,23 @@
 .sheaf .xp-track .xpline{grid-column:1}
 .sheaf .xp-track .levelup{grid-column:2;grid-row:1 / span 2;align-self:center}
 .sheaf .of{color:var(--mute);font-size:15px}
-/* a demihuman multiclass keeps three XP lines in the room of two: one row each */
-.sheaf .xps.multi{gap:3px}
-.sheaf .xps.multi .xp-track{grid-template-columns:minmax(0,1.2fr) 1fr auto;column-gap:10px;align-items:center}
-.sheaf .xps.multi .xp-track .f{grid-column:1}
-.sheaf .xps.multi .xp-track .xpline{grid-column:2;margin-top:0}
-.sheaf .xps.multi .xp-track .levelup{grid-column:3;grid-row:1}
+/* a demihuman multiclass keeps two or three XP lines in the room of one:
+   the tracks share one grid (display:contents) so their columns align —
+   label · xp of next · pips · prime req. · seal — and Grant/Drain stack
+   at the side so the pips keep their width */
+.sheaf .xps.multi{display:grid;grid-template-columns:max-content max-content minmax(60px,1fr) max-content max-content;
+  column-gap:9px;row-gap:3px;align-items:center}
+.sheaf .xps.multi .xp-track{display:contents}
+.sheaf .xps.multi .xp-track > *{grid-column:auto;grid-row:auto}
+.sheaf .xps.multi .k{font-family:var(--sc);font-size:14px;letter-spacing:.05em;white-space:nowrap}
+.sheaf .xps.multi .xpv{white-space:nowrap;border-bottom:1.5px solid var(--rule);padding:0 3px;font-size:16.5px;line-height:1.3}
 .sheaf .xps.multi .of{font-size:13px}
+.sheaf .xps.multi .xpline{margin-top:0}
+.sheaf .xps.multi .pr{color:var(--mute);font-size:12.5px;white-space:nowrap}
+.sheaf .xps.multi .levelup{font-size:13px;gap:6px}
+.sheaf .xps.multi .levelup .seal{width:20px;height:20px}
+.sheaf .xprow.multi{align-items:center}
+.sheaf .xprow.multi .xpgrant{flex-direction:column;align-items:flex-end;gap:4px}
 .sheaf .xpline{display:flex;gap:2px;margin-top:5px}
 .sheaf .xpline i{flex:1;height:7px;border:1px solid var(--ink)}
 .sheaf .xpline i.f{background:var(--rubric);border-color:var(--rubric)}
@@ -99,14 +114,21 @@
 .sheaf .score{border:2px solid var(--ink);height:44px;display:grid;grid-auto-flow:column;place-content:center;align-items:baseline;font-size:28px;font-weight:700;background:rgba(255,250,230,.25);text-align:center}
 .sheaf .score .dag{font-size:16px;margin-left:1px}
 .sheaf .score sub{font-size:11px;color:var(--mute);font-weight:500;margin-left:2px}
-.sheaf .subs{border:1.5px solid var(--ink);display:grid;grid-template-columns:repeat(var(--cells),1fr);height:44px}
-.sheaf .subs > *{border-left:1px solid var(--ink);display:grid;grid-template-columns:1fr auto;align-items:center;min-width:0}
+/* ability detail cells size to their content (auto tracks never squeeze a
+   cell below its longest word), so labels and values can't run into each other */
+.sheaf .subs{border:1.5px solid var(--ink);display:grid;grid-template-columns:repeat(var(--cells),auto);height:44px}
+.sheaf .subs > *{border-left:1px solid var(--ink);display:grid;grid-template-columns:1fr auto;align-items:center;min-width:min-content}
 .sheaf .subs > :first-child{border-left:0}
 .sheaf .subs .cap{font-size:8.5px;line-height:1.05;padding:0 4px;color:var(--ink-2);letter-spacing:.05em}
-.sheaf .subs .num{text-align:center;font-size:16px;font-weight:700;border-left:1px solid var(--ink);height:100%;display:grid;place-items:center;min-width:30px;padding:0 3px}
+.sheaf .subs .num{text-align:center;font-size:16px;font-weight:700;border-left:1px solid var(--ink);height:100%;display:grid;place-items:center;min-width:30px;padding:0 3px;line-height:1.05}
 .sheaf .subs .num.long{font-size:12px}
 .sheaf .subs .neg{color:var(--rubric)}
 .sheaf .subs .tmp{background:repeating-linear-gradient(-45deg,transparent 0 5px,rgba(163,22,13,.06) 5px 7px)}
+/* four or more cells: each cell stacks its label over its value */
+.sheaf .subs.dense > *{grid-template-columns:none;grid-template-rows:auto 1fr;align-items:stretch}
+.sheaf .subs.dense .cap{padding:3px 4px 0;line-height:1}
+.sheaf .subs.dense .num{border-left:0;height:auto;padding:0 4px 2px;min-width:0}
+.sheaf .subs.dense .num.long{font-size:11px;line-height:1.25}
 .sheaf .sv{display:grid;grid-template-columns:1fr 46px;align-items:center;gap:8px;margin-bottom:6px;width:100%}
 .sheaf .sv .n{text-align:right;font-size:15px;line-height:1.1}
 .sheaf .sv .n i{display:block;font-size:12.5px;color:var(--mute)}
@@ -281,9 +303,17 @@
    ============================================================ */
 @media (max-width:900px){
   .page-lay.bare{margin:0}
-  .sheaf .fit{width:auto;height:calc(100dvh - var(--ph,50px) - 66px);margin:8px 10px 0}
+  /* the leaf plus its bottom tabs fill the screen (66px: 8px above, the 46px the
+     tabs hang below the leaf, 12px clear of the bottom edge / home indicator) */
+  .sheaf .fit{width:auto;height:calc(100dvh - var(--ph,50px) - 66px - env(safe-area-inset-bottom,0px));margin:8px 10px 0}
+  /* the tabs hang below the page box: don't clip them, and keep the credits off
+     them (the frozen reference drops the credits from the phone sheet too) */
+  .page-lay.bare:has(.sheaf) > main.page{overflow:visible}
+  .page-lay.bare:has(.sheaf) ~ .credits{display:none}
   .sheaf .stage{width:100%;height:100%;transform:none}
   .sheaf .leaf{left:0;top:0;width:100%;height:100%;filter:drop-shadow(0 6px 8px rgba(0,0,0,.5))}
+  /* one leaf per screen: the pile lies square, so every tab shares one baseline */
+  .sheaf .leaf[data-depth]{transform:none}
   .sheaf .folio{display:flex;flex-direction:column;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;padding:22px 34px 26px 18px}
   .sheaf .folio::-webkit-scrollbar{display:none}
   .sheaf .folio > *{flex:none}
@@ -300,11 +330,28 @@
   .sheaf .namebox .cname{font-size:29px}
   .sheaf .f4{grid-template-columns:1.4fr 1fr}
   .sheaf .xprow{grid-template-columns:1fr;gap:10px}
+  .sheaf .xps:not(.multi) .xp-track{grid-template-columns:1fr}
+  .sheaf .xps:not(.multi) .xp-track .levelup{grid-column:1;grid-row:auto;justify-self:start}
   .sheaf .xpgrant{justify-content:flex-start}
   .sheaf .metab .corner{justify-content:flex-start}
-  .sheaf .abrow{grid-template-columns:38px 48px 1fr;gap:6px}
-  .sheaf .subs .cap{font-size:8px;padding:0 3px}
-  .sheaf .subs .num{font-size:14px;min-width:26px;padding:0 2px}
+  .sheaf .abrow{grid-template-columns:34px 46px 1fr;gap:6px}
+  .sheaf .L{font-size:18px}
+  /* every ability row stacks label over value: side by side cannot fit 215px */
+  .sheaf .subs{height:auto;min-height:44px}
+  .sheaf .subs > *{grid-template-columns:none;grid-template-rows:auto 1fr;align-items:stretch}
+  .sheaf .subs .cap{font-size:7.5px;padding:3px 3px 0;line-height:1;letter-spacing:.02em}
+  .sheaf .subs .num{font-size:14px;border-left:0;height:auto;padding:0 3px 2px;min-width:0}
+  .sheaf .subs .num.long{font-size:10.5px;line-height:1.3}
+  .sheaf .xprow.multi .xpgrant{flex-direction:row;align-items:center;gap:12px}
+  /* phone multiclass: each class takes two lines — label · xp · seal, then pips · prime req. */
+  .sheaf .xps.multi{display:flex;flex-direction:column;gap:8px}
+  .sheaf .xps.multi .xp-track{display:grid;grid-template-columns:max-content minmax(0,1fr) max-content;
+    grid-template-areas:"k v s" "p p r";column-gap:8px;row-gap:4px;align-items:center}
+  .sheaf .xps.multi .k{grid-area:k}
+  .sheaf .xps.multi .xpv{grid-area:v;justify-self:start}
+  .sheaf .xps.multi .levelup{grid-area:s}
+  .sheaf .xps.multi .xpline{grid-area:p}
+  .sheaf .xps.multi .pr{grid-area:r}
   .sheaf .vit{grid-template-columns:auto auto auto;justify-content:space-between;align-items:end}
   .sheaf .hpw{grid-column:auto}
   .sheaf .trap{width:118px}
@@ -330,18 +377,25 @@
   .sheaf .sa.capped > .more{display:block;width:100%;text-align:left;font:inherit;font-style:italic;color:var(--rubric-dk);
     background:none;border:0;border-bottom:1.5px solid var(--rule);padding:4px;min-height:31px;cursor:pointer}
   .sheaf .notes-body{min-height:190px}
-  /* "… n more ☞" lays the whole list over the leaf, with its own rail.
-     The leaf's drop-shadow filter makes the leaf its containing block, so
-     inset:0 is exactly the leaf. */
+  /* "… n more ☞" lays the whole list over the screen as a full-screen slip with
+     its own rail. A fixed box is anchored to its nearest transformed/filtered
+     ancestor (STYLE-GUIDE invariant 2), so while a list is open its leaf drops
+     the drop-shadow filter and any lie on the desk, the folio drops its torn
+     clip-path (which would clip the slip to the leaf): the viewport becomes the
+     slip's containing block. The leaf rises above the plaque (30) but stays under
+     the overlay scrim (40), so a row's modal still lays over the slip. */
+  .sheaf .leaf:has(.sa.open){filter:none;transform:none !important;z-index:35 !important}
+  .sheaf .leaf:has(.sa.open) > .folio{clip-path:none !important}
   .sheaf .leaf:has(.sa.open) .qbar.leafbar{display:none !important}
   .sheaf .sa.open{position:fixed;inset:0;z-index:20;background:var(--paper);display:flex;flex-direction:column;
-    padding:14px 8px 14px 16px;box-shadow:0 0 0 100vmax rgba(15,7,2,.35)}
+    padding:calc(14px + env(safe-area-inset-top,0px)) calc(8px + env(safe-area-inset-right,0px)) calc(14px + env(safe-area-inset-bottom,0px)) calc(16px + env(safe-area-inset-left,0px))}
   .sheaf .sa.open > .sa-head{display:flex;align-items:center;gap:10px;border-bottom:2px solid var(--ink);padding:0 4px 6px;margin-bottom:6px}
   .sheaf .sa.open > .scroller{position:relative;flex:1;max-height:none;overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column;padding-right:28px}
   .sheaf .sa.open > .qbar{display:none !important}
-  .sheaf .sa.open > .qbar.on{display:flex !important;top:52px;bottom:14px}
-  .sheaf .seal-x{margin-left:auto;width:30px;height:30px;border-radius:50%;border:0;padding:0;cursor:pointer;color:#f6d9c8;font-family:var(--unc);font-size:16px;line-height:30px;text-align:center;
+  .sheaf .sa.open > .qbar.on{display:flex !important;top:calc(52px + env(safe-area-inset-top,0px));bottom:calc(14px + env(safe-area-inset-bottom,0px))}
+  .sheaf .seal-x{position:relative;flex:none;margin-left:auto;width:30px;height:30px;border-radius:50%;border:0;padding:0;cursor:pointer;color:#f6d9c8;font-family:var(--unc);font-size:16px;line-height:30px;text-align:center;
     background:radial-gradient(circle at 36% 32%,#e8584a 0,#b3180f 38%,#6d0a05 78%,#3c0402 100%);box-shadow:0 2px 3px rgba(0,0,0,.45),inset 0 -2px 3px rgba(0,0,0,.4)}
+  .sheaf .seal-x::after{content:"";position:absolute;inset:-7px;border-radius:50%} /* a 44px touch target */
 
   /* tabs along the bottom edge, roman numeral over the name */
   .sheaf .ltab{top:calc(100% - 8px);left:calc(var(--x) + 3px);width:calc(100% / var(--n) - 6px);height:54px;writing-mode:horizontal-tb;flex-direction:column;justify-content:center;gap:0;padding:8px 2px 0;

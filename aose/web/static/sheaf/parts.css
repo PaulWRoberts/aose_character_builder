@@ -134,3 +134,4 @@
 .mini:hover{color:var(--rubric-dk)}
 .mini:disabled{opacity:.45;cursor:default}
 .gbtn.danger,.mini.danger{color:var(--rubric-dk)}
+.mini.danger{background:none} /* the legacy button.danger box fill outranks .mini alone */

@@ -22,8 +22,19 @@
   const prime = (ab) => ab.table.some((c) => /xp/i.test(c.label));
   const neg = (v) => /^[−-]\d/.test(String(v));
   const rules = $derived(sheet.enabled_optional_rules);
+  const multi = $derived(sheet.advancement.length > 1);
   const choices = $derived(sheet.level_choices.reduce((n, c) => n + (c.remaining ?? 1), 0));
 </script>
+
+{#snippet seal(adv)}
+  {#if adv.at_max}
+    <span class="levelup max"><span class="seal dull"></span>Max</span>
+  {:else if adv.can_level}
+    <button type="button" class="levelup live" data-modal="modal-levelup-{adv.class_id}"><span class="seal"></span>Level up → {adv.next_level}</button>
+  {:else}
+    <span class="levelup" title="The seal breaks once experience reaches the next level"><span class="seal dull"></span>Level up</span>
+  {/if}
+{/snippet}
 
 <div class="idrow">
   <div>
@@ -34,25 +45,36 @@
       {#if !sheet.race_as_class}<div class="f"><span class="k">Race:</span><span class="v">{sheet.race_name}</span></div>{/if}
       <div class="f"><span class="k">Align.:</span><span class="v">{sheet.alignment}</span></div>
     </div>
-    <div class="xprow">
-      <div class={['xps', sheet.advancement.length > 1 && 'multi']}>
-        {#each sheet.advancement as adv (adv.class_id)}
-          {@const n = filled(adv)}
-          <div class="xp-track" data-class={adv.class_id}>
-            <div class="f"><span class="k">{sheet.advancement.length > 1 ? `${adv.name}:` : 'Experience:'}</span>
-              <span class="v"><span class="num">{adv.current_xp.toLocaleString('en-GB')}</span>
-                <i class="of">{#if adv.at_max}maximum level{:else}of {(adv.next_threshold || 0).toLocaleString('en-GB')}{/if}{#if adv.xp_bonus_pct} · <span title="Prime-requisite experience adjustment">{signed(adv.xp_bonus_pct)}% prime req.</span>{/if}</i></span></div>
-            <div class="xpline" aria-hidden="true">{#each { length: SEGS } as _, i (i)}<i class={i < n ? 'f' : undefined}></i>{/each}</div>
-            {#if adv.at_max}
-              <span class="levelup max"><span class="seal dull"></span>Max</span>
-            {:else if adv.can_level}
-              <button type="button" class="levelup live" data-modal="modal-levelup-{adv.class_id}"><span class="seal"></span>Level up → {adv.next_level}</button>
-            {:else}
-              <span class="levelup" title="The seal breaks once experience reaches the next level"><span class="seal dull"></span>Level up</span>
-            {/if}
-          </div>
-        {/each}
-      </div>
+    <div class={['xprow', multi && 'multi']}>
+      {#if multi}
+        <!-- one compact row per class: label · xp of next · pips · prime req. · seal -->
+        <div class="xps multi">
+          {#each sheet.advancement as adv (adv.class_id)}
+            {@const n = filled(adv)}
+            <div class="xp-track" data-class={adv.class_id}>
+              <span class="k">{adv.name}:</span>
+              <span class="xpv"><span class="num">{adv.current_xp.toLocaleString('en-GB')}</span>
+                <i class="of">{#if adv.at_max}max.{:else}of {(adv.next_threshold || 0).toLocaleString('en-GB')}{/if}</i></span>
+              <div class="xpline" aria-hidden="true">{#each { length: SEGS } as _, i (i)}<i class={i < n ? 'f' : undefined}></i>{/each}</div>
+              <i class="pr" title={adv.xp_bonus_pct ? 'Prime-requisite experience adjustment' : undefined}>{#if adv.xp_bonus_pct}{signed(adv.xp_bonus_pct)}% prime req.{/if}</i>
+              {@render seal(adv)}
+            </div>
+          {/each}
+        </div>
+      {:else}
+        <div class="xps">
+          {#each sheet.advancement as adv (adv.class_id)}
+            {@const n = filled(adv)}
+            <div class="xp-track" data-class={adv.class_id}>
+              <div class="f"><span class="k">Experience:</span>
+                <span class="v"><span class="num">{adv.current_xp.toLocaleString('en-GB')}</span>
+                  <i class="of">{#if adv.at_max}maximum level{:else}of {(adv.next_threshold || 0).toLocaleString('en-GB')}{/if}{#if adv.xp_bonus_pct} · <span title="Prime-requisite experience adjustment">{signed(adv.xp_bonus_pct)}% prime req.</span>{/if}</i></span></div>
+              <div class="xpline" aria-hidden="true">{#each { length: SEGS } as _, i (i)}<i class={i < n ? 'f' : undefined}></i>{/each}</div>
+              {@render seal(adv)}
+            </div>
+          {/each}
+        </div>
+      {/if}
       <div class="xpgrant">
         <form method="post" action="{base}/xp" data-reset>
           <input class="ink num" type="number" name="amount" value="100" step="50" aria-label="Experience to grant">
@@ -95,7 +117,7 @@
         <button type="button" class="score num hot" data-modal="modal-ability-{ab.ability}" aria-label="{ab.ability} {ab.score} — breakdown">
           {ab.score}{#if ab.has_conditional}<span class="dag" title={cond}>†</span>{/if}{#if ab.score !== ab.base_score}<sub>{ab.base_score}</sub>{/if}
         </button>
-        <div class="subs" style="--cells:{ab.table.length + 1}">
+        <div class={['subs', ab.table.length + 1 >= 4 && 'dense']} style="--cells:{ab.table.length + 1}">
           {#each ab.table as c (c.label)}
             <div><span class="cap">{c.label}</span><span class={['num', neg(c.value) && 'neg', c.value.length > 4 && 'long']}>{c.value === 'None' ? '±0' : c.value}</span></div>
           {/each}

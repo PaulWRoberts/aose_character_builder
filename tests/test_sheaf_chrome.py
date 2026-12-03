@@ -203,3 +203,59 @@ def test_menu_list_floats_even_though_it_is_parchment():
     # or it joins the flow and widens the plaque past a phone screen.
     css = _css().replace(" ", "").replace("\n", "")
     assert re.search(r"\.plaque\.menu-list\{[^}]*position:absolute", css)
+
+
+def _hover_rules():
+    """Every (file, selector, body) whose selector has a :hover, across the sheaf stylesheets."""
+    out = []
+    for path in sorted(CSS_DIR.glob("*.css")):
+        css = re.sub(r"/\*.*?\*/", "", path.read_text(encoding="utf-8"), flags=re.S)
+        for sel, body in re.findall(r"([^{}]+)\{([^{}]*)\}", css):
+            if ":hover" in sel:
+                out.append((path.name, " ".join(sel.split()), body.replace(" ", "")))
+    return out
+
+
+def test_generic_button_hover_cannot_outrank_sheaf_controls():
+    # The legacy `button:hover{background:var(--ink);color:#f7f5ed}` (0,1,1) beat the
+    # `.sheaf :where(button.sv,…)` reset (0,1,0): saves, HP, AC, gem actions turned into
+    # ink slabs and hot cells lost their text. Generic hovers must sit inside :where().
+    bare = re.compile(r"(^|,)\s*(button|\.button|\.primary|\.danger|button\.primary|button\.danger"
+                      r"|\.button\.primary|\.button\.danger)(:disabled)?:hover\b")
+    for name, sel, _ in _hover_rules():
+        assert not bare.search(sel), f"{name}: unscoped generic hover `{sel}`"
+    generic = [b for n, s, b in _hover_rules()
+               if n == "components.css" and s == ":where(button, .button):hover"]
+    assert generic and "rgba(163,22,13" in generic[0] and "color:var(--ink)" in generic[0]
+
+
+def test_no_hover_paints_an_ink_slab_or_light_text_on_parchment():
+    light = re.compile(r"(?<![-\w])color:(#f7f5ed|#fff\b|#ffffff|white|#d8d2bf)", re.I)
+    dark_bg = re.compile(r"background(-color)?:var\(--ink(-2)?\)")
+    for name, sel, body in _hover_rules():
+        if sel.startswith(".plaque"):  # the walnut plaque is dark wood, not parchment
+            continue
+        if light.search(body):
+            assert dark_bg.search(body), f"{name}: `{sel}` turns text light on parchment"
+        if re.search(r"background(-color)?:var\(--ink\)", body):
+            raise AssertionError(f"{name}: `{sel}` paints an ink slab on hover")
+
+
+# ── favicon: the sheaf's red wax seal, never a 404 ─────────────────────────
+
+FAVICON_LINK = '<link rel="icon" href="/static/favicon.svg" type="image/svg+xml">'
+
+
+def test_favicon_is_linked_from_the_shell_and_the_jinja_base(client, tmp_path):
+    assert FAVICON_LINK in client.get("/").text
+    assert FAVICON_LINK in client.get("/character/thorin").text
+    assert FAVICON_LINK in _auth_client(tmp_path).get("/login").text
+
+
+def test_favicon_is_served_locally(client):
+    svg = client.get("/static/favicon.svg")
+    assert svg.status_code == 200 and svg.headers["content-type"].startswith("image/svg+xml")
+    assert "<svg" in svg.text and "http" not in svg.text.replace("http://www.w3.org/2000/svg", "")
+    ico = client.get("/favicon.ico")
+    assert ico.status_code == 200 and ico.headers["content-type"].startswith("image/svg+xml")
+    assert ico.content == svg.content

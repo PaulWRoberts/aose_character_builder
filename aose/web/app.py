@@ -1,6 +1,7 @@
 from pathlib import Path
 
 from fastapi import FastAPI
+from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.sessions import SessionMiddleware
 from starlette.types import Scope
@@ -126,6 +127,15 @@ def create_app(
     app.add_middleware(SpaRedirectMiddleware)
     # Registered last => outermost, so it also stamps auth redirects and /static.
     app.add_middleware(SecurityHeadersMiddleware)
+
+    # Browsers ask for /favicon.ico on their own, with or without the shell's
+    # <link rel="icon">: answer with the sheaf's wax-seal SVG, never a 404.
+    favicon = static_dir / "favicon.svg"
+
+    @app.get("/favicon.ico", include_in_schema=False)
+    def favicon_ico() -> FileResponse:
+        return FileResponse(favicon, media_type="image/svg+xml",
+                            headers={"Cache-Control": "public, max-age=86400"})
 
     app.include_router(ops_router)
     app.include_router(router)
