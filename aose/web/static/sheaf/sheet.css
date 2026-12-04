@@ -484,3 +484,5 @@
   font:inherit;letter-spacing:.06em;color:var(--mute);text-transform:none;font-family:var(--sc);font-size:13px}
 .sheaf .inv-pane-head .inv-pane-card:hover{color:var(--rubric)}
 .sheaf .rib-row .mini.muted{opacity:.6;cursor:default}
+.sheaf .sech .sech-tools{margin-left:auto;display:flex;gap:12px;align-items:center}
+.sheaf .sech .sech-tools .mini{margin-left:0}

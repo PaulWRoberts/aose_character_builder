@@ -262,5 +262,29 @@ class Retainer(BaseModel):
     loyalty: int
     role: str = ""
 
+    @model_validator(mode="after")
+    def _own_carried_is_carried(self):
+        """Inside a retainer's own spec their Carried is ``kind="carried"``.
+        Coins and gems handed over before 2026-12-04 landed at
+        ``kind="retainer"`` there, where nothing reads them: put them back."""
+        carried = StorageLocation(kind="carried")
+        coins: list[CoinStack] = []
+        for c in self.spec.coins:
+            if c.location.kind == "retainer":
+                same = next((o for o in coins if o.denom == c.denom and o.location == carried), None) \
+                    or next((o for o in self.spec.coins if o.denom == c.denom and o.location == carried), None)
+                if same is not None:
+                    same.count += c.count
+                    continue
+                c = c.model_copy(update={"location": carried})
+            coins.append(c)
+        self.spec.coins = coins
+        for coll in (self.spec.gems, self.spec.jewellery, self.spec.magic_items,
+                     self.spec.spell_sources, self.spec.items):
+            for x in coll:
+                if x.location.kind == "retainer":
+                    x.location = carried
+        return self
+
 
 CharacterSpec.model_rebuild()

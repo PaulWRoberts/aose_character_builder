@@ -54,11 +54,22 @@ stranded anything stored on it (and destroyed worn barding).
 (the `EquippedRow` contract), and retainer loose rows no longer repeat equipped
 gear.
 
-## Not done (follow-ups)
+## Follow-ups (landed the same day)
 
-- Retainer treasure (coins, gems) is still display-only: there are no
-  retainer-scoped treasure routes.
-- Barding is still assigned from the card's select, not from the item's overlay.
-- The legacy `retainer/{id}/give|take` routes are unused by the UI (Move replaced
-  them); remove when convenient.
-- A Record-sheet Company strip (HP at a glance in combat) was discussed, not built.
+- **Retainer treasure** is live: coins, gems and jewellery on a retainer's sheet
+  open the usual modals. `storage.world_location` maps a location to (owning spec,
+  where in it), so coin/gem/jewellery moves work from either side — this also
+  fixed coins and gems handed *to* a retainer landing at `kind="retainer"` inside
+  their spec, where nothing read them (a `Retainer` after-validator recovers any
+  already stranded). Gem/jewellery routes act in the owning world
+  (`storage.treasure_world`): selling a retainer's gem pays the retainer.
+  Containers in a retainer's world now show their stowed treasure, magic and
+  sources too.
+- **Barding from the item**: *Put on {animal}* in a carried barding's modal; worn
+  barding sits in the animal's Equipped and unequips from its own modal (its row
+  id was a catalog id, so it opened nothing before). The card's select is gone.
+- **Company at a glance**: a *Company* button in the Record's Combat heading opens
+  one keep-open card of every companion's AC and HP/hull stepper (the Record sheet
+  has no room for a strip at 1100×850).
+- **give/take routes removed** — they called engine functions deleted by the
+  item-identity refactor and would have 500'd. Move is the transfer path.

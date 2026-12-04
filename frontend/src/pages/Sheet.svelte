@@ -53,6 +53,11 @@
   });
 
   setContext('inv', {
+    // animals a loose piece of barding (catalog id) fits and could be put on
+    bardingFor(catalogId) {
+      return (sheet.companions?.animals ?? [])
+        .filter((a) => (a.armor_options ?? []).some(([aid]) => aid === catalogId));
+    },
     get move_targets() { return data.move_targets; },
     get inv_move_url() { return data.inv_move_url; },
     get ammo_url_prefix() { return data.ammo_url_prefix; },

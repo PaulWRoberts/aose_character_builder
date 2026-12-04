@@ -1628,28 +1628,32 @@ def build_inventory_groups(spec: CharacterSpec, data: GameData) -> list[TopLevel
     _pc_eligible = _twe(_pc_classes)
     _pc_gargantua = _oth(spec, data)
 
-    def _coin_rows(loc: StorageLocation) -> list[CoinRow]:
+    # ``world`` is whose record holds the treasure: the PC's (default) or a
+    # retainer's own spec (where their Carried is ``kind="carried"``).
+    def _coin_rows(loc: StorageLocation, world=None) -> list[CoinRow]:
         return [CoinRow(denom=s.denom, count=s.count)
-                for s in spec.coins if s.location == loc and s.count > 0]
+                for s in (world or spec).coins if s.location == loc and s.count > 0]
 
-    def _gem_rows(loc: StorageLocation) -> list:
+    def _gem_rows(loc: StorageLocation, world=None) -> list:
         return [
             GemRow(instance_id=g.instance_id, value=g.value, count=g.count,
                    label=g.label, stack_value=valuables_engine.gem_stack_value(g))
-            for g in spec.gems if g.location == loc
+            for g in (world or spec).gems if g.location == loc
         ]
 
-    def _jewellery_rows(loc: StorageLocation) -> list:
+    def _jewellery_rows(loc: StorageLocation, world=None) -> list:
         return [
             JewelleryRow(instance_id=j.instance_id, value=j.value, damaged=j.damaged,
                          label=j.label, effective_value=valuables_engine.jewellery_value(j))
-            for j in spec.jewellery if j.location == loc
+            for j in (world or spec).jewellery if j.location == loc
         ]
 
     def _container_views_from(source: list, loc: StorageLocation,
-                              owner_items=None) -> list[ContainerView]:
+                              owner_items=None, world=None) -> list[ContainerView]:
         """Build ContainerView list; owner_items defaults to spec.items for PC,
-        pass retainer.spec.items for retainer containers."""
+        pass retainer.spec.items for retainer containers (and ``world`` = the
+        retainer's spec, whose treasure/magic/sources are stowed there)."""
+        w = world or spec
         from aose.engine.ammo import resolve_ammo
         from aose.engine.enchant import resolve
         items_list = owner_items if owner_items is not None else spec.items
@@ -1697,15 +1701,15 @@ def build_inventory_groups(spec: CharacterSpec, data: GameData) -> list[TopLevel
                     if loc.kind == "carried" else 0
                 ),
                 contents=content_rows, detail=item_card(catalog),
-                stowed_coins=_coin_rows(here),
-                stowed_gems=_gem_rows(here),
-                stowed_jewellery=_jewellery_rows(here),
+                stowed_coins=_coin_rows(here, w),
+                stowed_gems=_gem_rows(here, w),
+                stowed_jewellery=_jewellery_rows(here, w),
                 stowed_magic=magic_items_view(
-                    [mi for mi in spec.magic_items if mi.location == here], [], data),
+                    [mi for mi in w.magic_items if mi.location == here], [], data),
                 stowed_enchanted=enchanted_items_view(
                     ench_here, data, _pc_aw, _pc_aa, _pc_as),
                 stowed_ammo=stowed_ammo_rows,
-                stowed_spell_sources=spell_sources_view(spec, data, here),
+                stowed_spell_sources=spell_sources_view(w, data, here),
             ))
         return views
 
@@ -1804,7 +1808,9 @@ def build_inventory_groups(spec: CharacterSpec, data: GameData) -> list[TopLevel
             [EquippedRow(slot="barding",
                          item_name=(data.items[animal.armor_id].name
                                     if animal.armor_id in data.items else animal.armor_id),
-                         item_id=animal.armor_id)]
+                         # the modal key of the worn row (``equipped`` below)
+                         item_id=animal.instance_id + "_barding",
+                         catalog_id=animal.armor_id)]
             if animal.armor_id else []
         )
         groups.append(TopLevelGroup(
@@ -1877,8 +1883,8 @@ def build_inventory_groups(spec: CharacterSpec, data: GameData) -> list[TopLevel
                             update={"instance_id": inst.instance_id, "category": "item"})
                         for inst in ret_items if inst.equip is not None]
         ret_containers = (
-            _container_views_from(retainer.spec.containers, ret_carried, ret_items) +
-            _container_views_from(retainer.spec.containers, ret_stashed, ret_items)
+            _container_views_from(retainer.spec.containers, ret_carried, ret_items, retainer.spec) +
+            _container_views_from(retainer.spec.containers, ret_stashed, ret_items, retainer.spec)
         )
         ret_all_ammo, _ = ammo_view(retainer.spec, data)
         ret_ammo_by_iid = {r.instance_id: r for r in ret_all_ammo}
@@ -1897,6 +1903,8 @@ def build_inventory_groups(spec: CharacterSpec, data: GameData) -> list[TopLevel
             equipped_worn=ret_worn,
             loose=ret_loose,
             coins=ret_coins,
+            treasure_gems=_gem_rows(ret_carried, retainer.spec),
+            treasure_jewellery=_jewellery_rows(ret_carried, retainer.spec),
             containers=ret_containers,
             magic_items=magic_items_view(
                 [mi for mi in retainer.spec.magic_items if mi.location == ret_carried],

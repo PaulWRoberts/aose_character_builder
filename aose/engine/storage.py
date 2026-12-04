@@ -87,6 +87,16 @@ def _owning_spec_for(spec: CharacterSpec, loc: StorageLocation) -> CharacterSpec
     return spec
 
 
+def world_location(spec: CharacterSpec,
+                   loc: StorageLocation) -> tuple[CharacterSpec, StorageLocation]:
+    """(whose record, where in it) for a PC-scoped location. A retainer's own
+    things live in ``retainer.spec`` at ``carried``; a container's contents in
+    its owner's spec at the container location; everything else is the PC's."""
+    if loc.kind == "retainer":
+        return _retainer(spec, loc.id).spec, StorageLocation(kind="carried")
+    return _owning_spec_for(spec, loc), loc
+
+
 def containers_collection(spec: CharacterSpec, owner: StorageLocation) -> list:
     """The ContainerInstance list that owns containers *at* ``owner``.
 
@@ -523,8 +533,10 @@ def move_coins(spec: CharacterSpec, denom: str,
     if count <= 0:
         raise StorageError("move count must be positive")
     _check_capacity(spec, dest, count, data)
-    _take_coins(spec, denom, count, src)
-    _add_coins(_owning_spec_for(spec, dest), denom, count, dest)
+    src_world, src_at = world_location(spec, src)
+    dest_world, dest_at = world_location(spec, dest)
+    _take_coins(src_world, denom, count, src_at)
+    _add_coins(dest_world, denom, count, dest_at)
 
 
 def add_coins(spec: CharacterSpec, denom: str, count: int,
@@ -532,33 +544,59 @@ def add_coins(spec: CharacterSpec, denom: str, count: int,
     """GM grant of coins into a location's stack."""
     if count <= 0:
         raise StorageError("grant count must be positive")
-    _add_coins(spec, denom, count, loc)
+    world, at = world_location(spec, loc)
+    _add_coins(world, denom, count, at)
+
+
+def drop_coins(spec: CharacterSpec, denom: str, count: int,
+               loc: StorageLocation) -> int:
+    """Remove up to ``count`` coins of ``denom`` at ``loc`` (clamped at what is
+    there). Returns how many were removed."""
+    world, at = world_location(spec, loc)
+    s = _find_coin(world, denom, at)
+    n = min(count, s.count if s else 0)
+    if n > 0:
+        _take_coins(world, denom, n, at)
+    return n
 
 
 def convert_coins(spec: CharacterSpec, loc: StorageLocation,
                   frm: str, to: str, count: int) -> None:
     """Convert ``count`` ``frm`` coins into ``to`` coins, in place at ``loc``.
     Raises CurrencyError on a non-whole-coin result (no implicit rounding)."""
+    world, at = world_location(spec, loc)
     gained = convert_amount(frm, to, count)   # raises CurrencyError
-    _take_coins(spec, frm, count, loc)        # raises StorageError if short
-    _add_coins(spec, to, gained, loc)
+    _take_coins(world, frm, count, at)        # raises StorageError if short
+    _add_coins(world, to, gained, at)
 
 
 # ---------------------------------------------------------------------------
 # Gem / jewellery movement
 # ---------------------------------------------------------------------------
 
+def treasure_world(spec: CharacterSpec, instance_id: str) -> CharacterSpec:
+    """Whose record holds the gem stack / jewellery piece ``instance_id``: the
+    PC's, or a retainer's (their treasure is theirs)."""
+    for world in (spec, *(r.spec for r in spec.retainers)):
+        if any(g.instance_id == instance_id for g in world.gems) or \
+                any(j.instance_id == instance_id for j in world.jewellery):
+            return world
+    raise StorageError(f"no gem/jewellery with id {instance_id!r}")
+
+
 def move_valuable(spec: CharacterSpec, instance_id: str,
                   dest: StorageLocation, count: int | None = None,
                   data=None) -> None:
-    """Move a gem stack or jewellery piece (by instance_id) to ``dest``.
+    """Move a gem stack or jewellery piece (by instance_id) to ``dest``, from
+    any world (PC or a retainer's) into the destination's world.
     For a gem, ``count`` splits N off the source and merges into the matching
     (value, label, dest) stack; ``count=None`` moves the whole stack.
     Jewellery is per-piece; ``count`` is ignored."""
     if dest.kind == "container":
         _container(spec, dest.id)
-    owner = _owning_spec_for(spec, dest)
-    for g in spec.gems:
+    src_world = treasure_world(spec, instance_id)
+    owner, at = world_location(spec, dest)
+    for g in src_world.gems:
         if g.instance_id == instance_id:
             n = g.count if count is None else count
             if n <= 0 or n > g.count:
@@ -566,25 +604,25 @@ def move_valuable(spec: CharacterSpec, instance_id: str,
             _check_capacity(spec, dest, n, data)
             target = next((o for o in owner.gems
                            if o is not g and o.value == g.value
-                           and o.label == g.label and o.location == dest), None)
+                           and o.label == g.label and o.location == at), None)
             if target is not None:
                 target.count += n
             else:
                 owner.gems.append(GemStack(instance_id=uuid.uuid4().hex,
                                            value=g.value, count=n, label=g.label,
-                                           location=dest))
+                                           location=at))
             g.count -= n
             if g.count == 0:
-                spec.gems.remove(g)
+                src_world.gems.remove(g)
             return
-    for j in spec.jewellery:
+    for j in src_world.jewellery:
         if j.instance_id == instance_id:
             _check_capacity(spec, dest, 10, data)
-            if owner is spec:
-                j.location = dest
+            if owner is src_world:
+                j.location = at
             else:
-                spec.jewellery.remove(j)
-                owner.jewellery.append(j.model_copy(update={"location": dest}))
+                src_world.jewellery.remove(j)
+                owner.jewellery.append(j.model_copy(update={"location": at}))
             return
     raise StorageError(f"no gem/jewellery with id {instance_id!r}")
 

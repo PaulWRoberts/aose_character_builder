@@ -154,7 +154,7 @@ def test_sheet_renders_animal_barding_modal(client):
     save_character("boss", pc, client._characters_dir)
     resp = client.get("/character/boss")
     assert resp.status_code == 200
-    assert "modal-item-animal-a1-eq-horse_barding" in resp.text
+    assert "modal-item-animal-a1-eq-a1_barding" in resp.text
     assert "/character/boss/animal/a1/unequip" in resp.text
 
 

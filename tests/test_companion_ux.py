@@ -163,3 +163,97 @@ def test_retainer_gear_is_listed_once_and_worn_rows_name_the_instance(data):
     assert group.equipped_worn                     # fighter kits always wear armour
     for row in group.equipped_worn:
         assert row.item_id in worn_ids and row.catalog_id
+
+
+# ── retainer treasure (their own) ──────────────────────────────────────────
+
+def _hosted_retainer(client, data, **kw):
+    spec, ret = _with_retainer(data)
+    for k, v in kw.items():
+        setattr(spec, k, v)
+    save_character("finn", spec, client._dir)
+    return ret.id
+
+
+def test_coins_and_gems_handed_to_a_retainer_land_in_their_carried_and_come_back(client, data):
+    from aose.models import GemStack
+    rid = _hosted_retainer(client, data, coins=[CoinStack(denom="gp", count=50)],
+                           gems=[GemStack(instance_id="g1", value=100, count=2)])
+    move = lambda **f: client.post("/character/finn/inventory/move", data=f)
+    assert move(category="coin", denom="gp", src_kind="carried", dest_kind="retainer",
+                dest_id=rid, count=10).status_code == 303
+    assert move(category="gem", item_id="g1", dest_kind="retainer", dest_id=rid,
+                count=1).status_code == 303
+    spec = load_character("finn", client._dir)
+    ret = spec.retainers[0].spec
+    assert {c.location.kind for c in ret.coins} == {"carried"}
+    assert [(g.count, g.location.kind) for g in ret.gems] == [(1, "carried")]
+    group = next(g for g in build_sheet(spec, data).inventory_groups if g.kind == "retainer")
+    assert [g.count for g in group.treasure_gems] == [1]
+    # …and back out, from their side
+    assert move(category="coin", denom="gp", src_kind="retainer", src_id=rid,
+                dest_kind="carried", count=10).status_code == 303
+    assert move(category="gem", item_id=ret.gems[0].instance_id, dest_kind="stashed").status_code == 303
+    spec = load_character("finn", client._dir)
+    assert _gp(spec) == 40 + 10
+    assert spec.retainers[0].spec.gems == []
+    assert any(g.location.kind == "stashed" for g in spec.gems)
+
+
+def test_selling_a_retainers_gem_pays_the_retainer(client, data):
+    from aose.models import GemStack
+    rid = _hosted_retainer(client, data)
+    spec = load_character("finn", client._dir)
+    spec.retainers[0].spec.gems.append(GemStack(instance_id="rg", value=100, count=1))
+    before = _gp(spec.retainers[0].spec)
+    save_character("finn", spec, client._dir)
+    assert client.post("/character/finn/gems/sell", data={"instance_id": "rg"}).status_code == 303
+    spec = load_character("finn", client._dir)
+    assert _gp(spec) == 0
+    assert _gp(spec.retainers[0].spec) == before + 100
+    assert spec.retainers[0].spec.gems == []
+
+
+def test_retainer_coin_drop_and_convert_use_their_purse(client, data):
+    rid = _hosted_retainer(client, data)
+    spec = load_character("finn", client._dir)
+    spec.retainers[0].spec.coins = [CoinStack(denom="sp", count=30)]
+    save_character("finn", spec, client._dir)
+    r = client.post("/character/finn/coins/convert", data={
+        "loc_kind": "retainer", "loc_id": rid, "frm": "sp", "to": "gp", "count": 20})
+    assert r.status_code == 303
+    r = client.post("/character/finn/coins/add", data={
+        "denom": "sp", "loc_kind": "retainer", "loc_id": rid, "count": -99})
+    assert r.status_code == 303
+    coins = load_character("finn", client._dir).retainers[0].spec.coins
+    assert [(c.denom, c.count) for c in coins] == [("gp", 2)]
+
+
+def test_stranded_retainer_treasure_is_recovered_on_load():
+    from aose.models import GemStack
+    from aose.models.character import Retainer
+    spec = _spec(coins=[CoinStack(denom="gp", count=7),
+                        CoinStack(denom="gp", count=10, location=StorageLocation(kind="retainer", id="x"))],
+                 gems=[GemStack(instance_id="g", value=10, count=1,
+                                location=StorageLocation(kind="retainer", id="x"))])
+    r = Retainer.model_validate({"id": "x", "spec": spec.model_dump(), "loyalty": 7})
+    assert [(c.denom, c.count, c.location.kind) for c in r.spec.coins] == [("gp", 17, "carried")]
+    assert r.spec.gems[0].location.kind == "carried"
+
+
+# ── barding from the item ──────────────────────────────────────────────────
+
+def test_worn_barding_row_is_keyed_to_its_modal(data):
+    spec = _spec(animals=[AnimalInstance(instance_id="a1", catalog_id="war_horse",
+                                         armor_id="horse_barding")])
+    group = next(g for g in build_sheet(spec, data).inventory_groups if g.kind == "animal")
+    (worn,) = group.equipped_worn
+    assert worn.item_id == "a1_barding" == group.equipped[0].instance_id
+    assert worn.catalog_id == "horse_barding"
+
+
+def test_legacy_give_take_routes_are_gone(client, data):
+    rid = _hosted_retainer(client, data)
+    for verb in ("give", "take"):
+        r = client.post(f"/character/finn/retainer/{rid}/{verb}", data={"item_id": "x"})
+        assert r.status_code in (404, 405)

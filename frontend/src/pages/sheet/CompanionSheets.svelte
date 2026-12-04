@@ -54,13 +54,13 @@
     <span class="cap mstep-k">{label}</span>
   </form>
 {/snippet}
-{#snippet hold(kind, id, name)}
+{#snippet hold(kind, id, name, noLoad = false)}
   {@const group = groupOf(kind, id)}
   <div class="sheaf mhold">
     {#if group}
       <InvPane {group} prefix="{kind}-{id}" open={true} meta={sheet.item_meta ?? {}} />
     {/if}
-    <p class="hint">To load {name}, open any item and <i>Move</i> it to {name}.</p>
+    <p class="hint">{#if noLoad}{name} carries no load: only what it wears.{:else}To load {name}, open any item and <i>Move</i> it to {name}.{/if}</p>
   </div>
 {/snippet}
 {#snippet remove(kind, c, name)}
@@ -100,7 +100,6 @@
 {/each}
 
 {#each comp.animals as a (a.instance_id)}
-  {@const optionIds = (a.armor_options ?? []).map((o) => o[0])}
   <Overlay id="modal-companion-{a.instance_id}" class="mini-sheet" data-keep-open label="{a.name} — animal">
     <div class="ov-head">
       <h3><InlineEdit action="{base}/animal/{a.instance_id}/rename" name="name" value={a.custom_name || a.name} label="name of this {a.species.toLowerCase()}">{a.name}</InlineEdit></h3>
@@ -117,21 +116,9 @@
       </div>
       {@render saves(a.saves)}
       {#if a.traits?.length}<p class="mgear"><span class="cap">Traits</span> {a.traits.join(' · ')}</p>{/if}
-      {#if a.armor_options?.length || a.armor_id}
-        <form method="post" action="{base}/animal/{a.instance_id}/armor" class="inline-form mbard">
-          <label class="ctl-label">Barding
-            <select name="armor_id" value={a.armor_id ?? ''} onchange={autoSubmit}>
-              <option value="">— none —</option>
-              {#each a.armor_options ?? [] as [aid, aname] (aid)}<option value={aid}>{aname}</option>{/each}
-              {#if a.armor_id && !optionIds.includes(a.armor_id)}<option value={a.armor_id}>{a.armor_id} (worn)</option>{/if}
-            </select>
-          </label>
-        </form>
-      {/if}
-      {#if a.load_capacity}
-        {@render hold('animal', a.instance_id, a.name)}
-      {:else}
-        <p class="hint">{a.species}s carry no load.</p>
+      {@render hold('animal', a.instance_id, a.name, !a.load_capacity)}
+      {#if a.armor_options?.length && !a.armor_id}
+        <p class="hint">Barding that fits is in your pack: open it and choose <i>Put on {a.name}</i>.</p>
       {/if}
       <div class="mctl">{@render remove('animal', a, a.name)}</div>
     </div>
@@ -162,6 +149,45 @@
     </div>
   </Overlay>
 {/each}
+
+<!-- Company at a glance, from the Record's Combat heading: every companion's
+     AC and HP/hull stepper in one card for the fight; a name opens that
+     companion's own card, which comes back here when it closes. -->
+{#if comp.retainers.length + comp.animals.length + comp.vehicles.length}
+  <Overlay id="modal-company" class="mini-sheet company-glance" data-keep-open label="Company">
+    <div class="ov-head"><h3>Company</h3><button class="x" data-close>×</button></div>
+    <div class="ov-body">
+      <ul class="cg">
+        {#each comp.retainers as r (r.id)}
+          {@render glance(r.id, r.name, r.descriptor, `${r.ac_descending} [${r.ac_ascending}]`,
+            `${base}/retainer/${r.id}/hp`, 'HP', r.hp_current, r.hp_max, `loyalty ${r.loyalty}`, r.loyalty <= 4)}
+        {/each}
+        {#each comp.animals as a (a.instance_id)}
+          {@render glance(a.instance_id, a.name, a.species, `${a.ac_descending} [${a.ac_ascending}]`,
+            `${base}/animal/${a.instance_id}/hp`, 'HP', a.hp_current, a.hp_max, `morale ${a.morale}`, false)}
+        {/each}
+        {#each comp.vehicles as v (v.instance_id)}
+          {@render glance(v.instance_id, v.name, v.kind, `${v.ac_descending} [${v.ac_ascending}]`,
+            `${base}/vehicle/${v.instance_id}/hull`, 'Hull', v.hull_current, v.hull_max, '', false)}
+        {/each}
+      </ul>
+    </div>
+  </Overlay>
+{/if}
+
+{#snippet glance(id, name, what, ac, action, label, cur, max, note, warn)}
+  <li class={['cg-row', cur === 0 && 'down']}>
+    <button type="button" class="cg-name" data-modal="modal-companion-{id}">{name} <em>{what}</em> ☞</button>
+    <span class="cg-ac"><span class="cap">AC</span> <span class="num">{ac}</span></span>
+    <form method="post" {action} class="cg-step">
+      <button name="delta" value="-1" class="mstep-b" type="submit" aria-label="{name} {label} down one">−</button>
+      <span class="num cg-hp">{cur}<small>/{max}</small></span>
+      <button name="delta" value="1" class="mstep-b" type="submit" aria-label="{name} {label} up one">+</button>
+      <span class="cap">{label}</span>
+    </form>
+    <span class={['cg-note', warn && 'low']}>{note}</span>
+  </li>
+{/snippet}
 
 {#if canHire}
   <Overlay id="modal-hire" label="Hire a retainer">

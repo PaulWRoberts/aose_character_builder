@@ -28,7 +28,7 @@
       : group.kind === 'retainer' ? `retainer-${group.id}-eq`
         : group.kind === 'animal' ? `animal-${group.id}-eq` : '');
   const stowed = $derived(caps.bucket_label === 'Stowed');
-  const coinClickable = $derived(manageTreasure && group.kind !== 'retainer');
+  const coinClickable = $derived(manageTreasure);
   const noArmour = $derived(!group.equipped_worn.some((e) => e.slot === 'armor'));
   const name = $derived(group.kind === 'carried' ? caps.bucket_label : group.label);
 
