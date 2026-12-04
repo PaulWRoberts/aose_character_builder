@@ -879,7 +879,7 @@ Illusionist/Magic-user/Thief). New languages: `hephaestan`, `language_of_wolves`
   `lib/events.js` installs the document listeners: same-origin links and every
   form submit go through the cycle (a component vetoes with `preventDefault`,
   e.g. a confirm), Back/Forward re-fetch. Native URLs — `/static`, login/logout,
-  `/share/…`, `…/export`, `…/pdf`, `…/print`, `?print=1` — load normally.
+  `…/export`, `…/pdf`, `…/print`, `?print=1` — load normally.
 - **Reload semantics** — the DOM persists across actions, so state the old full
   reload reset is reset explicitly: `app.dataVersion` bumps on every payload and
   pending picks (qty, move destination, sell mode, wizard card picks) are writable
@@ -1037,17 +1037,25 @@ change. Auth is enabled by setting `AOSE_AUTH=1`.
   the event loop, has a bounded wait, and returns recoverable 503 on contention.
   Owner character forms carry immutable UUID and revision, captured with the
   rendered spec; missing/stale versions return 409. This also prevents an old
-  form changing a replacement character with the same slug.
+  form changing a replacement character that reused an address.
   Hosted wizard completion stores a durable draft-to-character UUID marker
   in the same transaction and removes the draft only after commit; failed
   commits preserve the draft and repeated completion returns the saved result.
-- **Hosted state** — one `state_dir()/aose.sqlite3` stores character UUID,
-  owner UID, local slug, validated `CharacterSpec` JSON and revision (unique
-  owner/slug). Drafts/settings remain under `users/<uid>/`. `safe_uid` validates
-  the session before path construction. Examples seed once per user using a
-  database marker, even if legacy hosted files exist. Legacy JSON is neither
-  imported nor read as fallback, and is never deleted by initialization.
-  Local JSON storage and the portable export format remain unchanged.
+- **Hosted state** — one `state_dir()/aose.sqlite3` holds
+  `characters(id, owner_uid, spec, revision, shared)`: `id` is the permanent
+  uuid4 hex that is also the URL key (`/character/<id>`; no slug, renaming
+  never changes it), `spec` the validated `CharacterSpec` JSON. `_migrate_characters`
+  (`aose/characters/database.py`) upgrades older DBs in place at startup —
+  idempotent, re-checked under the write lock. Drafts/settings remain under
+  `users/<uid>/`. `safe_uid` validates the session before path construction.
+  Examples seed once per user using a database marker. Local JSON storage is
+  `<id>.json`; the portable export format is unchanged.
+- **Usernames** — `aose/web/auth/usernames.py`, table `usernames`: one
+  site-wide, immutable, unique handle per user, chosen at `/welcome` on first
+  sign-in. The auth gate redirects any signed-in user without one to
+  `/welcome`. It is the Player shown on sheets and the plaque (never the
+  email); campaign `members`/`join_requests.display_name` are a denormalized
+  copy, and campaign create/join no longer ask for a name.
 - **GCIP Google-only sign-in** — the `/login` page loads the Firebase JS SDK
   from CDN (the one exception to the server-rendered-only ethos) and triggers a
   Google OAuth pop-up. The resulting ID token is POSTed to `/login/session`,
@@ -1087,42 +1095,35 @@ change. Auth is enabled by setting `AOSE_AUTH=1`.
 
 ### Character sharing
 
-Read-only unlisted links let an owner hand out a view of one character without
-an account or a whitelist entry on the viewer's side.
+Read-only sharing lets an owner hand out a view of one character without an
+account or whitelist entry on the viewer's side. Hosted only.
 
-- **`shares.py`** (`aose/characters/`) dispatches hosted sharing to SQLite's
-  `public_shares` table, referencing immutable character UUIDs with deletion
-  cascades. Tokens stay outside `CharacterSpec` and exports. The standalone
-  JSON registry helpers remain available for local storage tests; hosted
-  rendering never falls back to an old registry.
-- **`GET /share/{token}`** (`aose/web/share_routes.py`) is GET-only, resolves
-  the token to an owner-scoped repository and verifies immutable identity in
-  the same row read, then renders
-  `sheet_print.html` — a template with zero `<form>` elements and zero `href`
-  attributes — so a viewer has no control to press and no way back into the
-  app. It never assigns to `request.state.characters_dir`, so nothing
-  downstream can mistake the owner's workspace for the caller's.
-- This upholds the same mutation invariant as everything else in this section:
-  **owner routes never accept a destination owner or UID.** `share_enable` and
-  `share_disable` are ordinary owner-scoped POSTs that derive the uid from the
-  session via `current_uid(request)` and write through
-  `request.state.characters_dir`, exactly like every other route.
-- **Path safety** extends past `safe_uid`. `safe_character_id()`
-  (`aose/characters/storage.py`, beside `slugify`) validates every character id
-  used to build a storage path, including ids read back out of the share
-  registry — untrusted input once a token can be minted and stored. `safe_uid`
-  is applied there too, to the uid stored in a share entry, not only to the uid
-  on the session.
-- Sharing is inert with auth off: no Share control renders, and `/share/<token>`
-  is unreachable (the router registers only when `auth_config is not None`).
-- **UI surface.** The owner's sheet (`Sheet.svelte`, Share gem → `pop-share`) shows a "Share read-only
-  link" button that posts to `.../share/enable`, or, once shared, the link
-  itself plus a "Stop sharing" button posting to `.../share/disable` — both
-  owner-only and gated on auth being on. The index marks any currently-shared
-  character with a small "Shared" badge, purely informational and scoped to
-  that owner's own list. The public view (`sheet_print.html` with
-  `shared_view=True`) adds a read-only banner as its one addition to that
-  template, so a viewer always knows they're looking at someone else's sheet.
+- **State** — a `shared` flag on the `characters` row (`aose/characters/shares.py`:
+  `set_shared`, `is_shared`, `load_shared`), outside `CharacterSpec` so exports
+  never say whether a character is public. There is no token and no `/share/…`
+  route; toggling sharing off and on keeps the same URL.
+- **One address** — `GET /character/<id>` (`character_sheet` in `routes.py`):
+  the owner gets the editable sheet; anyone else gets the read-only print sheet
+  (`_shared_sheet`, no forms, no links back into the app) while it is shared;
+  anonymous + unshared redirects to `/login`; signed-in non-owner + unshared
+  gets the gone page (`share_routes.gone`) — one message for unshared, deleted
+  and nonexistent, so probing ids confirms nothing.
+- **Mutation** — `share_enable`/`share_disable` (`share_routes.py`, registered
+  only with auth on) are ordinary owner-scoped POSTs; owner routes never accept
+  a destination owner or UID. `safe_character_id()` (`storage.py`) validates
+  every id used to build a storage path.
+- **UI** — Share gem on the sheet (`pop-share`) shows the link and Stop sharing;
+  the index badges shared characters; the shared view adds a read-only banner.
+
+### Sheet identity
+
+The sheet header carries Player (username, or "Local player" with auth off) and
+Campaign rows, also shown on the print/shared view. Campaign is free text
+`CharacterSpec.campaign`, or the active campaign's name when assigned. Inline
+editing uses `frontend/src/components/sheaf/InlineEdit.svelte` against
+`POST /character/<id>/name`, `POST /character/<id>/campaign` and the referee's
+`POST /campaigns/<cid>/name` (its `next` is restricted to a local
+`/character/<id>`).
 
 ### Campaign management
 

@@ -8,6 +8,7 @@ For the living architecture (how the subsystems fit together *now*), see
 
 | Date | Feature | Branch | Spec/Plan slug |
 |---|---|---|---|
+| 2026-12-04 | Stable character ids (`/character/<id>`, no slug; hosted DB migrated in place), sharing as a `shared` flag at one address (`/share/<token>` removed), immutable site-wide usernames chosen at `/welcome`, Player/Campaign rows on the sheet with inline rename (`InlineEdit`) and referee campaign rename | feat/stable-ids-sheet-identity | 2026-12-04-stable-ids-and-sheet-identity |
 | 2026-12-03 | Equip fixes: an equipped shield (off-hand slot) shows as a worn row instead of vanishing; a rejected hand equip restores the item it displaced | main | — (bug fix) |
 | 2026-12-03 | Tester fixes: sheet divider tabs in IM Fell SC (Uncial overflowed and misread); "Cancel and discard draft" asks to confirm; shop Cost/Wt headers right-aligned; unspecified (0) shop weights left blank | main | — (bug fix) |
 | 2026-12-03 | Deployment script: `deploy/deploy.sh` (on-box pull → backup → rebuild → healthcheck, auto-rollback to the previous image/commit) and `deploy/deploy.ps1` (push check + run over SSH) | main | — (tooling) |

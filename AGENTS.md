@@ -137,7 +137,7 @@ still gates new choices/acquisitions. Withdrawal is a confirmed danger action.
 - `innate_uses`: `dict[str, int]` — daily-use ability id → uses spent today (reset on rest)
 - `RuleSet.disabled_content`: `list[str]` — `"{source_id}:{category}"` keys for disabled
   content categories (`classes`, `equipment`, `magic_items`); Classic source never added
-- Hosted characters (auth-on): `aose.sqlite3` stores UUID identity, owner UID, owner-local slug, validated spec JSON, and revision. `HostedCharacters(database, uid)` is the owner-scoped handle accepted by storage helpers; hosted POSTs share a transaction and owner character forms carry UUID + revision. Campaign membership and public-share records stay outside `CharacterSpec` and exports. Fresh hosted store, no legacy JSON fallback. Drafts/settings remain under `users/<uid>/`; examples seed once per user in SQLite. Auth off → global JSON dirs unchanged.
+- Hosted characters (auth-on): `aose.sqlite3` `characters(id, owner_uid, spec, revision, shared)` — the uuid4-hex `id` is the permanent URL key (`/character/<id>`, no slug; local files are `<id>.json`); `shared` is the read-only-sharing flag (no tokens). A `usernames` table holds each user's immutable site-wide username, chosen at `/welcome` on first sign-in. `HostedCharacters(database, uid)` is the owner-scoped handle accepted by storage helpers; hosted POSTs share a transaction and owner character forms carry id + revision. Campaign membership stays outside `CharacterSpec` and exports. Drafts/settings remain under `users/<uid>/`; examples seed once per user in SQLite. Auth off → global JSON dirs unchanged.
 - `AOSE_STATE_DIR` (see `aose/paths.py`) relocates every mutable path —
   `characters/`, `drafts/`, `settings.json`, `users/`, `whitelist.txt`, `aose.sqlite3` — under a
   single root. Unset it defaults to the project root, so local dev is unchanged;
@@ -158,8 +158,10 @@ and do not expose the `/rules` override. Only the GM can update that policy.
 
 ## Conventions
 
-- **No migrations** — the app isn't deployed; data-shape changes don't need
-  backward-compat. Just change the shape and update example data and tests.
+- **Migrations** — local JSON/spec shapes need no migration shims (change the
+  shape, update example data and tests). The hosted SQLite DB holds tester
+  data, so schema changes need an idempotent startup migration (see
+  `_migrate_characters` in `aose/characters/database.py`).
 - **Verify rules against the Rules** before encoding AOSE mechanics (ensure you
   have the PDF or exerpts from the PDF in Markdown - if rules are being added
   without either prompt the user for this).
