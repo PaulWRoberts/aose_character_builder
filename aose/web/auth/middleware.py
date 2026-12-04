@@ -150,7 +150,8 @@ class WorkspaceAuthMiddleware(BaseHTTPMiddleware):
                     and await run_in_threadpool(username_for, request.app.state.database,
                                                 safe_uid(uid)) is None):
                 target = _WELCOME
-                if request.method == "GET" and _INVITE.match(request.url.path):
+                if request.method == "GET" and (_INVITE.match(request.url.path)
+                                                or _SHAREABLE.match(request.url.path)):
                     target += "?next=" + quote(request.url.path, safe="/")
                 return RedirectResponse(url=target, status_code=303)
 

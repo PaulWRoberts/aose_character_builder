@@ -105,7 +105,8 @@ def test_gate_redirects_to_welcome(tmp_path):
     response = alice.get("/")
     assert response.status_code == 303 and response.headers["location"] == "/welcome"
     response = alice.get("/character/0123456789abcdef0123456789abcdef")
-    assert response.status_code == 303 and response.headers["location"] == "/welcome"
+    assert response.status_code == 303
+    assert response.headers["location"] == "/welcome?next=/character/0123456789abcdef0123456789abcdef"
     response = alice.get("/", headers={"X-AOSE-SPA": "1"})
     assert response.status_code == 200 and response.json()["redirect"] == "/welcome"
     response = alice.post("/campaigns", data={"name": "X"})

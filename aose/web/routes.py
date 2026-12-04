@@ -1,4 +1,5 @@
 import json
+import re
 import uuid
 from pathlib import Path
 
@@ -141,14 +142,14 @@ def _csrf_or_none(request, uid):
 
 def sheet_identity(request, character_id, spec, owner_uid):
     """Player/Campaign header values; one source for the live sheet and print views."""
-    player = LOCAL_PLAYER
+    player = LOCAL_PLAYER if owner_uid is None else ""
     found = None
     if owner_uid is not None:
         from aose.campaigns.service import CampaignService, campaign_identity
         from aose.web.auth.usernames import username_for
         db = request.app.state.database
         CampaignService(db)
-        player = username_for(db, owner_uid) or LOCAL_PLAYER
+        player = username_for(db, owner_uid) or ""
         with db.connect() as conn:
             found = campaign_identity(conn, character_id, current_uid(request))
     return {
@@ -158,6 +159,13 @@ def sheet_identity(request, character_id, spec, owner_uid):
         "campaign_id": found["campaign_id"] if found else None,
         "is_referee": found["is_referee"] if found else False,
     }
+
+
+def download_name(spec, character_id):
+    """A header-safe download stem from the character's name (id if nothing survives)."""
+    stem = re.sub(r"[^A-Za-z0-9_-]+", "-", spec.name or "")
+    stem = re.sub(r"-{2,}", "-", stem)[:60].strip("-_")
+    return stem or character_id
 
 
 def _enchant_choices(game_data, ruleset=None):
@@ -200,6 +208,7 @@ def _character_summaries(characters_dir: Path, game_data, shared_ids=frozenset()
             "separate_race_class": spec.ruleset.separate_race_class,
             "shared": cid in shared_ids,
         })
+    summaries.sort(key=lambda s: (s["name"].casefold(), s["id"]))
     return summaries
 
 
@@ -399,7 +408,7 @@ async def character_pdf(request: Request, character_id: str):
     return Response(
         content=pdf_bytes,
         media_type="application/pdf",
-        headers={"Content-Disposition": f'attachment; filename="{character_id}.pdf"'},
+        headers={"Content-Disposition": f'attachment; filename="{download_name(spec, character_id)}.pdf"'},
     )
 
 
@@ -418,7 +427,7 @@ def _load_spec_or_404(request: Request, character_id: str):
 async def character_export(request: Request, character_id: str):
     """Download character as JSON."""
     spec = _load_spec_or_404(request, character_id)
-    headers = {"Content-Disposition": f'attachment; filename="{character_id}.json"'}
+    headers = {"Content-Disposition": f'attachment; filename="{download_name(spec, character_id)}.json"'}
     return Response(
         content=json.dumps(spec.model_dump(mode="json"), indent=2),
         media_type="application/json",

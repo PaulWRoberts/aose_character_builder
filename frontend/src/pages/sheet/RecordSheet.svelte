@@ -106,7 +106,7 @@
       <a class="mini" href="{base}/pdf"><span class="gem"></span>PDF</a>
       {#if data.sharing_available}<button type="button" class="mini" data-pop="pop-share"><span class="gem"></span>Share</button>{/if}
     </div>
-    <div class="f"><span class="k">Player:</span><span class="v">{data.identity.player}</span></div>
+    {#if data.identity.player}<div class="f"><span class="k">Player:</span><span class="v">{data.identity.player}</span></div>{/if}
     {#if data.identity.assigned}
       <div class="f"><span class="k">Campaign:</span><span class="v">{#if data.identity.is_referee && data.campaign_csrf}<InlineEdit action="/campaigns/{data.identity.campaign_id}/name" name="name" value={data.identity.campaign} label="Campaign name" extra={{ csrf: data.campaign_csrf, next: base }} /> <a href="/campaigns/{data.identity.campaign_id}" title="Open campaign">☞</a>{:else}<a href="/campaigns/{data.identity.campaign_id}">{data.identity.campaign} ☞</a>{/if}</span></div>
       <div class="f"><span class="k"></span><span class="v small"><a href="/campaigns/{data.identity.campaign_id}/rules">GM rules &amp; grandfathered choices</a></span></div>

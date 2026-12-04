@@ -235,7 +235,9 @@ start migrates `aose.sqlite3` in place: the per-owner slug column goes, and the
 `public_shares` table becomes a `shared` flag on each character. Later starts
 skip the migration. Old public share links (`/share/<token>`) no longer work; a
 shared character is read at its own `/character/<id>` address, so owners
-re-send that.
+re-send that. Rolling back across this release (`deploy.sh` restores the previous
+image/commit but not `deploy/data`) also requires restoring the pre-deploy DB
+backup, because the old code cannot read the migrated `characters` table.
 
 No registry, no CI — the box builds from its own checkout. `deploy/deploy.sh`
 does the whole update: checks `.env` and `deploy/data` ownership, refuses a

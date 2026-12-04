@@ -18,7 +18,7 @@
     <p class="subtitle">
         {% if not sheet.race_as_class %}{{ sheet.race_name }} &middot; {% endif %}{{ sheet.class_summary }} &middot; {{ sheet.alignment }}
     </p>
-    {% if identity %}<p class="subtitle">Player: {{ identity.player }}{% if identity.campaign %} &middot; Campaign: {{ identity.campaign }}{% endif %}</p>{% endif %}
+    {% if identity and (identity.player or identity.campaign) %}<p class="subtitle">{% if identity.player %}Player: {{ identity.player }}{% endif %}{% if identity.player and identity.campaign %} &middot; {% endif %}{% if identity.campaign %}Campaign: {{ identity.campaign }}{% endif %}</p>{% endif %}
 </header>
 
 <section class="pg" data-sheet="I">

@@ -12,6 +12,7 @@ from .projection import campaign_spec
 from .repository import ensure_schema, read_snapshot
 
 
+CAMPAIGN_NAME_MAX = 80
 INVITATION_LIFETIME = 7 * 24 * 60 * 60
 NOMINATION_LIFETIME = 7 * 24 * 60 * 60
 
@@ -127,7 +128,7 @@ class CampaignService:
         ensure_schema(database)
 
     def create(self, uid, name, ruleset=None):
-        name = _text(name, 'Campaign name', 160)
+        name = _text(name, 'Campaign name', CAMPAIGN_NAME_MAX)
         display_name = _username(self.database, uid)
         rules = _ruleset(ruleset)
         identity = uuid4().hex
@@ -438,7 +439,7 @@ class CampaignService:
             conn.execute("UPDATE nominations SET status='cancelled' WHERE id=?", (nomination_id,))
 
     def rename(self, campaign_id, uid, name):
-        name = _text(name, 'Campaign name', 80)
+        name = _text(name, 'Campaign name', CAMPAIGN_NAME_MAX)
         with self.database.transaction() as conn:
             require_active(require_campaign(conn, campaign_id, uid, referee=True))
             conn.execute('UPDATE campaigns SET name=? WHERE id=?', (name, campaign_id))

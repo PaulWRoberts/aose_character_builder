@@ -18,7 +18,7 @@ def _client():
 def test_export_returns_character_json():
     resp = _client().get("/character/thorin/export")
     assert resp.status_code == 200
-    assert resp.headers["content-disposition"].endswith('filename="thorin.json"')
+    assert resp.headers["content-disposition"].endswith('filename="Thorin.json"')
     assert resp.json()["name"] == "Thorin"
 
 

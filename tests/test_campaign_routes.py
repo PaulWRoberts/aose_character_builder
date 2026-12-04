@@ -327,7 +327,9 @@ def test_archived_campaign_falls_back_to_free_text(hosted):
     with app.state.database.transaction() as conn:
         conn.execute("UPDATE campaigns SET status='archived' WHERE id=?", (cid,))
     html = clients['bob'].get(f'/character/{thorin}').text
-    assert 'Home table' in html and 'The Black March' not in html
+    assert 'Home table' in html and 'campaign-free' in html
+    assert f'/campaigns/{cid}' not in html  # no Campaign row link to the archived campaign
+    assert 'The Black March' not in html.split('Campaign:')[1].split('</div>')[0]
 
 
 def test_campaign_identity_marks_referee(hosted):
