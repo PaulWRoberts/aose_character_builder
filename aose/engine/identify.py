@@ -1,0 +1,180 @@
+"""Unidentified magic items — referee-awarded magic a player has not identified.
+
+The character spec always keeps the truth (catalog id, enchantment, charges);
+``ItemInstance.identified`` / ``MagicItemInstance.identified`` mark what the
+player has not identified yet.  Derived stats use the real item, so bonuses
+apply exactly as when identified.  Only presentation is disguised:
+
+``disguise(spec, data)`` returns a presentation copy of the spec plus an
+overlay ``GameData`` in which every unidentified instance points at a
+synthetic per-instance entry (``unid:<instance_id>``) carrying the *same*
+modifiers / bonuses under a disguised name and a generic description, with no
+charges.  ``build_sheet`` applies it by default, so no sheet surface can leak
+the real identity.  Cycle-free: imports only models and the loader.
+"""
+from __future__ import annotations
+
+import dataclasses
+
+from aose.data.loader import GameData
+from aose.models import Armor, CharacterSpec, Container, MagicItem, Weapon
+
+GENERIC_DESCRIPTION = "An unidentified magic item. Ask your referee to identify it."
+PREFIX = "unid:"
+
+_CATEGORY_NOUN = {"magic_potions": "potion", "magic_rings": "ring"}
+_ROD_STAFF_WAND = {"rod", "staff", "wand"}
+
+
+def is_unidentified(inst) -> bool:
+    return not getattr(inst, "identified", True)
+
+
+def is_identifiable_catalog(item) -> bool:
+    """A catalog item that can arrive unidentified: magic, but not a container
+    (the Bag of Holding is awarded as a container and stays identified)."""
+    return (isinstance(item, MagicItem) or bool(getattr(item, "magic", False))) \
+        and not isinstance(item, Container)
+
+
+def _noun(inst, data: GameData) -> str:
+    base = data.items.get(inst.catalog_id)
+    if getattr(inst, "enchantment_id", None):
+        return base.name if base is not None else "item"
+    if base is None:
+        return "magic item"
+    if base.category in _CATEGORY_NOUN:
+        return _CATEGORY_NOUN[base.category]
+    if base.category == "magic_rods_staves_wands":
+        first = base.name.split()[0].lower() if base.name else ""
+        return first if first in _ROD_STAFF_WAND else "rod, staff or wand"
+    if isinstance(base, Weapon):
+        return "weapon"
+    if isinstance(base, Armor):
+        return "armour"
+    return "magic item"
+
+
+def disguised_name(inst, data: GameData) -> str:
+    if inst.appearance:
+        return f"{inst.appearance} (unidentified)"
+    return f"Unidentified {_noun(inst, data)}"
+
+
+def _worlds(spec: CharacterSpec):
+    yield "", spec
+    for retainer in spec.retainers:
+        yield retainer.spec.name, retainer.spec
+
+
+def disguise(spec: CharacterSpec, data: GameData) -> tuple[CharacterSpec, GameData]:
+    """Presentation copy of ``spec`` + overlay data; see module docstring.
+    Returns ``(spec, data)`` unchanged when nothing is unidentified."""
+    if not any(is_unidentified(i) for _, w in _worlds(spec)
+               for i in [*w.items, *w.magic_items]):
+        return spec, data
+    shown = spec.model_copy(deep=True)
+    items: dict = {}
+    enchantments: dict = {}
+    for _, world in _worlds(shown):
+        for inst in world.magic_items:
+            if not is_unidentified(inst):
+                continue
+            catalog = data.items.get(inst.catalog_id)
+            key = PREFIX + inst.instance_id
+            if catalog is not None:
+                items[key] = catalog.model_copy(update={
+                    "id": key, "name": disguised_name(inst, data),
+                    "description": GENERIC_DESCRIPTION, "max_charges": None,
+                    "charge_dice": None, "rolled_modifiers": []})
+            inst.catalog_id = key
+            inst.charges_max = inst.charges_remaining = None
+            inst.identified, inst.appearance = True, ""
+        for inst in world.items:
+            if not is_unidentified(inst):
+                continue
+            key = PREFIX + inst.instance_id
+            if inst.enchantment_id:
+                ench = data.enchantments.get(inst.enchantment_id)
+                if ench is not None:
+                    template = (f"{inst.appearance} (unidentified)" if inst.appearance
+                                else "Unidentified {base}")
+                    enchantments[key] = ench.model_copy(update={
+                        "id": key, "name_template": template,
+                        "description": GENERIC_DESCRIPTION,
+                        "max_charges": None, "charge_dice": None})
+                inst.enchantment_id = key
+            else:
+                catalog = data.items.get(inst.catalog_id)
+                if catalog is not None:
+                    items[key] = catalog.model_copy(update={
+                        "id": key, "name": disguised_name(inst, data),
+                        "description": GENERIC_DESCRIPTION})
+                inst.catalog_id = key
+            inst.charges_max = inst.charges_remaining = None
+            inst.identified, inst.appearance = True, ""
+    overlay = dataclasses.replace(
+        data, items={**data.items, **items},
+        enchantments={**data.enchantments, **enchantments})
+    return shown, overlay
+
+
+def identify(spec: CharacterSpec, instance_id: str) -> None:
+    """Mark one unidentified instance (PC or retainer world) identified."""
+    for _, world in _worlds(spec):
+        for inst in [*world.items, *world.magic_items]:
+            if inst.instance_id == instance_id:
+                if not is_unidentified(inst):
+                    raise ValueError("This item is already identified.")
+                inst.identified = True
+                return
+    raise ValueError("No such unidentified item.")
+
+
+def unidentified_entries(spec: CharacterSpec, data: GameData) -> list[dict]:
+    """Referee-facing list of every unidentified instance with its true name."""
+    from aose.engine.enchant import resolve_instance
+    out = []
+    for owner, world in _worlds(spec):
+        for inst in [*world.items, *world.magic_items]:
+            if not is_unidentified(inst):
+                continue
+            if getattr(inst, "enchantment_id", None):
+                resolved = resolve_instance(inst, data)
+                name = resolved.name if resolved is not None else inst.enchantment_id
+            else:
+                catalog = data.items.get(inst.catalog_id)
+                name = catalog.name if catalog is not None else inst.catalog_id
+            out.append({"instance_id": inst.instance_id, "name": name,
+                        "disguise": disguised_name(inst, data), "appearance": inst.appearance,
+                        "count": getattr(inst, "count", 1), "location": inst.location.kind,
+                        "owner": owner})
+    return out
+
+
+def export_spec(spec: CharacterSpec, data: GameData) -> CharacterSpec:
+    """A copy safe to hand the player: unidentified enchanted gear becomes its
+    plain base item; other unidentified magic becomes ``other_possessions``
+    lines with the disguised name.  (Imported characters cannot join
+    campaigns, so the hidden truth would be of no use there anyway.)"""
+    out = spec.model_copy(deep=True)
+    for _, world in _worlds(out):
+        kept_items = []
+        for inst in world.items:
+            if not is_unidentified(inst):
+                kept_items.append(inst)
+            elif inst.enchantment_id:
+                kept_items.append(inst.model_copy(update={
+                    "enchantment_id": None, "identified": True, "appearance": "",
+                    "charges_max": None, "charges_remaining": None, "extra_modifiers": []}))
+            else:
+                world.other_possessions.extend([disguised_name(inst, data)] * inst.count)
+        world.items = kept_items
+        kept_magic = []
+        for inst in world.magic_items:
+            if is_unidentified(inst):
+                world.other_possessions.append(disguised_name(inst, data))
+            else:
+                kept_magic.append(inst)
+        world.magic_items = kept_magic
+    return out

@@ -249,11 +249,14 @@ def use_as_container(spec: CharacterSpec, owner: StorageLocation,
 
 def _merge_target(spec: CharacterSpec, proto, dest: StorageLocation):
     """Resident stackable ItemInstance at ``dest`` matching proto's merge-key
-    ``(catalog_id, enchantment_id)``, or None. Enchantment_id in the key keeps
-    +1 arrows from fusing with plain arrows."""
+    ``(catalog_id, enchantment_id, identified, appearance)``, or None.
+    Enchantment_id in the key keeps +1 arrows from fusing with plain arrows;
+    identification state keeps unidentified potions apart from known ones."""
     for i in spec.items:
         if (i.catalog_id == proto.catalog_id
                 and i.enchantment_id == proto.enchantment_id
+                and i.identified == proto.identified
+                and i.appearance == proto.appearance
                 and i.location == dest):
             return i
     return None
@@ -381,7 +384,8 @@ def move_item(spec: CharacterSpec, instance_id: str, dest: StorageLocation,
 # ---------------------------------------------------------------------------
 
 def add_item(spec: CharacterSpec, catalog_id: str, count: int,
-             loc: StorageLocation, data) -> None:
+             loc: StorageLocation, data, *, identified: bool = True,
+             appearance: str = "") -> None:
     """Add ``count`` of ``catalog_id`` at ``loc``. Stackables merge into a
     resident (catalog_id, enchantment_id=None, location) stack; equippables are
     appended as distinct count-1 instances. The single add front door — buy/grant/
@@ -391,17 +395,20 @@ def add_item(spec: CharacterSpec, catalog_id: str, count: int,
     if is_stackable(item):
         resident = next((i for i in spec.items
                          if i.catalog_id == catalog_id and i.enchantment_id is None
+                         and i.identified == identified and i.appearance == appearance
                          and i.location == loc), None)
         if resident is not None:
             resident.count += count
             return
         spec.items.append(ItemInstance(instance_id=uuid.uuid4().hex,
                                         catalog_id=catalog_id, count=count,
-                                        location=loc))
+                                        location=loc, identified=identified,
+                                        appearance=appearance))
         return
     for _ in range(count):
         spec.items.append(ItemInstance(instance_id=uuid.uuid4().hex,
-                                       catalog_id=catalog_id, count=1, location=loc))
+                                       catalog_id=catalog_id, count=1, location=loc,
+                                       identified=identified, appearance=appearance))
 
 
 def consume_item(spec: CharacterSpec, instance_id: str) -> None:

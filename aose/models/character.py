@@ -27,6 +27,11 @@ class ItemInstance(BaseModel):
     charges_remaining: int | None = None
     extra_modifiers: list[Modifier] = Field(default_factory=list)  # escape hatch
     note: str = ""                                                  # escape hatch
+    # Referee-awarded magic arrives unidentified (see engine/identify.py):
+    # stats still apply, but name/charges/actions are disguised until the
+    # referee identifies it.  ``appearance`` is the referee's description.
+    identified: bool = True
+    appearance: str = ""
 
 
 class MagicItemInstance(BaseModel):
@@ -47,6 +52,8 @@ class MagicItemInstance(BaseModel):
     charges_remaining: int | None = None
     extra_modifiers: list[Modifier] = Field(default_factory=list)  # escape hatch
     note: str = ""                                                 # escape hatch
+    identified: bool = True                  # see ItemInstance.identified
+    appearance: str = ""
 
 
 class ContainerInstance(BaseModel):

@@ -98,8 +98,17 @@ def sell_thing(spec, category, instance_id, mode: str, data: GameData,
         raise InventoryActionError(f"unknown category {category!r}")
 
 
+def _refuse_unidentified(target, category, instance_id) -> None:
+    """Charges are an action the item grants: hidden until identified."""
+    pool = target.items if category == "enchanted" else target.magic_items
+    inst = next((i for i in pool if i.instance_id == instance_id), None)
+    if inst is not None and not inst.identified:
+        raise InventoryActionError("This item has not been identified.")
+
+
 def use_charge_thing(spec, category, instance_id, *, owner=None) -> None:
     target = _owning_spec(spec, owner)
+    _refuse_unidentified(target, category, instance_id)
     if category == "enchanted":
         target.items = _enchant.use_charge(target.items, instance_id)
     elif category == "magic":
@@ -110,6 +119,7 @@ def use_charge_thing(spec, category, instance_id, *, owner=None) -> None:
 
 def reset_charges_thing(spec, category, instance_id, *, owner=None) -> None:
     target = _owning_spec(spec, owner)
+    _refuse_unidentified(target, category, instance_id)
     if category == "enchanted":
         target.items = _enchant.reset_charges(target.items, instance_id)
     elif category == "magic":
