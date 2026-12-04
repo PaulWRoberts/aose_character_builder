@@ -257,3 +257,19 @@ def test_legacy_give_take_routes_are_gone(client, data):
     for verb in ("give", "take"):
         r = client.post(f"/character/finn/retainer/{rid}/{verb}", data={"item_id": "x"})
         assert r.status_code in (404, 405)
+
+
+def test_retainer_full_sheet_disguises_unidentified_magic(data):
+    import json
+    from aose.models import MagicItemInstance
+    spec, ret = _with_retainer(data)
+    ret.spec.magic_items = [MagicItemInstance(instance_id="rr", catalog_id="ring_protection_plus_1",
+                                              identified=False)]
+    sheet = build_sheet(spec, data)
+    blob = json.dumps([sheet.companions.retainers[0].sheet,
+                       [g.model_dump() for g in sheet.inventory_groups if g.kind == "retainer"]],
+                      default=str)
+    real = data.items["ring_protection_plus_1"].name if "ring_protection_plus_1" in data.items \
+        else data.magic_items["ring_protection_plus_1"].name
+    assert real not in blob
+    assert "ring_protection_plus_1" not in blob
