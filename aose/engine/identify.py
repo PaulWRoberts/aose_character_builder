@@ -26,6 +26,20 @@ _CATEGORY_NOUN = {"magic_potions": "potion", "magic_rings": "ring"}
 _ROD_STAFF_WAND = {"rod", "staff", "wand"}
 
 
+def is_disguised_id(value: str | None) -> bool:
+    """Whether an id is a synthetic overlay entry made by ``disguise``."""
+    return PREFIX in (value or "")
+
+
+def _overlay_key(catalog, instance_id: str) -> str:
+    """``unid:<instance_id>``, keeping a rod_/staff_/wand_ lead where the
+    catalog id has one: treasure encumbrance weighs those by id prefix
+    (``encumbrance.treasure_item_weight``), and the noun is no secret —
+    the weight itself shows it."""
+    lead = (getattr(catalog, "id", "") or "").split("_")[0]
+    return (lead + "_" if lead in _ROD_STAFF_WAND else "") + PREFIX + instance_id
+
+
 def is_unidentified(inst) -> bool:
     return not getattr(inst, "identified", True)
 
@@ -81,7 +95,7 @@ def disguise(spec: CharacterSpec, data: GameData) -> tuple[CharacterSpec, GameDa
             if not is_unidentified(inst):
                 continue
             catalog = data.items.get(inst.catalog_id)
-            key = PREFIX + inst.instance_id
+            key = _overlay_key(catalog, inst.instance_id)
             if catalog is not None:
                 items[key] = catalog.model_copy(update={
                     "id": key, "name": disguised_name(inst, data),
@@ -93,11 +107,14 @@ def disguise(spec: CharacterSpec, data: GameData) -> tuple[CharacterSpec, GameDa
         for inst in world.items:
             if not is_unidentified(inst):
                 continue
-            key = PREFIX + inst.instance_id
+            key = _overlay_key(data.items.get(inst.catalog_id), inst.instance_id)
             if inst.enchantment_id:
+                key = PREFIX + inst.instance_id
                 ench = data.enchantments.get(inst.enchantment_id)
                 if ench is not None:
-                    template = (f"{inst.appearance} (unidentified)" if inst.appearance
+                    # The referee's text is literal: escape format braces.
+                    escaped = inst.appearance.replace("{", "{{").replace("}", "}}")
+                    template = (f"{escaped} (unidentified)" if inst.appearance
                                 else "Unidentified {base}")
                     enchantments[key] = ench.model_copy(update={
                         "id": key, "name_template": template,

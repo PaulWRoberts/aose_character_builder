@@ -509,13 +509,22 @@ class AwardsService:
                 raise CampaignError(409, "This character changed; refresh before identifying.")
             before = CharacterSpec.model_validate_json(row["spec"])
             after = before.model_copy(deep=True)
+            entry = next((e for e in _identify.unidentified_entries(before, self.data)
+                          if e["instance_id"] == instance_id), None)
             try:
                 _identify.identify(after, instance_id)
             except ValueError as error:
                 raise CampaignError(400, str(error)) from error
+            recipient = self._recipient(row, before, after, {})
+            items = recipient["details"]["items"]
+            if entry is not None and not any(i["instance_id"] == instance_id for i in items):
+                # _details diffs only the PC's own collections; a retainer's
+                # item still needs its line on the receipt.
+                items.append({"kind": "identified", "name": entry["name"], "instance_id": instance_id,
+                              "before_count": entry["count"], "after_count": entry["count"], "delta": 0})
             actor = conn.execute("SELECT display_name FROM members WHERE campaign_id=? AND uid=?", (campaign_id, uid)).fetchone()
             payload = {"actor": actor["display_name"], "reason": reason, "session_label": "",
-                       "recipients": [self._recipient(row, before, after, {})]}
+                       "recipients": [recipient]}
             return self._write_operation(conn, operation_id, campaign_id, uid, "identify", payload)
 
     def receipt(self, operation_id, uid):

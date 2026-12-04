@@ -94,3 +94,44 @@ def test_unidentified_rows_hide_bonus_summary(data):
     revealed = build_sheet(armed_spec(), data, reveal=True)
     assert any(m.modifier_summary for g in revealed.inventory_groups
                for m in [*g.equipped_magic, *g.magic_items, *g.enchanted] if m.instance_id == "ring1")
+
+
+def test_rods_staves_wands_weigh_the_same_disguised(data):
+    """Review #1: treasure weight comes from the id prefix; disguise must keep it."""
+    from aose.engine import encumbrance
+    from aose.engine.identify import disguise
+    ids = [i.id for i in data.items.values() if i.category == "magic_rods_staves_wands"]
+    assert ids
+    for cid in ids:
+        spec = armed_spec()
+        spec.magic_items = [MagicItemInstance(instance_id="x", catalog_id=cid, identified=False)]
+        spec.items = [ItemInstance(instance_id="p", catalog_id=cid, identified=False)] \
+            if not getattr(data.items[cid], "equippable", False) and data.items[cid].max_charges is None \
+            and not data.items[cid].charge_dice else []
+        shown, overlay = disguise(spec, data)
+        assert encumbrance.treasure_weight_cn(shown, overlay) == encumbrance.treasure_weight_cn(spec, data), cid
+        assert encumbrance.carried_weight_cn(shown, overlay) == encumbrance.carried_weight_cn(spec, data), cid
+        assert cid not in shown.model_dump_json()
+
+
+def test_braces_in_appearance_do_not_break_the_sheet(data):
+    """Review #2: the referee's text is spliced into a format template."""
+    spec = armed_spec()
+    spec.items[0].appearance = "a blade etched {runes} {0}"
+    payload = build_sheet(spec, data).model_dump_json()
+    assert "a blade etched {runes} {0} (unidentified)" in payload
+
+
+def test_equip_errors_do_not_name_unidentified_items(data):
+    """Review #3: a class-restricted equip attempt must not echo the real name."""
+    from aose.engine.inventory_actions import equip_thing
+    spec = armed_spec()
+    spec.items[0].equip = None
+    spec.items[0].enchantment_id = "sword_plus_1_vs_undead"
+    with pytest.raises(ValueError) as error:
+        equip_thing(spec, "enchanted", "sw1", data=data, allowed_weapons={"dagger"})
+    assert "Sword +1" not in str(error.value) and "undead" not in str(error.value).lower()
+    assert "Unidentified Sword" in str(error.value)
+    with pytest.raises(ValueError) as error:
+        equip_thing(spec, "magic", "wand1", data=data)
+    assert "wand_cold" not in str(error.value) and "Cold" not in str(error.value)

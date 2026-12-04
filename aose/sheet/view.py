@@ -29,7 +29,7 @@ from aose.engine.features import is_race_as_class, open_doors_category_bonus, se
 from aose.engine.initiative import initiative_detail
 from aose.engine.innate import innate_abilities as _innate_abilities
 from aose.engine.magic import active_modifiers, apply_modifiers, effective_abilities
-from aose.engine.identify import PREFIX as UNIDENTIFIED_PREFIX
+from aose.engine.identify import is_disguised_id
 from aose.models import Ability, Ammunition, CharacterSpec, MagicItem, MagicItemInstance, RuleSet
 
 ABILITY_ORDER = [Ability.STR, Ability.INT, Ability.WIS, Ability.DEX, Ability.CON, Ability.CHA]
@@ -616,7 +616,7 @@ def magic_items_view(
         summary = (
             [_summarize_modifier(m) for m in catalog.modifiers] if is_magic else []
         ) + [_summarize_modifier(m) for m in inst.extra_modifiers]
-        if inst.catalog_id.startswith(UNIDENTIFIED_PREFIX):
+        if is_disguised_id(inst.catalog_id):
             summary = []   # disguised: bonuses apply, but the row doesn't spell them out
         views.append(MagicItemView(
             instance_id=inst.instance_id,
@@ -699,7 +699,7 @@ def enchanted_items_view(enchanted, data: GameData,
         if ench is not None:
             summary += [_summarize_modifier(m) for m in ench.modifiers]
         summary += [_summarize_modifier(m) for m in inst.extra_modifiers]
-        if (inst.enchantment_id or "").startswith(UNIDENTIFIED_PREFIX):
+        if is_disguised_id(inst.enchantment_id):
             summary = []   # disguised: bonuses apply, but the row doesn't spell them out
         views.append(MagicItemView(
             instance_id=inst.instance_id,

@@ -76,3 +76,20 @@ def test_identify_operation(party):
     assert "Ring of Protection +1" in repr(service.receipt(receipt["id"], "alice"))
     error_status(lambda: service.identify("camp", "ref", "pc-alice", ring_id, new_revision, "op-2"), 400)
     assert service.unidentified("camp", "ref", "pc-alice") == []
+
+
+def test_identify_in_retainer_world_has_a_receipt_entry(party):
+    """Review #4: identifying a retainer-held item still records what it was."""
+    from aose.models.character import MagicItemInstance, Retainer
+    from tests.test_campaign_awards import make_spec
+    database, service = party
+    spec, _ = character(database)
+    npc = make_spec("Hob")
+    npc.magic_items = [MagicItemInstance(instance_id="rr", catalog_id="ring_protection_plus_1", identified=False)]
+    spec.retainers = [Retainer(id="r1", spec=npc, loyalty=7)]
+    with database.transaction() as conn:
+        conn.execute("UPDATE characters SET spec=?,revision=revision+1 WHERE id='char-alice'", (spec.model_dump_json(),))
+    _, revision = character(database)
+    receipt = service.identify("camp", "ref", "pc-alice", "rr", revision, "op-r")
+    names = [i["name"] for i in receipt["recipients"][0]["details"]["items"]]
+    assert names == ["Ring of Protection +1"]
