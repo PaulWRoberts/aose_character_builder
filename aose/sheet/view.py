@@ -1503,7 +1503,7 @@ def _retainer_cards(spec: CharacterSpec, data: GameData) -> list:
     from aose.engine.shop import _build_row
     cards = []
     for r in spec.retainers:
-        rs = build_sheet(r.spec, data)   # recursive; bounded (retainer.spec.retainers is empty)
+        rs = build_sheet(r.spec, data, reveal=True)   # already disguised above; recursive; bounded (retainer.spec.retainers is empty)
         entry = r.spec.classes[0]
         cls = data.classes.get(entry.class_id)
         is_nh = entry.class_id == "normal_human"
@@ -1889,7 +1889,12 @@ def build_inventory_groups(spec: CharacterSpec, data: GameData) -> list[TopLevel
     return groups
 
 
-def build_sheet(spec: CharacterSpec, data: GameData) -> CharacterSheet:
+def build_sheet(spec: CharacterSpec, data: GameData, *, reveal: bool = False) -> CharacterSheet:
+    """Assemble the live sheet.  Unidentified magic items are disguised unless
+    ``reveal`` (the referee's campaign view) — see ``aose/engine/identify.py``."""
+    if not reveal:
+        from aose.engine.identify import disguise
+        spec, data = disguise(spec, data)
     race = data.races[spec.race_id]
 
     eff = effective_abilities(spec, data)
