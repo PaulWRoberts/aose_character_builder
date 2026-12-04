@@ -15,6 +15,7 @@ from aose.campaigns.content import validate_campaign_acquisitions
 from aose.campaigns.repository import ensure_schema, read_snapshot
 from aose.campaigns.service import CampaignError, require_active, require_campaign
 from aose.engine import encumbrance, enchant, hp, leveling, magic, possessions, shop
+from aose.engine import identify as _identify
 from aose.engine import spell_sources, storage, valuables
 from aose.engine.currency import DENOMINATIONS
 from aose.engine.sources import content_enabled
@@ -131,6 +132,9 @@ class AwardsService:
                     entry["extra_modifiers"] = [m.model_dump(mode="json") for m in item.extra_modifiers]
                 if collection == "spell_sources":
                     entry["spell_ids"] = [e.spell_id for e in item.entries]
+                if _identify.is_unidentified(item):
+                    entry["unidentified"] = True
+                    entry["disguise"] = _identify.disguised_name(item, self.data)
                 items.append(entry)
         if before.other_possessions != after.other_possessions:
             # Preserve repeated possessions; these strings have no object IDs.
@@ -188,6 +192,10 @@ class AwardsService:
         _integer(grant.get("quantity", grant.get("count", 1)), "Grant quantity", 1, MAX_QUANTITY)
         if type(grant.get("bundles", False)) is not bool:
             raise CampaignError(400, "Bundles must be true or false.")
+        if kind in ("item", "magic_item", "enchanted"):
+            if type(grant.get("identified", False)) is not bool:
+                raise CampaignError(400, "Identified must be true or false.")
+            _text(grant.get("appearance", ""), "Appearance", 200)
         if kind in ("item", "container", "magic_item"):
             catalog_id = _text(grant.get("catalog_id", ""), "Catalog item", 200, True)
             item = self._catalog(spec, catalog_id)
@@ -240,6 +248,9 @@ class AwardsService:
         self._validate_grant(spec, grant)
         kind = grant["kind"]
         quantity = grant.get("quantity", grant.get("count", 1))
+        # Referee-awarded magic arrives unidentified unless the grant says not.
+        hidden = {"identified": bool(grant.get("identified", False)),
+                  "appearance": grant.get("appearance", "").strip()}
         if kind == "gem":
             spec.gems = valuables.add_gem(spec.gems, grant["value"], quantity, grant.get("label", ""))
             return
@@ -247,10 +258,12 @@ class AwardsService:
             item = self.data.items[grant["catalog_id"]]
             if not isinstance(item, Container) and not magic.needs_instance(item):
                 count = quantity * getattr(item, "bundle_count", 1) if grant.get("bundles", False) else quantity
-                storage.add_item(spec, item.id, count, CARRIED, self.data)
+                storage.add_item(spec, item.id, count, CARRIED, self.data,
+                                 **(hidden if _identify.is_identifiable_catalog(item) else {}))
                 return
         if kind == "enchanted" and isinstance(self.data.items[grant["base_id"]], Ammunition):
             instance = enchant.new_enchanted_instance(grant["base_id"], grant["enchantment_id"], self.data)
+            instance.identified, instance.appearance = hidden["identified"], hidden["appearance"]
             instance.count = quantity * self.data.items[grant["base_id"]].bundle_count if grant.get("bundles", False) else quantity
             spec.items.append(instance)
             return
@@ -258,11 +271,14 @@ class AwardsService:
             if kind in ("item", "container", "magic_item"):
                 item = self.data.items[grant["catalog_id"]]
                 if magic.needs_instance(item):
-                    spec.magic_items = magic.add_free_magic_item(spec.magic_items, item.id, self.data)
+                    instance = magic.new_magic_instance(item.id, self.data)
+                    instance.identified, instance.appearance = hidden["identified"], hidden["appearance"]
+                    spec.magic_items = [*spec.magic_items, instance]
                 else:
                     shop.add_free_item(spec, item.id, self.data)
             elif kind == "enchanted":
                 instance = enchant.new_enchanted_instance(grant["base_id"], grant["enchantment_id"], self.data)
+                instance.identified, instance.appearance = hidden["identified"], hidden["appearance"]
                 spec.items.append(instance)
             elif kind == "spell_source":
                 source_kind = grant.get("source_kind", "scroll")
@@ -451,10 +467,56 @@ class AwardsService:
         recipient_metadata = {r["character_id"]: r for r in payload["recipients"]}
         for row in rows:
             metadata = recipient_metadata[row["character_id"]]
+            details = json.loads(row["details"])
+            if not referee:
+                details = self._disguise_details(details)
             result["recipients"].append({"assignment_id": metadata["assignment_id"], "character_id": row["character_id"],
                                          "name": row["name"], "revision": row["post_revision"], "post_revision": row["post_revision"],
-                                         "details": json.loads(row["details"])})
+                                         "details": details})
         return result
+
+    @staticmethod
+    def _disguise_details(details):
+        """Players see unidentified items only by their disguised name."""
+        for entry in details.get("items", []):
+            if entry.get("unidentified"):
+                entry["name"] = entry.get("disguise", "Unidentified magic item")
+                for key in ("catalog_id", "enchantment_id", "charges_max", "charges_remaining", "extra_modifiers"):
+                    entry.pop(key, None)
+        return details
+
+    def unidentified(self, campaign_id, uid, assignment_id):
+        """Referee-only: the assignment's unidentified items with true names."""
+        with read_snapshot(self.database) as conn:
+            self._referee(conn, campaign_id, uid)
+            row = self._assignment(conn, campaign_id, assignment_id)
+            return _identify.unidentified_entries(CharacterSpec.model_validate_json(row["spec"]), self.data)
+
+    def identify(self, campaign_id, uid, assignment_id, instance_id, revision, operation_id, reason=""):
+        with self.database.transaction() as conn:
+            self._referee(conn, campaign_id, uid)
+            operation_id = _text(operation_id, "Operation ID", 200, True)
+            existing = self._existing(conn, operation_id, campaign_id, uid, "identify")
+            if existing is not None:
+                return existing
+            if conn.execute("SELECT 1 FROM award_previews WHERE id=?", (operation_id,)).fetchone():
+                raise CampaignError(409, "This operation ID is already used by an award preview.")
+            _integer(revision, "Character revision", 1)
+            instance_id = _text(instance_id, "Item", 200, True)
+            reason = _text(reason, "Reason")
+            row = self._assignment(conn, campaign_id, assignment_id)
+            if row["revision"] != revision:
+                raise CampaignError(409, "This character changed; refresh before identifying.")
+            before = CharacterSpec.model_validate_json(row["spec"])
+            after = before.model_copy(deep=True)
+            try:
+                _identify.identify(after, instance_id)
+            except ValueError as error:
+                raise CampaignError(400, str(error)) from error
+            actor = conn.execute("SELECT display_name FROM members WHERE campaign_id=? AND uid=?", (campaign_id, uid)).fetchone()
+            payload = {"actor": actor["display_name"], "reason": reason, "session_label": "",
+                       "recipients": [self._recipient(row, before, after, {})]}
+            return self._write_operation(conn, operation_id, campaign_id, uid, "identify", payload)
 
     def receipt(self, operation_id, uid):
         with read_snapshot(self.database) as conn:
