@@ -76,11 +76,11 @@ export function currentPath() {
 
 // ── navigation helpers ──────────────────────────────────────────────────────
 const NATIVE = [
-  /^\/static\//, /^\/login(\/|$)/, /^\/logout$/, /^\/share\//, /^\/healthz$/,
+  /^\/static\//, /^\/login(\/|$)/, /^\/logout$/, /^\/healthz$/,
   /\/export$/, /\/pdf$/, /\/print$/,
 ];
 
-/** URLs the browser must load itself: downloads, print views, auth, shares. */
+/** URLs the browser must load itself: downloads, print views, auth. */
 export function isNative(url) {
   return NATIVE.some((re) => re.test(url.pathname)) || url.searchParams.get('print') === '1';
 }

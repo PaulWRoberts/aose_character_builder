@@ -13,7 +13,12 @@ from starlette.responses import JSONResponse, RedirectResponse, Response
 from aose.characters.storage import CharacterRulesConflict
 from aose.web.auth.workspace import resolve_workspace
 
-_PUBLIC_PREFIXES = ("/login", "/logout", "/static", "/healthz", "/robots.txt", "/share")
+_PUBLIC_PREFIXES = ("/login", "/logout", "/static", "/healthz", "/robots.txt")
+
+# A character's one address. Anonymous GETs pass through to the route, which
+# serves it read-only if shared and otherwise redirects to /login. Only this
+# exact path: subpaths (print, export, every POST) stay behind the gate.
+_SHAREABLE = re.compile(r"^/character/[^/]+$")
 
 
 def _is_public(path: str) -> bool:
@@ -127,6 +132,10 @@ class WorkspaceAuthMiddleware(BaseHTTPMiddleware):
         if config is not None and not is_public:
             uid = request.session.get("uid") if "session" in request.scope else None
             if not uid:
+                if request.method == "GET" and _SHAREABLE.match(request.url.path):
+                    # No workspace: request.state.characters_dir stays unset,
+                    # so the route can only read via shares.load_shared.
+                    return await call_next(request)
                 return RedirectResponse(url="/login", status_code=303)
 
         if not (config is not None and is_public):

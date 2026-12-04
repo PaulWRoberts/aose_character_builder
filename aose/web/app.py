@@ -63,7 +63,6 @@ def create_app(
     drafts_dir: Path | None = None,
     examples_dir: Path | None = None,
     settings_path: Path | None = None,
-    shares_path: Path | None = None,
     seed_from_examples: bool = True,
     auth_config: "AuthConfig | None" = None,
     auth_verifier=None,
@@ -77,7 +76,6 @@ def create_app(
     characters_dir = characters_dir if characters_dir is not None else state_root / "characters"
     drafts_dir = drafts_dir if drafts_dir is not None else state_root / "drafts"
     settings_path = settings_path if settings_path is not None else state_root / "settings.json"
-    shares_path = shares_path if shares_path is not None else state_root / "shares.json"
 
     app = FastAPI(title="AOSE Character Builder")
     app.state.data_dir = data_dir
@@ -85,7 +83,6 @@ def create_app(
     app.state.drafts_dir = drafts_dir
     app.state.examples_dir = examples_dir
     app.state.settings_path = settings_path
-    app.state.shares_path = shares_path
     app.state.game_data = GameData.load(data_dir)
     injected_auth_config = auth_config is not None
     if auth_config is None:
@@ -99,7 +96,6 @@ def create_app(
         # root so the standard backup includes it even with AOSE_USERS_DIR set.
         database_root = auth_config.users_root.parent if injected_auth_config else state_root
         app.state.database = Database(database_path or database_root / "aose.sqlite3")
-        app.state.shares_path = app.state.database
         app.state.auth_whitelist = Whitelist(auth_config.whitelist_path)
         app.state.auth_verifier = auth_verifier or build_verifier(auth_config)
 

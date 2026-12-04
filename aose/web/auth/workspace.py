@@ -46,28 +46,19 @@ def resolve_workspace(request: Request) -> Workspace:
     )
 
 
-def seed_user_workspace(user_base: Path, characters_dir: Path | HostedCharacters, examples_dir) -> None:
+def seed_user_workspace(user_base: Path, characters: HostedCharacters, examples_dir) -> None:
     """Seed hosted examples once per database uid; preserve legacy files."""
-    if isinstance(characters_dir, HostedCharacters):
-        (user_base / "drafts").mkdir(parents=True, exist_ok=True)
-        with characters_dir.database.connect() as conn:
-            if conn.execute("SELECT 1 FROM hosted_users WHERE uid = ?", (characters_dir.uid,)).fetchone():
-                return
-        with characters_dir.database.transaction() as conn:
-            if conn.execute("SELECT 1 FROM hosted_users WHERE uid = ?", (characters_dir.uid,)).fetchone():
-                return
-            if examples_dir is not None and Path(examples_dir).exists():
-                for example in sorted(Path(examples_dir).glob("*.json")):
-                    save_character(new_character_id(), load_character(example.stem, Path(examples_dir)), characters_dir)
-            conn.execute("INSERT INTO hosted_users(uid) VALUES (?)", (characters_dir.uid,))
-        return
-    if user_base.exists():
-        return
-    characters_dir.mkdir(parents=True, exist_ok=True)
     (user_base / "drafts").mkdir(parents=True, exist_ok=True)
-    if examples_dir is not None and Path(examples_dir).exists():
-        for example in Path(examples_dir).glob("*.json"):
-            (characters_dir / example.name).write_bytes(example.read_bytes())
+    with characters.database.connect() as conn:
+        if conn.execute("SELECT 1 FROM hosted_users WHERE uid = ?", (characters.uid,)).fetchone():
+            return
+    with characters.database.transaction() as conn:
+        if conn.execute("SELECT 1 FROM hosted_users WHERE uid = ?", (characters.uid,)).fetchone():
+            return
+        if examples_dir is not None and Path(examples_dir).exists():
+            for example in sorted(Path(examples_dir).glob("*.json")):
+                save_character(new_character_id(), load_character(example.stem, Path(examples_dir)), characters)
+        conn.execute("INSERT INTO hosted_users(uid) VALUES (?)", (characters.uid,))
 
 
 def current_uid(request: Request) -> str | None:

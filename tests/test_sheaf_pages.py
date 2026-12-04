@@ -101,8 +101,7 @@ def test_login_is_one_card_on_the_desk(tmp_path):
                      users_root=tmp_path / "users", firebase_project_id="demo",
                      firebase_api_key="k", firebase_auth_domain="demo.firebaseapp.com",
                      use_emulator=True, emulator_host="localhost:9099", cookie_secure=False)
-    app = create_app(data_dir=DATA_DIR, auth_config=cfg, auth_verifier=FakeVerifier({}),
-                     shares_path=tmp_path / "shares.json")
+    app = create_app(data_dir=DATA_DIR, auth_config=cfg, auth_verifier=FakeVerifier({}))
     html = TestClient(app).get("/login").text
     assert 'class="page-lay bare"' in html
     assert 'class="parch lost auth-card"' in html

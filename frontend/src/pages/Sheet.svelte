@@ -42,7 +42,7 @@
       dot: unfilled ? `${unfilled} slot${unfilled === 1 ? '' : 's'} unmemorised` : null }] : []),
   ]);
 
-  // Share link built client-side so scheme + host match how the viewer arrived.
+  // Share address built client-side so scheme + host match how the viewer arrived.
   let origin = $state('');
   onMount(() => { origin = window.location.origin; });
   let shareInput = $state(null);
@@ -85,18 +85,18 @@
 {#if data.sharing_available}
   <Overlay id="pop-share" kind="pop" label="Share">
     <h4>Share</h4>
-    {#if data.share_token}
-      <p class="hint">A read-only link anyone may open.</p>
+    {#if data.shared}
+      <p class="hint">Anyone with this address can read the sheet, but not change it.</p>
       <input type="text" readonly id="share-url" class="share-url" bind:this={shareInput}
-             data-path="/share/{data.share_token}" value={origin ? `${origin}/share/${data.share_token}` : ''}
-             aria-label="Read-only share link">
+             data-path="/character/{data.character_id}" value={origin ? `${origin}/character/${data.character_id}` : ''}
+             aria-label="Read-only address">
       <div class="row-actions">
         <button type="button" class="gbtn plain" id="share-copy" onclick={copyShare}>Copy</button>
-        <form method="post" action="{base}/share/disable"><button class="gbtn plain" type="submit">Stop sharing</button></form>
+        <form method="post" action="{base}/share/disable"><button class="gbtn plain" type="submit" aria-pressed="true">Sharing on — turn off</button></form>
       </div>
     {:else}
-      <p class="hint">Make a read-only link anyone may open.</p>
-      <form method="post" action="{base}/share/enable"><button class="gbtn" type="submit"><span class="gem"></span>Share read-only link</button></form>
+      <p class="hint">Sharing is off. Turn it on to let anyone read this sheet at its address.</p>
+      <form method="post" action="{base}/share/enable"><button class="gbtn" type="submit" aria-pressed="false"><span class="gem"></span>Turn sharing on</button></form>
     {/if}
   </Overlay>
 {/if}

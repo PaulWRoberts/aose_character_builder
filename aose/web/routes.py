@@ -9,6 +9,7 @@ from aose.web.spa import page
 from aose.characters import shares
 from aose.characters.storage import InvalidCharacterId, delete_character, list_character_ids, load_character, new_character_id, save_character
 from aose.web.auth.workspace import current_uid
+from aose.web.share_routes import gone
 from aose.models import Ammunition, CharacterSpec, ItemInstance
 from aose.engine import currency as _currency, dice, hp, spells as spell_engine
 from aose.engine.currency import CurrencyError
@@ -177,7 +178,7 @@ def _character_summaries(characters_dir: Path, game_data, shared_ids=frozenset()
 async def index(request: Request):
     uid = current_uid(request)
     shared_ids = (
-        shares.shared_character_ids(request.app.state.shares_path, uid)
+        shares.shared_character_ids(request.app.state.database, uid)
         if uid is not None
         else frozenset()
     )
@@ -199,10 +200,17 @@ async def index(request: Request):
 
 @router.get("/character/{character_id}", response_class=HTMLResponse)
 async def character_sheet(request: Request, character_id: str):
+    # Anonymous requests reach this route only for a bare /character/<id> GET
+    # (see the auth middleware) and never get an owner workspace.
+    owner = getattr(request.state, "characters_dir", None)
     try:
-        spec = load_character(character_id, request.state.characters_dir)
+        if owner is None:
+            raise FileNotFoundError(character_id)
+        spec = load_character(character_id, owner)
     except (FileNotFoundError, InvalidCharacterId):
-        raise HTTPException(status_code=404, detail=f"Character '{character_id}' not found")
+        if request.app.state.auth_config is None:
+            raise HTTPException(status_code=404, detail=f"Character '{character_id}' not found")
+        return _shared_sheet(request, character_id, signed_in=owner is not None)
     game_data = request.app.state.game_data
     sheet = build_sheet(spec, game_data)
     campaign_assignment = _campaign_assignments(request).get(character_id)
@@ -228,10 +236,10 @@ async def character_sheet(request: Request, character_id: str):
             if not policy.cantrips:
                 block.learnable = [spell for spell in block.learnable if spell.level != 0]
     uid = current_uid(request)
-    share_token = (
-        shares.token_for(request.app.state.shares_path, uid, character_id)
+    shared = (
+        shares.is_shared(request.app.state.database, uid, character_id)
         if uid is not None
-        else None
+        else False
     )
     from aose.engine import storage as _storage
     classes = [game_data.classes[e.class_id] for e in spec.classes
@@ -241,7 +249,7 @@ async def character_sheet(request: Request, character_id: str):
             "sheet": sheet,
             "character_id": character_id,
             "sharing_available": uid is not None,
-            "share_token": share_token,
+            "shared": shared,
             "campaign_assignment": campaign_assignment,
             # Equipment partial context (sheet-side: no starting-gold reroll).
             "gold": _get_gold(spec),
@@ -272,6 +280,25 @@ async def character_sheet(request: Request, character_id: str):
     )
 
 
+def _shared_sheet(request: Request, character_id: str, *, signed_in: bool):
+    """Read-only render of someone else's shared character, by its one address.
+
+    Loads by id only through ``shares.load_shared``: no owner handle is built,
+    and the print template has no form, link or script to act with.
+    """
+    spec = shares.load_shared(request.app.state.database, character_id)
+    if spec is None:
+        if not signed_in:
+            return RedirectResponse("/login", status_code=303)
+        return gone()
+    sheet = build_sheet(spec, request.app.state.game_data)
+    response = HTMLResponse(render_print_sheet(sheet, auto_print=False, shared_view=True))
+    # A look via a public address, not something an intermediate cache or a
+    # shared computer's browser should keep after the viewer leaves.
+    response.headers["Cache-Control"] = "private, no-store"
+    return response
+
+
 # ── Delete character ───────────────────────────────────────────────────────
 
 @router.post("/character/{character_id}/delete")
@@ -280,10 +307,6 @@ async def character_delete(request: Request, character_id: str):
         delete_character(character_id, request.state.characters_dir)
     except InvalidCharacterId:
         raise HTTPException(status_code=404, detail=f"Character '{character_id}' not found")
-    uid = current_uid(request)
-    if uid is not None:
-        # Don't leave a live link pointing at a character that no longer exists.
-        shares.revoke(request.app.state.shares_path, uid, character_id)
     return RedirectResponse("/", status_code=303)
 
 

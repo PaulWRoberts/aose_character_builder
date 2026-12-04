@@ -35,7 +35,7 @@
               <a class="rname" href="/character/{c.id}"><span class="cap1">{c.name.slice(0, 1)}</span>{c.name.slice(1)}</a>
               <span class="char-meta">{c.class_name}{#if c.separate_race_class} · {c.race_name}{/if}</span>
               <div class="rmarks">
-                {#if c.shared}<span class="char-shared" title="A read-only share link is active">✓ Shared</span>{/if}
+                {#if c.shared}<span class="char-shared" title="Anyone with its address can read this sheet">✓ Shared</span>{/if}
                 {#if c.campaign_assignment}
                   {@const a = c.campaign_assignment}
                   <a class="rseal" href="/campaigns/{a.campaign_id}" title="Campaign: {a.name}"><span class="seal"></span><span class="char-meta">{a.name}</span></a>

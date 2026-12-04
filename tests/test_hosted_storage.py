@@ -90,7 +90,7 @@ def test_revisions_increment_and_reimport_does_not_revive_a_share(tmp_path):
     db, _, handle = _repository(tmp_path)
     owner = handle(db, "alice")
     save_character("hero", _example(), owner)
-    token = shares.mint(db, "alice", "hero")
+    shares.set_shared(db, "alice", "hero", True)
     with db.connect() as conn:
         old = dict(conn.execute("SELECT * FROM characters").fetchone())
     changed = load_character("hero", owner)
@@ -100,7 +100,8 @@ def test_revisions_increment_and_reimport_does_not_revive_a_share(tmp_path):
         assert conn.execute("SELECT revision FROM characters").fetchone()[0] == old["revision"] + 1
     delete_character("hero", owner)
     save_character(new_character_id(), _example(), owner)
-    assert shares.resolve(db, token) is None
+    assert shares.load_shared(db, "hero") is None
+    assert shares.shared_character_ids(db, "alice") == frozenset()
     with db.connect() as conn:
         assert conn.execute("SELECT id FROM characters").fetchone()[0] != old["id"]
 
@@ -152,8 +153,8 @@ def test_public_share_uses_database_and_portable_export_omits_hosted_identity(tm
     client.post("/login/session", json={"idToken": "tok-alice"})
     owner = HostedCharacters(app.state.database, "uid-alice")
     slug = list_character_ids(owner)[0]
-    token = shares.mint(app.state.database, "uid-alice", slug)
-    public = TestClient(app).get(f"/share/{token}")
+    shares.set_shared(app.state.database, "uid-alice", slug, True)
+    public = TestClient(app, follow_redirects=False).get(f"/character/{slug}")
     assert public.status_code == 200
     assert "<form" not in public.text
     exported = client.get(f"/character/{slug}/export").json()
@@ -196,29 +197,6 @@ def test_owner_post_rolls_back_writes_when_the_handler_fails(tmp_path):
         client.post(f"/character/{slug}/failing-change", data={"revision": 1, "character_identity": owner.row(slug)["id"]})
     assert load_character(slug, owner).model_dump() == before
     assert owner.revision(slug) == 1
-
-
-def test_share_read_cannot_follow_a_replacement_made_during_resolution(tmp_path, monkeypatch):
-    from tests.test_share_routes import _make
-    from aose.characters.database import HostedCharacters
-    app, client = _make(tmp_path)
-    client.post("/login/session", json={"idToken": "tok-alice"})
-    owner = HostedCharacters(app.state.database, "uid-alice")
-    slug = list_character_ids(owner)[0]
-    token = shares.mint(app.state.database, "uid-alice", slug)
-    original_load = load_character
-
-    def race_after_identity_check(character_id, storage, **kwargs):
-        delete_character(character_id, storage)
-        spec = _example()
-        spec.name = "Private replacement"
-        save_character(new_character_id(), spec, storage)
-        return original_load(character_id, storage, **kwargs)
-
-    # Simulate the gap between resolving the token and loading the character.
-    monkeypatch.setattr("aose.web.share_routes.load_character", race_after_identity_check)
-    response = TestClient(app).get(f"/share/{token}")
-    assert "Private replacement" not in response.text
 
 
 def test_form_revision_matches_the_character_that_was_rendered(tmp_path):

@@ -1,4 +1,4 @@
-"""Transactional storage for all hosted characters and shared capabilities."""
+"""Transactional storage for all hosted characters."""
 from __future__ import annotations
 
 from contextlib import contextmanager
@@ -36,19 +36,62 @@ class _Connection(sqlite3.Connection):
         self.after_commit_callbacks.clear()
 
 
+_CHARACTERS_DDL = """CREATE TABLE IF NOT EXISTS {name} (
+    id TEXT PRIMARY KEY, owner_uid TEXT NOT NULL,
+    spec TEXT NOT NULL, revision INTEGER NOT NULL DEFAULT 1,
+    shared INTEGER NOT NULL DEFAULT 0 CHECK(shared IN (0,1)))"""
+
+
+def _migrate_characters(path: Path) -> None:
+    """Convert a pre-stable-id hosted DB (slug column + ``public_shares``) in place.
+
+    Runs on its own connection before normal initialisation, and only when the
+    old ``slug`` column is present, so it is a no-op on every later open. The
+    table swap needs foreign keys off, and ``PRAGMA foreign_keys`` is ignored
+    inside a transaction, so it is toggled around the transaction.
+    """
+    conn = sqlite3.connect(path, timeout=5, isolation_level=None)
+    try:
+        columns = {row[1] for row in conn.execute("PRAGMA table_info(characters)")}
+        if "slug" not in columns:
+            return
+        conn.execute("PRAGMA foreign_keys = OFF")
+        conn.execute("BEGIN IMMEDIATE")
+        try:
+            has_shares = conn.execute("""SELECT 1 FROM sqlite_master
+                WHERE type = 'table' AND name = 'public_shares'""").fetchone()
+            shared = ("EXISTS(SELECT 1 FROM public_shares p WHERE p.character_id = c.id)"
+                      if has_shares else "0")
+            conn.execute("DROP TABLE IF EXISTS characters_new")
+            conn.execute(_CHARACTERS_DDL.format(name="characters_new"))
+            conn.execute(f"""INSERT INTO characters_new(id, owner_uid, spec, revision, shared)
+                SELECT c.id, c.owner_uid, c.spec, c.revision, {shared} FROM characters c""")
+            conn.execute("DROP TABLE IF EXISTS public_shares")
+            conn.execute("DROP TABLE characters")
+            conn.execute("ALTER TABLE characters_new RENAME TO characters")
+            conn.execute("CREATE INDEX IF NOT EXISTS characters_owner ON characters(owner_uid)")
+            problems = conn.execute("PRAGMA foreign_key_check").fetchall()
+            if problems:
+                raise RuntimeError(f"Character migration would break foreign keys: {problems!r}")
+        except BaseException:
+            conn.execute("ROLLBACK")
+            raise
+        conn.execute("COMMIT")
+        conn.execute("PRAGMA foreign_keys = ON")
+        log.info("Migrated hosted characters table to stable ids at %s", path)
+    finally:
+        conn.close()
+
+
 class Database:
     def __init__(self, path: Path):
         self.path = Path(path)
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self._key = str(self.path.resolve())
+        _migrate_characters(self.path)
         with self.transaction() as conn:
-            conn.execute("""CREATE TABLE IF NOT EXISTS characters (
-                id TEXT PRIMARY KEY, owner_uid TEXT NOT NULL,
-                spec TEXT NOT NULL, revision INTEGER NOT NULL DEFAULT 1)""")
+            conn.execute(_CHARACTERS_DDL.format(name="characters"))
             conn.execute("CREATE INDEX IF NOT EXISTS characters_owner ON characters(owner_uid)")
-            conn.execute("""CREATE TABLE IF NOT EXISTS public_shares (
-                token TEXT PRIMARY KEY, character_id TEXT NOT NULL UNIQUE
-                REFERENCES characters(id) ON DELETE CASCADE)""")
             conn.execute("CREATE TABLE IF NOT EXISTS hosted_users (uid TEXT PRIMARY KEY)")
             conn.execute("""CREATE TABLE IF NOT EXISTS hosted_finalizations (
                 owner_uid TEXT NOT NULL, draft_id TEXT NOT NULL, character_id TEXT NOT NULL,

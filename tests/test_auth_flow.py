@@ -30,7 +30,6 @@ def _make(tmp_path, whitelist=("alice@gmail.com",), tokens=None):
         data_dir=DATA_DIR,
         auth_config=cfg,
         auth_verifier=FakeVerifier(tokens),
-        shares_path=tmp_path / "shares.json",
     )
     return app, TestClient(app)
 

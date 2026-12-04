@@ -43,8 +43,7 @@ def _auth_client(tmp_path):
         emulator_host="localhost:9099", cookie_secure=False,
     )
     tokens = {"tok-alice": VerifiedUser(uid="uid-alice", email="alice@gmail.com", email_verified=True)}
-    app = create_app(data_dir=DATA_DIR, auth_config=cfg, auth_verifier=FakeVerifier(tokens),
-                     shares_path=tmp_path / "shares.json")
+    app = create_app(data_dir=DATA_DIR, auth_config=cfg, auth_verifier=FakeVerifier(tokens))
     return TestClient(app)
 
 

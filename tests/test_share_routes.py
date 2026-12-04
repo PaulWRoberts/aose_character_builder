@@ -12,21 +12,6 @@ PROJECT_ROOT = Path(__file__).parent.parent
 DATA_DIR = PROJECT_ROOT / "data"
 
 
-def test_shares_path_defaults_under_the_state_root(tmp_path, monkeypatch):
-    """The registry must ride AOSE_STATE_DIR like every other mutable path."""
-    monkeypatch.setenv("AOSE_STATE_DIR", str(tmp_path))
-    app = create_app(data_dir=DATA_DIR, auth_config=None, seed_from_examples=False)
-    assert app.state.shares_path == tmp_path / "shares.json"
-
-
-def test_shares_path_can_be_overridden_explicitly(tmp_path):
-    app = create_app(
-        data_dir=DATA_DIR, auth_config=None, seed_from_examples=False,
-        shares_path=tmp_path / "custom-shares.json",
-    )
-    assert app.state.shares_path == tmp_path / "custom-shares.json"
-
-
 def test_print_render_has_no_forms_or_links():
     """Read-only is a property of this template, not of hidden buttons."""
     from aose.data.loader import GameData
@@ -80,7 +65,6 @@ def _make(tmp_path, whitelist=("alice@gmail.com", "bob@example.org")):
         data_dir=DATA_DIR,
         auth_config=cfg,
         auth_verifier=FakeVerifier(tokens),
-        shares_path=tmp_path / "shares.json",
         examples_dir=PROJECT_ROOT / "examples",
     )
     return app, TestClient(app)
@@ -101,188 +85,141 @@ def _owner_form(app, cid, uid="uid-alice", **fields):
     return {"revision": row["revision"], "character_identity": row["id"], **fields}
 
 
-def test_unknown_token_is_404(tmp_path):
-    _, client = _make(tmp_path)
-    assert client.get("/share/not-a-real-token").status_code == 404
 
 
-def test_share_link_needs_no_session(tmp_path):
-    """The whole point: a viewer with the link but no account can read it."""
-    from aose.characters import shares
+def _bob(app):
+    bob = TestClient(app)
+    bob.post("/login/session", json={"idToken": "tok-bob"})
+    return bob
 
-    app, _, cid = _alice_with_a_character(tmp_path)
-    token = shares.mint(app.state.shares_path, "uid-alice", cid)
 
-    anon = TestClient(app)  # no cookies, never signed in
-    resp = anon.get(f"/share/{token}")
+def _share(app, client, cid):
+    resp = client.post(f"/character/{cid}/share/enable", data=_owner_form(app, cid),
+                       follow_redirects=False)
+    assert resp.status_code == 303
+
+
+def _name(app, cid):
+    return load_character(cid, HostedCharacters(app.state.database, "uid-alice")).name
+
+
+def test_owner_sees_editable_sheet(tmp_path):
+    _, client, cid = _alice_with_a_character(tmp_path)
+    resp = client.get(f"/character/{cid}")
     assert resp.status_code == 200
+    assert "Read-only shared view" not in resp.text
+    assert f"/character/{cid}/share/enable" in resp.text
+
+
+def test_anonymous_shared_read_only(tmp_path):
+    app, client, cid = _alice_with_a_character(tmp_path)
+    _share(app, client, cid)
+    resp = TestClient(app, follow_redirects=False).get(f"/character/{cid}", follow_redirects=False)
+    assert resp.status_code == 200
+    assert _name(app, cid) in resp.text
     assert "Read-only shared view" in resp.text
+    assert resp.headers["Cache-Control"] == "private, no-store"
 
 
-def test_shared_page_offers_no_way_to_change_anything(tmp_path):
-    from aose.characters import shares
-
-    app, _, cid = _alice_with_a_character(tmp_path)
-    token = shares.mint(app.state.shares_path, "uid-alice", cid)
-    body = TestClient(app).get(f"/share/{token}").text
-
+def test_shared_view_has_no_forms(tmp_path):
+    app, client, cid = _alice_with_a_character(tmp_path)
+    _share(app, client, cid)
+    resp = TestClient(app, follow_redirects=False).get(f"/character/{cid}")
+    assert resp.status_code == 200
+    body = resp.text
     assert "<form" not in body
     assert "action=" not in body
     assert "href=" not in body
 
 
-def test_revoked_link_stops_working(tmp_path):
+def test_anonymous_unshared_redirects_login(tmp_path):
+    app, _, cid = _alice_with_a_character(tmp_path)
+    anon = TestClient(app, follow_redirects=False)
+    for path in (f"/character/{cid}", "/character/" + "f" * 32):
+        resp = anon.get(path, follow_redirects=False)
+        assert resp.status_code == 303
+        assert resp.headers["location"] == "/login"
+
+
+def test_anonymous_cannot_reach_subpaths_of_a_shared_character(tmp_path):
+    app, client, cid = _alice_with_a_character(tmp_path)
+    _share(app, client, cid)
+    anon = TestClient(app, follow_redirects=False)
+    for path in (f"/character/{cid}/print", f"/character/{cid}/export"):
+        assert anon.get(path, follow_redirects=False).status_code == 303
+    assert anon.post(f"/character/{cid}/xp", data={"amount": "5000"},
+                     follow_redirects=False).status_code == 303
+
+
+def test_signed_in_non_owner(tmp_path):
+    app, client, cid = _alice_with_a_character(tmp_path)
+    bob = _bob(app)
+    gone = bob.get(f"/character/{cid}")
+    assert gone.status_code == 404
+    assert "This link is no longer available" in gone.text
+
+    _share(app, client, cid)
+    shared = bob.get(f"/character/{cid}")
+    assert shared.status_code == 200
+    assert "Read-only shared view" in shared.text
+    assert "<form" not in shared.text
+
+
+def test_non_owner_post_404(tmp_path):
+    app, client, cid = _alice_with_a_character(tmp_path)
+    _share(app, client, cid)
+    owner = HostedCharacters(app.state.database, "uid-alice")
+    before = load_character(cid, owner).model_dump()
+
+    resp = _bob(app).post(f"/character/{cid}/xp", data=_owner_form(app, cid, amount="5000"),
+                          follow_redirects=False)
+
+    assert resp.status_code == 404
+    assert load_character(cid, owner).model_dump() == before
+
+
+def test_bob_cannot_disable_alices_share(tmp_path):
     from aose.characters import shares
 
-    app, _, cid = _alice_with_a_character(tmp_path)
-    token = shares.mint(app.state.shares_path, "uid-alice", cid)
-    assert TestClient(app).get(f"/share/{token}").status_code == 200
-
-    shares.revoke(app.state.shares_path, "uid-alice", cid)
-    assert TestClient(app).get(f"/share/{token}").status_code == 404
+    app, client, cid = _alice_with_a_character(tmp_path)
+    _share(app, client, cid)
+    _bob(app).post(f"/character/{cid}/share/disable", data=_owner_form(app, cid))
+    assert shares.is_shared(app.state.database, "uid-alice", cid)
 
 
-def test_link_to_a_deleted_character_404s_and_self_heals(tmp_path):
-    from aose.characters import shares
+def test_disable_then_enable_same_url(tmp_path):
+    app, client, cid = _alice_with_a_character(tmp_path)
+    anon = TestClient(app, follow_redirects=False)
+    _share(app, client, cid)
+    assert anon.get(f"/character/{cid}").status_code == 200
 
-    app, _, cid = _alice_with_a_character(tmp_path)
-    token = shares.mint(app.state.shares_path, "uid-alice", cid)
-    delete_character(cid, HostedCharacters(app.state.database, "uid-alice"))
+    client.post(f"/character/{cid}/share/disable", data=_owner_form(app, cid))
+    resp = anon.get(f"/character/{cid}", follow_redirects=False)
+    assert resp.status_code == 303 and resp.headers["location"] == "/login"
 
-    assert TestClient(app).get(f"/share/{token}").status_code == 404
-    assert shares.resolve(app.state.shares_path, token) is None
-
-
-def test_registry_uid_traversal_is_rejected(tmp_path):
-    """The registry is a file on disk — treat its contents as untrusted."""
-    import json
-
-    app, _, cid = _alice_with_a_character(tmp_path)
-    (tmp_path / "shares.json").write_text(
-        json.dumps({"shares": {"evil": {"uid": "../../..", "character_id": cid}}}),
-        encoding="utf-8",
-    )
-    assert TestClient(app).get("/share/evil").status_code == 404
+    _share(app, client, cid)
+    assert anon.get(f"/character/{cid}").status_code == 200
 
 
-def test_registry_entry_for_nonexistent_uid_is_404(tmp_path):
-    """A syntactically valid but nonexistent uid should degrade cleanly, not error."""
-    import json
-
-    app, _, cid = _alice_with_a_character(tmp_path)
-    (tmp_path / "shares.json").write_text(
-        json.dumps({"shares": {"evil": {"uid": "uid-ghost", "character_id": cid}}}),
-        encoding="utf-8",
-    )
-    assert TestClient(app).get("/share/evil").status_code == 404
+def test_deleted_shared_character_is_no_longer_readable(tmp_path):
+    app, client, cid = _alice_with_a_character(tmp_path)
+    _share(app, client, cid)
+    client.post(f"/character/{cid}/delete", data=_owner_form(app, cid))
+    assert TestClient(app, follow_redirects=False).get(f"/character/{cid}", follow_redirects=False).status_code == 303
+    assert _bob(app).get(f"/character/{cid}").status_code == 404
 
 
-def test_registry_character_id_traversal_is_rejected(tmp_path):
-    import json
-
-    app, _, _cid = _alice_with_a_character(tmp_path)
-    (tmp_path / "shares.json").write_text(
-        json.dumps({"shares": {"evil": {"uid": "uid-alice", "character_id": "../../settings"}}}),
-        encoding="utf-8",
-    )
-    assert TestClient(app).get("/share/evil").status_code == 404
-
-
-def test_sharing_is_inert_when_auth_is_off(tmp_path):
-    app = create_app(
-        data_dir=DATA_DIR,
-        auth_config=None,
-        characters_dir=tmp_path / "characters",
-        drafts_dir=tmp_path / "drafts",
-        settings_path=tmp_path / "settings.json",
-        shares_path=tmp_path / "shares.json",
-        seed_from_examples=True,
-        examples_dir=PROJECT_ROOT / "examples",
-    )
-    client = TestClient(app)
+def test_share_token_route_gone(tmp_path):
+    app, client, cid = _alice_with_a_character(tmp_path)
+    _share(app, client, cid)
+    assert TestClient(app).get("/share/anything", follow_redirects=False).status_code != 200
     assert client.get("/share/anything").status_code == 404
 
 
 def test_deleting_a_never_shared_character_does_not_error(tmp_path):
     app, client, cid = _alice_with_a_character(tmp_path)
-    assert client.post(f"/character/{cid}/delete", data=_owner_form(app, cid), follow_redirects=False).status_code == 303
-
-
-def test_a_link_holder_cannot_reach_the_owners_character_routes(tmp_path):
-    """Holding a share link grants nothing beyond the shared page itself."""
-    from aose.characters import shares
-
-    app, _, cid = _alice_with_a_character(tmp_path)
-    shares.mint(app.state.shares_path, "uid-alice", cid)
-
-    anon = TestClient(app)
-    assert anon.get(f"/character/{cid}", follow_redirects=False).status_code == 303
-    assert anon.post(f"/character/{cid}/xp", data={"amount": "5000"},
-                     follow_redirects=False).status_code == 303
-
-
-def test_another_signed_in_user_cannot_read_or_write_the_owners_character(tmp_path):
-    """Bob is a legitimate user; cid resolves inside HIS workspace, not Alice's."""
-    from aose.characters import shares
-
-    app, _, cid = _alice_with_a_character(tmp_path)
-    shares.mint(app.state.shares_path, "uid-alice", cid)
-    owner = HostedCharacters(app.state.database, "uid-alice")
-    before = load_character(cid, owner).model_dump()
-
-    bob = TestClient(app)
-    bob.post("/login/session", json={"idToken": "tok-bob"})
-    bob.post(f"/character/{cid}/xp", data=_owner_form(app, cid, amount="5000"))
-
-    assert load_character(cid, owner).model_dump() == before
-
-
-def test_bob_cannot_revoke_alices_share(tmp_path):
-    from aose.characters import shares
-
-    app, _, cid = _alice_with_a_character(tmp_path)
-    token = shares.mint(app.state.shares_path, "uid-alice", cid)
-
-    bob = TestClient(app)
-    bob.post("/login/session", json={"idToken": "tok-bob"})
-    bob.post(f"/character/{cid}/share/disable", data=_owner_form(app, cid))
-
-    assert shares.resolve(app.state.shares_path, token) is not None
-
-
-def test_deleting_a_character_revokes_its_share(tmp_path):
-    from aose.characters import shares
-
-    app, client, cid = _alice_with_a_character(tmp_path)
-    token = shares.mint(app.state.shares_path, "uid-alice", cid)
-
-    client.post(f"/character/{cid}/delete", data=_owner_form(app, cid))
-
-    assert shares.resolve(app.state.shares_path, token) is None
-    assert TestClient(app).get(f"/share/{token}").status_code == 404
-
-
-def test_enable_then_view_then_disable_round_trip(tmp_path):
-    app, client, cid = _alice_with_a_character(tmp_path)
-
-    client.post(f"/character/{cid}/share/enable", data=_owner_form(app, cid))
-    from aose.characters import shares
-    token = shares.token_for(app.state.shares_path, "uid-alice", cid)
-    assert token
-
-    assert TestClient(app).get(f"/share/{token}").status_code == 200
-    client.post(f"/character/{cid}/share/disable", data=_owner_form(app, cid))
-    assert TestClient(app).get(f"/share/{token}").status_code == 404
-
-
-def test_enabling_twice_keeps_the_same_url(tmp_path):
-    from aose.characters import shares
-
-    app, client, cid = _alice_with_a_character(tmp_path)
-    client.post(f"/character/{cid}/share/enable", data=_owner_form(app, cid))
-    first = shares.token_for(app.state.shares_path, "uid-alice", cid)
-    client.post(f"/character/{cid}/share/enable", data=_owner_form(app, cid))
-    assert shares.token_for(app.state.shares_path, "uid-alice", cid) == first
+    assert client.post(f"/character/{cid}/delete", data=_owner_form(app, cid),
+                       follow_redirects=False).status_code == 303
 
 
 def test_enable_on_a_missing_character_is_404(tmp_path):
@@ -297,44 +234,40 @@ def test_sheet_offers_share_when_not_yet_shared(tmp_path):
     assert f"/character/{cid}/share/disable" not in body
 
 
-def test_sheet_shows_the_link_and_stop_control_once_shared(tmp_path):
-    from aose.characters import shares
-
+def test_sheet_shows_the_address_and_stop_control_once_shared(tmp_path):
     app, client, cid = _alice_with_a_character(tmp_path)
-    token = shares.mint(app.state.shares_path, "uid-alice", cid)
-
+    _share(app, client, cid)
     body = client.get(f"/character/{cid}").text
-    assert f"/share/{token}" in body
+    assert f'data-path="/character/{cid}"' in body
     assert f"/character/{cid}/share/disable" in body
     assert f"/character/{cid}/share/enable" not in body
+    assert "/share/" not in body.replace("/share/enable", "").replace("/share/disable", "")
 
 
-def test_sheet_has_no_share_control_when_auth_is_off(tmp_path):
+def test_sharing_is_inert_when_auth_is_off(tmp_path):
     app = create_app(
         data_dir=DATA_DIR,
         auth_config=None,
         characters_dir=tmp_path / "characters",
         drafts_dir=tmp_path / "drafts",
         settings_path=tmp_path / "settings.json",
-        shares_path=tmp_path / "shares.json",
         seed_from_examples=True,
         examples_dir=PROJECT_ROOT / "examples",
     )
     client = TestClient(app)
     cid = sorted(p.stem for p in (tmp_path / "characters").glob("*.json"))[0]
-    body = client.get(f"/character/{cid}").text
-    assert "/share/" not in body
+    assert "/share/" not in client.get(f"/character/{cid}").text
+    assert client.get("/share/anything").status_code == 404
+    assert client.get("/character/" + "f" * 32).status_code == 404
 
 
 def test_index_badges_only_the_shared_character(tmp_path):
-    from aose.characters import shares
+    from aose.characters.storage import new_character_id
 
     app, client, cid = _alice_with_a_character(tmp_path)
-    # examples/ ships a single character, so make a second one to prove the
-    # badge is scoped to the shared character rather than painted on every row.
     chars = HostedCharacters(app.state.database, "uid-alice")
-    save_character("second", load_character(cid, chars), chars)
-    shares.mint(app.state.shares_path, "uid-alice", cid)
+    save_character(new_character_id(), load_character(cid, chars), chars)
+    _share(app, client, cid)
 
     body = client.get("/").text
     assert len(list_character_ids(chars)) == 2
