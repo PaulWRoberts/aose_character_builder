@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Address every character by one permanent random id (owner and public share use the same URL), and show/edit Character name, Player and Campaign on the sheet.
+**Goal:** Address every character by one permanent random id (owner and public share use the same URL), give every hosted user a permanent site-wide username, and show Character name, Player and Campaign on the sheet with the editable ones editable.
 
 **Architecture:** Hosted `characters` drops `slug`; `id` (already a uuid4 hex) is the URL key, and a `shared` flag replaces the `public_shares` token table, migrated in place at startup. Local JSON files are named `<id>.json`. `CharacterSpec` gains free-text `player`/`campaign`; the sheet payload gets an `identity` block that prefers the live campaign values. Renames are small POST routes plus one Svelte `InlineEdit` component.
 
@@ -15,7 +15,7 @@
 - New character ids: `uuid.uuid4().hex`. Storage still accepts any id matching `_CHARACTER_ID_RE` (`^[A-Za-z0-9_-]{1,128}$`) so tests may save fixed ids like `"thorin"`.
 - URLs stay `/character/<id>` (singular).
 - Name limits: every name/free-text field ≤ 80 chars after `strip()`. Character name, campaign name, member name must be non-empty; free-text player/campaign may be empty.
-- Member name uniqueness: within one campaign, compared `strip().casefold()`; error 409 text **"Another member already uses that name."**
+- Usernames (hosted): `^[A-Za-z0-9_-]{3,24}$`, unique case-insensitively site-wide, immutable; errors **"That username is taken."**, **"Your username is already set."**; local-mode player placeholder **"Local player"**.
 - Inline edit is a single-line `<input>` (`size="30"`, `maxlength="80"`), never a textarea; Enter submits, Escape cancels.
 - Unknown / unshared / deleted share target text stays the existing `_GONE_HTML` page (404).
 - Run tests with `.venv\Scripts\python.exe -m pytest tests/ -q` (ignore the trailing `pytest-current` PermissionError). Rebuild front end with `npm --prefix frontend run build`.
@@ -25,8 +25,8 @@
 1. **Signed-in non-owner hits a mutating route on someone else's id** → 404, never a write. (Task 2 test `test_non_owner_post_404`.)
 2. **Anonymous GET of a shared character must never set or read `request.state.characters_dir`** and must render no forms. (Task 2 test `test_shared_view_has_no_forms`.)
 3. **Migration on an old DB with assignments + shares + finalizations** keeps every row, FK-valid, and is a no-op on second open. (Task 2 `test_migrates_old_shape`.)
-4. **Member renames to a name differing only in case/whitespace from another member** → 409; renaming to their *own* current name with different case → allowed. (Task 5.)
-5. **`next` redirect param on campaign renames** only accepts a local `/character/<id>` path; anything else falls back to `/campaigns/<cid>`. (Task 5 `test_rename_next_is_local_only`.)
+4. **Signed-in user with no username** (every existing tester) must be sent to `/welcome` from every page, including SPA/JSON requests and campaign invite links, and still be able to log out. (Task 3 gate tests.)
+5. **`next` redirect param on campaign renames** only accepts a local `/character/<id>` path; anything else falls back to `/campaigns/<cid>`. (Task 6 `test_rename_next_is_local_only`.)
 
 ---
 
@@ -113,73 +113,94 @@
 - [ ] **Step 8:** Add to `docs/DEPLOYMENT.md`: before deploying this version, run `deploy/backup.sh` manually; first start migrates the DB in place; old `/share/<token>` links stop working.
 - [ ] **Step 9: Commit** `feat(share): one address per character; migrate hosted DB in place`.
 
-### Task 3: Player & Campaign on the sheet
+### Task 3: Site-wide usernames (hosted)
+
+**Files:**
+- Create: `aose/web/auth/usernames.py` (storage + validation), `frontend/src/pages/Welcome.svelte` (register in `frontend/src/pages/registry.js`)
+- Modify: `aose/characters/database.py` (`usernames` DDL in `Database.__init__`)
+- Modify: `aose/web/auth/middleware.py` (gate), `aose/web/auth/routes.py` or a new router file registered only when auth is on (`/welcome` GET/POST)
+- Modify: `aose/campaigns/service.py` (`create`, `request_join` drop the `display_name` arg and read the username), `aose/web/campaign_routes.py` (stop reading `display_name` from forms)
+- Modify: `frontend/src/pages/campaigns/Index.svelte:19`, `frontend/src/pages/campaigns/Join.svelte:12` (remove "Your name in this campaign" inputs)
+- Test: new `tests/test_usernames.py`; update `tests/test_campaigns.py`, `tests/test_campaign_routes.py`, `tests/test_campaign_awards.py`, `tests/test_auth_flow.py` and any hosted-app fixture so test users have usernames
+
+**Interfaces:**
+- Produces (`aose.web.auth.usernames`): `USERNAME_RE = re.compile(r"^[A-Za-z0-9_-]{3,24}$")`; `class UsernameError(ValueError)` (message is user-facing); `username_for(database, uid) -> str | None`; `claim_username(database, uid, username) -> str` — strips, validates (`"Usernames are 3–24 letters, numbers, _ or -."`), raises `UsernameError("That username is taken.")` on a case-insensitive clash, `UsernameError("Your username is already set.")` if the uid has one; in the same transaction `UPDATE members SET display_name=?` and `UPDATE join_requests SET display_name=?` for that uid (only if those tables exist).
+- Produces: table `usernames(uid TEXT PRIMARY KEY, username TEXT NOT NULL UNIQUE COLLATE NOCASE)`.
+- Produces: `CampaignService.create(uid, name, ruleset=None)` and `CampaignService.request_join(token, uid)` — both read `username_for(...)` for the member/request `display_name`; `CampaignError(403, "Choose a username first.")` if none.
+- Produces: test helper in `tests/conftest.py` or the hosted fixtures: `give_username(database, uid, username)` (wraps `claim_username`) so existing hosted tests sign in as users that already have usernames.
+
+- [ ] **Step 1: Failing tests** (`tests/test_usernames.py`): `test_claim_and_read`; `test_username_case_insensitive_unique` ("Alice" then "alice" by another uid → "That username is taken."); `test_username_immutable` (second claim → "Your username is already set."); `test_username_format` (`"ab"`, 25 chars, `"a b"`, `"é"` rejected; `"A_b-9"` ok); `test_claim_rewrites_member_names` (member row with old display_name gets the username); `test_gate_redirects_to_welcome` (signed-in user without username: GET `/` → 303 `/welcome`; GET `/character/<id>` → 303 `/welcome`; `/logout` not redirected); `test_welcome_post_sets_and_redirects` (→ 303 `/`, then `/` renders); `test_welcome_when_set_redirects_home`; `test_welcome_taken_shows_error` (form re-rendered with "That username is taken.", status 400); `test_campaign_create_uses_username` (POST `/campaigns` without `display_name` → member display_name equals username); `test_join_uses_username`; `test_no_gate_auth_off`.
+- [ ] **Step 2: Run** — FAIL.
+- [ ] **Step 3: Implement.** Gate in `WorkspaceAuthMiddleware.dispatch` right after the session-uid check: if auth on, path not public, path not `/welcome`, and `username_for(db, uid)` is None → `RedirectResponse("/welcome", 303)`. The anonymous shared-character GET from Task 2 is unaffected (no uid). `Welcome.svelte`: sheaf-styled single form — heading "Choose your username", one-line explanation "This is how you appear to other players. It can't be changed later.", input `name="username"` (`maxlength="24"`, `pattern` matching `USERNAME_RE`), error text, submit "Save username". Render via the existing `page(request, "welcome", {...})` mechanism.
+- [ ] **Step 4: Update existing hosted tests** to give their users usernames via the helper (sign-in flows that expect to land on `/` need one).
+- [ ] **Step 5: Run full suite + build** — PASS.
+- [ ] **Step 6: Commit** `feat(auth): permanent site-wide usernames chosen at first sign-in`.
+
+### Task 4: Player & Campaign on the sheet
 
 **Files:**
 - Modify: `aose/models/character.py` (`CharacterSpec`)
 - Modify: `aose/campaigns/service.py` (new `campaign_identity`)
-- Modify: `aose/web/routes.py` `character_sheet` (payload `identity`, `campaign_csrf`), print route
+- Modify: `aose/web/routes.py` (`sheet_identity`, `character_sheet` payload, print route), `aose/web/share_routes.py` or wherever Task 2 put the shared render
 - Modify: `aose/web/print_render.py`, `aose/web/templates/sheet_print.html` (header line)
 - Modify: `frontend/src/pages/sheet/RecordSheet.svelte` (`.metab` rows)
-- Test: `tests/test_sheaf_sheet.py`, `tests/test_campaign_routes.py`, `tests/test_pdf.py` (print)
+- Test: `tests/test_sheaf_sheet.py`, `tests/test_campaign_routes.py`, `tests/test_share_routes.py`
 
 **Interfaces:**
-- Produces: `CharacterSpec.player: str = ""`, `CharacterSpec.campaign: str = ""` (`Field(max_length=80)`).
-- Produces: `campaign_identity(conn, character_id: str, viewer_uid: str | None) -> dict | None` in `aose/campaigns/service.py` — for an assignment in an **active** campaign returns `{"campaign_id", "campaign", "player", "is_referee"}` (`player` = the character owner's `members.display_name`; `is_referee` = `viewer_uid == referee_uid`), else `None`.
-- Produces: `sheet_identity(request_or_db, character_id, spec, viewer_uid) -> dict` in `aose/web/routes.py`: `campaign_identity(...)` if not None (plus `"assigned": True`), else `{"assigned": False, "campaign_id": None, "campaign": spec.campaign, "player": spec.player, "is_referee": False}`. Auth off → always the free-text form.
-- Produces: page payload `identity` (that dict) and `campaign_csrf` (from `campaign_routes.csrf_token(request)` when hosted, else `None`); `render_print_sheet(..., identity: dict | None = None)`.
+- Consumes: Task 3 `username_for`; Task 2 shared render path.
+- Produces: `CharacterSpec.campaign: str = Field("", max_length=80)`.
+- Produces: `campaign_identity(conn, character_id: str, viewer_uid: str | None) -> dict | None` in `aose/campaigns/service.py` — for an assignment in an **active** campaign returns `{"campaign_id", "campaign", "is_referee"}` (`is_referee = viewer_uid == referee_uid`), else `None`.
+- Produces: `LOCAL_PLAYER = "Local player"` and `sheet_identity(request, character_id: str, spec, owner_uid: str | None) -> dict` in `aose/web/routes.py` → `{"assigned": bool, "player": str, "campaign": str, "campaign_id": str | None, "is_referee": bool}`; `player` = `username_for(db, owner_uid)` when hosted (owner_uid from the characters row, so it is right for anonymous viewers too), else `LOCAL_PLAYER`; campaign fields from `campaign_identity` if not None, else `spec.campaign` / `None` / `False`.
+- Produces: page payload `identity` and `campaign_csrf` (`campaign_routes.csrf_token(request)` when hosted, else `None`); `render_print_sheet(..., identity: dict | None = None)`.
 
-- [ ] **Step 1: Failing tests.** `test_sheet_shows_free_text_player_campaign` (local: spec with `player="Paul"`, `campaign="Barrows"` → SSR HTML contains `Player:` … `Paul` and `Campaign:` … `Barrows`); `test_sheet_shows_empty_rows_when_blank` (both labels present with empty spec fields); `test_assigned_sheet_uses_campaign_values` (hosted campaign character: campaign name and the member's display name shown, free-text `player` on spec not shown); `test_shared_print_shows_identity` (anonymous shared view contains campaign name + member display name); `test_archived_campaign_falls_back_to_free_text`.
+- [ ] **Step 1: Failing tests:** `test_local_sheet_shows_local_player` (SSR contains `Player:` and `Local player`); `test_free_text_campaign_shown` (spec `campaign="Barrows"` → shown); `test_blank_campaign_row_present`; `test_hosted_sheet_shows_username`; `test_assigned_sheet_uses_campaign_name` (campaign name shown, spec.campaign not shown); `test_shared_print_shows_identity` (anonymous shared view contains username + campaign name); `test_archived_campaign_falls_back_to_free_text`.
 - [ ] **Step 2: Run** — FAIL.
-- [ ] **Step 3: Implement.** In `RecordSheet.svelte` `.metab`, before Rules: always render `Player:` and `Campaign:` rows (`.f` / `.k` / `.v` markup as today); assigned Campaign value keeps its `☞` link and the "GM rules & grandfathered choices" line. Print header: a `<p class="subtitle">Player: … · Campaign: …</p>` line, omitted entirely when both are empty.
+- [ ] **Step 3: Implement.** `.metab`: always render `Player:` (plain text) and `Campaign:` rows before Rules (`.f`/`.k`/`.v` markup as today); assigned Campaign keeps `☞` link + "GM rules & grandfathered choices" line. Print header: `<p class="subtitle">Player: … · Campaign: …</p>`, dropping the Campaign part when empty.
 - [ ] **Step 4: Run full suite + build** — PASS.
 - [ ] **Step 5: Commit** `feat(sheet): Player and Campaign in the sheet header`.
 
-### Task 4: Owner renames (character name, free text) + InlineEdit
+### Task 5: Owner edits (character name, free-text campaign) + InlineEdit
 
 **Files:**
 - Create: `frontend/src/components/sheaf/InlineEdit.svelte`
 - Modify: `aose/web/routes.py` (two routes, beside `notes/set`)
-- Modify: `frontend/src/pages/sheet/RecordSheet.svelte` (name `h1`, Player/Campaign rows)
+- Modify: `frontend/src/pages/sheet/RecordSheet.svelte` (name `h1`, Campaign row)
 - Modify: relevant sheaf stylesheet under `aose/web/static/sheaf/` (follow `docs/STYLE-GUIDE.md`)
 - Test: `tests/test_sheaf_sheet.py` (or `tests/test_web.py`)
 
 **Interfaces:**
-- Consumes: Task 3 `identity`.
-- Produces: `POST /character/{character_id}/name` (form `name`) — 400 if empty after strip or > 80; saves; 303 to the sheet. `POST /character/{character_id}/identity` (forms `player`, `campaign`) — ≤ 80 each, empty allowed; 409 "This character is in a campaign; its player and campaign come from there." when `campaign_identity` is not None; 303 to sheet.
-- Produces: `InlineEdit.svelte` props `{ action: string, name: string, value: string, label: string, extra?: Record<string,string> }` — renders the value as a `button.hot` showing `value || '—'` plus a ✎ glyph; click swaps to a `<form method="post" action={action}>` with one `<input name={name} size="30" maxlength="80">`, hidden inputs from `extra`, autofocus + select; Escape restores the button; blur without change restores. Submission goes through the app's normal form interception (no custom fetch).
+- Consumes: Task 4 `identity`, `campaign_identity`.
+- Produces: `POST /character/{character_id}/name` (form `name`) — 400 if empty after strip or > 80; saves; 303 to the sheet. `POST /character/{character_id}/campaign` (form `campaign`) — ≤ 80, empty allowed; 409 "This character is in a campaign; its campaign name comes from there." when `campaign_identity` is not None; 303 to sheet.
+- Produces: `InlineEdit.svelte` props `{ action: string, name: string, value: string, label: string, extra?: Record<string,string> }` — shows `value || '—'` as a `button.hot` with a ✎ glyph; click swaps to `<form method="post" action={action}>` with one `<input name={name} size="30" maxlength="80">` plus hidden inputs from `extra`, autofocus + select; Escape or blur-without-change restores the button. Submits through the app's normal form interception (no custom fetch).
 
-- [ ] **Step 1: Failing tests:** `test_rename_character_keeps_url` (POST name → 303 `Location` is the same `/character/<id>`; sheet shows new name); `test_rename_empty_rejected` (400; name unchanged); `test_rename_too_long_rejected` (81 chars → 400); `test_set_free_text_identity` (POST player/campaign → shown on sheet; empty clears); `test_free_text_rejected_when_assigned` (409).
+- [ ] **Step 1: Failing tests:** `test_rename_character_keeps_url` (303 `Location` is the same `/character/<id>`; sheet shows new name); `test_rename_empty_rejected` (400, unchanged); `test_rename_too_long_rejected` (81 chars → 400); `test_set_free_text_campaign` (shown; empty clears); `test_free_text_campaign_rejected_when_assigned` (409).
 - [ ] **Step 2: Run** — FAIL.
-- [ ] **Step 3: Implement** routes and component; use `InlineEdit` for the character name (wrapping the `h1` text, keeping the drop-cap `<span>` rendering when not editing), and for Player/Campaign when `!identity.assigned`.
+- [ ] **Step 3: Implement** routes + component; `InlineEdit` for the character name (keep the drop-cap rendering when not editing) and for Campaign when `!identity.assigned`. Player is never editable.
 - [ ] **Step 4: Run full suite + build** — PASS.
-- [ ] **Step 5: Commit** `feat(sheet): rename character and edit player/campaign inline`.
+- [ ] **Step 5: Commit** `feat(sheet): rename character and edit campaign inline`.
 
-### Task 5: Campaign renames (referee: campaign; member: own name)
+### Task 6: Referee renames the campaign
 
 **Files:**
-- Modify: `aose/campaigns/service.py` (`rename`, `rename_member`, uniqueness helper, `review_join`)
-- Modify: `aose/web/campaign_routes.py` (two POST routes)
-- Modify: `frontend/src/pages/campaigns/Roster.svelte` (two inline forms)
-- Modify: `frontend/src/pages/sheet/RecordSheet.svelte` (InlineEdit for assigned rows)
+- Modify: `aose/campaigns/service.py` (`rename`), `aose/web/campaign_routes.py` (POST route)
+- Modify: `frontend/src/pages/campaigns/Roster.svelte` (heading InlineEdit for referee), `frontend/src/pages/sheet/RecordSheet.svelte` (Campaign InlineEdit when `identity.is_referee`)
 - Test: `tests/test_campaigns.py`, `tests/test_campaign_routes.py`
 
 **Interfaces:**
-- Consumes: Task 3 `identity`, `campaign_csrf`; Task 4 `InlineEdit` (`extra` carries `csrf` and `next`).
-- Produces: `CampaignService.rename(campaign_id, uid, name) -> dict` (referee only, `require_active`, `_text(name,'Campaign name',80)`, `_bump`); `CampaignService.rename_member(campaign_id, uid, display_name) -> dict` (member only, `require_active`, `_text(...,'Display name',80)`, uniqueness vs. *other* members, `_bump`); private `_name_taken(conn, campaign_id, display_name, except_uid=None) -> bool` (casefold compare). `review_join(approve=True)` raises `CampaignError(409, "A member already uses that name.")` when `_name_taken`, leaving the request pending.
-- Produces: `POST /campaigns/{campaign_id}/name` (form `name`, `next`) and `POST /campaigns/{campaign_id}/members/me/name` (form `display_name`, `next`); both CSRF-checked by `CampaignRoute`; redirect to `next` iff it matches `^/character/[A-Za-z0-9_-]{1,128}$`, else `/campaigns/{campaign_id}`.
+- Consumes: Task 4 `identity`, `campaign_csrf`; Task 5 `InlineEdit` (`extra` carries `csrf`, `next`).
+- Produces: `CampaignService.rename(campaign_id, uid, name) -> dict` (referee only, `require_active`, `_text(name, 'Campaign name', 80)`, `_bump`); `POST /campaigns/{campaign_id}/name` (form `name`, `next`, CSRF via `CampaignRoute`) redirecting to `next` iff it matches `^/character/[A-Za-z0-9_-]{1,128}$`, else `/campaigns/{campaign_id}`.
 
-- [ ] **Step 1: Failing tests:** `test_referee_renames_campaign`; `test_member_cannot_rename_campaign` (403); `test_member_renames_self`; `test_member_name_unique_casefold` (" alice " vs "Alice" → 409 with exact text); `test_member_may_recase_own_name` ("alice" → "Alice" OK); `test_approve_join_with_taken_name_409_pending`; `test_rename_archived_campaign_409`; `test_rename_next_is_local_only` (`next=https://evil.example` → redirect to `/campaigns/<cid>`; `next=/character/<id>` honoured); `test_sheet_rename_round_trip` (POST from sheet with `next` → the sheet shows the new campaign/player name).
+- [ ] **Step 1: Failing tests:** `test_referee_renames_campaign`; `test_member_cannot_rename_campaign` (403); `test_rename_archived_campaign_409`; `test_rename_empty_400`; `test_rename_next_is_local_only` (`next=https://evil.example` → `/campaigns/<cid>`; `next=/character/<id>` honoured); `test_sheet_rename_round_trip` (from the sheet with `next` → sheet shows the new campaign name).
 - [ ] **Step 2: Run** — FAIL.
-- [ ] **Step 3: Implement** service + routes. Roster: referee sees an `InlineEdit` on the campaign heading; each member sees an `InlineEdit` on their own row in Members. Sheet: when `identity.assigned`, Player is an `InlineEdit` (→ `/campaigns/{id}/members/me/name`) — only if the viewer owns the character, which is always true on the editable sheet; Campaign is an `InlineEdit` only when `identity.is_referee`, otherwise plain text with the `☞` link.
+- [ ] **Step 3: Implement** service, route, roster heading edit, sheet Campaign edit for the referee (others see plain text + `☞`).
 - [ ] **Step 4: Run full suite + build** — PASS.
-- [ ] **Step 5: Commit** `feat(campaigns): rename campaign and member names, unique per campaign`.
+- [ ] **Step 5: Commit** `feat(campaigns): referee renames the campaign`.
 
-### Task 6: Verify in the browser, docs
+### Task 7: Verify in the browser, docs
 
 **Files:**
-- Modify: `docs/CHANGELOG.md` (top row), `docs/ARCHITECTURE.md` (persistence/sharing + campaigns sections, in place), `AGENTS.md` (Storage shapes: hosted characters line — UUID id is the URL, no slug, `shared` flag; and the "No migrations" convention: hosted SQLite holds tester data, schema changes need an idempotent startup migration)
+- Modify: `docs/CHANGELOG.md` (top row), `docs/ARCHITECTURE.md` (persistence/sharing, auth/usernames, campaigns — in place), `AGENTS.md` (Storage shapes: hosted characters line — UUID id is the URL, no slug, `shared` flag, `usernames` table; first-login username step; the "No migrations" convention: hosted SQLite holds tester data, schema changes need an idempotent startup migration)
 
-- [ ] **Step 1:** Start the app locally (`.venv\Scripts\python.exe -m uvicorn aose.web.app:app --reload` via a `.claude/launch.json` preview config). Check: sheet header shows Player/Campaign; click-to-edit name/player/campaign works and the URL is unchanged after renaming; new character URL is 32-hex. Screenshot the header.
+- [ ] **Step 1:** Start the app locally via a `.claude/launch.json` preview config. Check: header shows `Player: Local player` and Campaign; click-to-edit name/campaign works and the URL is unchanged after renaming; new character URL is 32-hex. Screenshot the header.
 - [ ] **Step 2:** Update docs as listed.
-- [ ] **Step 3:** Full suite PASS; commit `docs: stable ids and sheet identity`.
+- [ ] **Step 3:** Full suite PASS; commit `docs: stable ids, usernames and sheet identity`.
