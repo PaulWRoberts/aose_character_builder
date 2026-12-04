@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<!-- MOCKUP 2026-12-04: Rules of the Table, leaf II "The Library" (settings redesign).
+     Static, not wired to the app. It loads the real sheaf stylesheets from the checkout, so open it
+     from the repo (file://) or any static server rooted at the repo. The page frame (plaque, torn
+     parchment) is copied from the live /settings render; everything inside <main> is the proposal.
+     The BOOKS array at the bottom is shaped like the proposed data/sources.yaml metadata. -->
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mockup · The Library — Rules of the Table</title>
+<link rel="stylesheet" href="../../../aose/web/static/sheaf/components.css">
+<link rel="stylesheet" href="../../../aose/web/static/sheaf/tokens.css">
+<link rel="stylesheet" href="../../../aose/web/static/sheaf/chrome.css">
+<link rel="stylesheet" href="../../../aose/web/static/sheaf/parts.css">
+<link rel="stylesheet" href="../../../aose/web/static/sheaf/pages.css">
+<style>
+/* ── mockup plumbing: re-point the sheaf's absolute /static/ assets so this opens from the checkout ── */
+@font-face{font-family:'Uncial Antiqua';font-weight:400;src:url('../../../aose/web/static/fonts/uncial-antiqua-400.woff2') format('woff2')}
+@font-face{font-family:'IM Fell English';font-style:normal;font-weight:400;src:url('../../../aose/web/static/fonts/im-fell-english-400.woff2') format('woff2')}
+@font-face{font-family:'IM Fell English';font-style:italic;font-weight:400;src:url('../../../aose/web/static/fonts/im-fell-english-400italic.woff2') format('woff2')}
+@font-face{font-family:'IM Fell English SC';font-weight:400;src:url('../../../aose/web/static/fonts/im-fell-english-sc-400.woff2') format('woff2')}
+@font-face{font-family:'Alegreya';font-weight:400 900;src:url('../../../aose/web/static/fonts/alegreya-variable.woff2') format('woff2')}
+@font-face{font-family:'Alegreya Sans SC';font-weight:500;src:url('../../../aose/web/static/fonts/alegreya-sans-sc-500.woff2') format('woff2')}
+@font-face{font-family:'Alegreya Sans SC';font-weight:700;src:url('../../../aose/web/static/fonts/alegreya-sans-sc-700.woff2') format('woff2')}
+@font-face{font-family:'Alegreya Sans SC';font-weight:800;src:url('../../../aose/web/static/fonts/alegreya-sans-sc-800.woff2') format('woff2')}
+@font-face{font-family:'IM Fell English';font-style:normal;font-weight:400;src:url('../../../aose/web/static/fonts/alegreya-variable.woff2') format('woff2');unicode-range:U+0030-0039,U+2032,U+2212}
+@font-face{font-family:'IM Fell English';font-style:italic;font-weight:400;src:url('../../../aose/web/static/fonts/alegreya-variable.woff2') format('woff2');unicode-range:U+0030-0039,U+2032,U+2212}
+@font-face{font-family:'IM Fell English SC';font-weight:400;src:url('../../../aose/web/static/fonts/alegreya-variable.woff2') format('woff2');unicode-range:U+0030-0039,U+2032,U+2212}
+body{background:
+    radial-gradient(ellipse 1100px 800px at 50% 30%,rgba(255,170,70,.18),transparent 65%),
+    radial-gradient(ellipse at 50% 50%,transparent 45%,rgba(0,0,0,.6) 100%),
+    linear-gradient(rgba(28,14,6,.45),rgba(28,14,6,.6)),
+    url('../../../aose/web/static/img/desk-wood.jpg') 0 0/820px repeat,#2b170b;background-attachment:fixed}
+.ribbon{border-image:url('../../../aose/web/static/img/banderole.svg') 0 64 fill / 0 46px stretch}
+
+/* ── proposed tokens (would join tokens.css; bindings are gradients, like gems and seals) ── */
+:root{
+  --gilt:#e3c47e;                 /* tooled gold on leather */
+  --leather-core:#5e1a10;         /* oxblood: core rulebooks */
+  --leather-supp:#251912;         /* black calf: supplements */
+  --cloth:#7a5c35;                /* buckram: a bound volume of zine issues */
+}
+
+/* ── Rules of the Table: shared furniture ── */
+.rules-page{max-width:980px}
+.rules-summary{font-family:var(--sc);font-size:15px;color:var(--ink-2);margin:-6px 0 12px}
+.rules-summary b{font-weight:400;color:var(--rubric-dk)}
+.rules-tabs{margin-bottom:10px}
+.rules-tabs .tabface b,.rules-tabs a b{font-family:var(--cap);font-weight:800;font-size:11px;color:var(--rubric-dk)}
+
+/* ── the Library: a stack of books lying on the leaf ── */
+.library .hint{margin:4px 0 2px;max-width:62ch;font-size:16px}
+.stack{list-style:none;margin:16px 0 0;padding:0;display:flex;flex-direction:column;gap:4px}
+.book{position:relative;display:grid;grid-template-columns:minmax(0,560px) auto;align-items:center;transition:translate .18s,opacity .18s}
+.stack > .book:nth-child(4n+1){translate:4px 0} .stack > .book:nth-child(4n+2){translate:-3px 0}
+.stack > .book:nth-child(4n+3){translate:9px 0} .stack > .book:nth-child(4n){translate:0 0}
+
+/* the spine: one label for the whole-book checkbox. Height follows the bookmarks it carries. */
+.spine{position:relative;z-index:2;display:flex;align-items:center;gap:13px;min-height:var(--h,56px);padding:7px 22px 7px 18px;
+  border-radius:5px 10px 10px 5px / 16px 20px 20px 16px;color:var(--gilt);cursor:pointer;
+  background:
+    linear-gradient(90deg,transparent 7px,rgba(0,0,0,.42) 7px 9px,rgba(255,220,160,.22) 9px 11px,transparent 11px),
+    linear-gradient(270deg,transparent 7px,rgba(0,0,0,.42) 7px 9px,rgba(255,220,160,.22) 9px 11px,transparent 11px),
+    linear-gradient(180deg,rgba(255,225,175,.26),transparent 28%,transparent 62%,rgba(0,0,0,.42)),
+    var(--binding,var(--leather-core));
+  box-shadow:0 3px 4px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,230,180,.2)}
+.spine::before{content:"";position:absolute;inset:5px 14px;border-top:1px solid rgba(227,196,126,.55);border-bottom:1px solid rgba(227,196,126,.55);pointer-events:none}
+.book.supplement .spine{--binding:var(--leather-supp)}
+.spine .ttl{display:flex;flex-direction:column;line-height:1.08;min-width:0}
+.spine .line{font-family:var(--cap);font-weight:700;font-size:10.5px;letter-spacing:.14em;opacity:.78}
+.spine .name{font-family:var(--sc);font-size:21px;text-shadow:0 1px 0 rgba(0,0,0,.55)}
+.spine .ctt{font-style:italic;font-size:13.5px;opacity:.82;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.spine .kind{margin-left:auto;font-family:var(--cap);font-weight:700;font-size:10.5px;letter-spacing:.14em;opacity:.72;white-space:nowrap}
+.spine .seal{width:24px;height:24px;margin-left:auto}
+.spine .kind + .seal{margin-left:0}
+.leafpage .spine input[type=checkbox]{margin:0;border-color:var(--gilt);background:rgba(0,0,0,.25)}
+.leafpage .spine input[type=checkbox]::before{color:var(--gilt)}
+.leafpage .spine input[type=checkbox]:indeterminate::before{content:"–";transform:scale(1)}
+.spine:has(input:focus-visible){outline:2px solid #f6c56a;outline-offset:2px}
+.book.locked .spine{cursor:default}
+
+/* bookmarks: silk ribbons out of the book's head. Each is a real content checkbox. */
+.marks{position:relative;z-index:1;display:flex;flex-direction:column;gap:3px;margin-left:-16px;padding:2px 0}
+.mark{position:relative;display:flex;align-items:center;gap:9px;height:23px;padding:0 24px 0 26px;width:max-content;cursor:pointer;
+  clip-path:polygon(0 0,100% 0,calc(100% - 10px) 50%,100% 100%,0 100%);transform-origin:0 50%;
+  background:linear-gradient(180deg,#c8301f,var(--rubric) 45%,var(--rubric-dk));color:var(--paper-hi);
+  font-family:var(--sc);font-size:15px;line-height:1;transition:translate .15s,background .15s,color .15s}
+.mark:nth-child(1){rotate:-1.6deg} .mark:nth-child(2){rotate:.4deg} .mark:nth-child(3){rotate:1.8deg}
+.leafpage .mark input[type=checkbox],.leafpage .mark input[type=checkbox]:disabled{position:absolute;opacity:0;width:1px;height:1px;margin:0}
+.mark .n{font-family:var(--num);font-size:12.5px;font-weight:700;opacity:.78}
+.mark:hover{translate:4px 0}
+.mark:has(input:focus-visible){outline:2px solid #f6c56a;outline-offset:-2px}
+.mark:has(input:not(:checked)){background:linear-gradient(180deg,var(--paper-hi),var(--paper-lo));color:var(--mute);translate:-12px 0}
+.mark:has(input:not(:checked)) .lbl{text-decoration:line-through;text-decoration-color:rgba(94,68,40,.6)}
+.mark:has(input:disabled){cursor:default}
+.mark:has(input:disabled):hover{translate:0 0}
+
+/* a book with every bookmark out is shelved: pulled from the stack and faded */
+.book.off{opacity:.62} .stack > .book.off{translate:30px 0}
+.book.off .spine{filter:saturate(.3) brightness(1.08)}
+.book .shelved{display:none;font-family:var(--sc);font-size:14px;color:var(--mute);font-style:normal;margin-left:14px}
+.book.off .shelved{display:inline}
+.book.off .marks{display:none}
+
+/* the bound volume: buckram cloth with a pasted paper label; it opens to its issues */
+.book.volume .spine{--binding:var(--cloth);color:var(--ink);
+  background:
+    repeating-linear-gradient(45deg,rgba(255,240,210,.06) 0 1px,transparent 1px 3px),
+    repeating-linear-gradient(-45deg,rgba(0,0,0,.07) 0 1px,transparent 1px 3px),
+    linear-gradient(180deg,rgba(255,225,175,.22),transparent 30%,transparent 62%,rgba(0,0,0,.38)),
+    var(--cloth)}
+.book.volume .spine::before{display:none}
+.book.volume .label{background:linear-gradient(var(--paper-hi),var(--paper));border:1px solid var(--ink-2);padding:3px 14px 4px;rotate:-.5deg;
+  box-shadow:0 1px 2px rgba(0,0,0,.45);display:flex;flex-direction:column;line-height:1.1}
+.book.volume .label .line{opacity:1;color:var(--mute);letter-spacing:.1em}
+.book.volume .label .name{text-shadow:none;color:var(--ink);font-size:20px}
+.leafpage .book.volume .spine input[type=checkbox]{border-color:var(--paper-hi);background:rgba(0,0,0,.18)}
+.leafpage .book.volume .spine input[type=checkbox]::before{color:var(--paper-hi)}
+.vol-tools{display:flex;flex-direction:column;align-items:flex-start;gap:2px;margin-left:18px}
+.vol-tools .tally{font-family:var(--sc);font-size:15px;color:var(--ink-2)}
+.vol-tools .tally .num{color:var(--rubric-dk)}
+.vol-tools .mini .arr{display:inline-block;transition:rotate .15s}
+.book.volume.open .vol-tools .mini .arr{rotate:90deg}
+
+/* the opened volume: issues as stapled wrappers, laid in a sunk gutter under the binding */
+.issues{grid-column:1/-1;display:none;list-style:none;margin:4px 0 10px 26px;padding:10px 0 8px 16px;border-left:3px double var(--ink-2);
+  background:linear-gradient(90deg,rgba(90,60,20,.12),transparent 70%)}
+.book.volume.open .issues{display:flex;flex-direction:column;gap:4px}
+.book.issue{grid-template-columns:minmax(0,520px) auto}
+.book.issue .spine{--h:38px;padding:4px 18px 4px 34px;color:var(--ink);border-radius:2px 4px 4px 2px;
+  background:
+    linear-gradient(90deg,transparent 12px,#6b6258 12px 14px,transparent 14px),
+    linear-gradient(180deg,transparent 30%,rgba(255,255,255,.35) 30% 34%,transparent 34% 66%,rgba(255,255,255,.35) 66% 70%,transparent 70%) 12px 0/2px 100% no-repeat,
+    linear-gradient(180deg,rgba(255,250,230,.55),transparent 35%,transparent 70%,rgba(90,60,20,.28)),
+    var(--paper-lo);
+  box-shadow:0 2px 3px rgba(0,0,0,.35)}
+.book.issue .spine::before{display:none}
+.book.issue .spine .name{font-size:17px;text-shadow:none;white-space:nowrap}
+.book.issue .spine .ttl{flex-direction:row;align-items:baseline;gap:12px}
+.book.issue .spine .ctt{opacity:1;color:var(--ink-2)}
+.leafpage .book.issue .spine input[type=checkbox]{border-color:var(--ink);background:rgba(255,250,230,.45)}
+.leafpage .book.issue .spine input[type=checkbox]::before{color:var(--rubric)}
+.book.issue .mark{height:21px;font-size:14px}
+.issues .book.issue.off{translate:18px 0}
+
+/* the save slip: appears only while the form differs from what's saved */
+.save-slip{position:sticky;bottom:16px;z-index:5;display:flex;align-items:center;gap:20px;width:max-content;margin:26px 0 0 auto;
+  padding:10px 18px 10px 20px;background:linear-gradient(var(--paper-hi),var(--paper));border:1.5px solid var(--ink);
+  box-shadow:0 7px 12px rgba(0,0,0,.4);rotate:-.6deg}
+.save-slip[hidden]{display:none}
+.save-slip .what{font-style:italic;white-space:nowrap}
+.save-slip .what .num{font-style:normal;font-weight:800;color:var(--rubric-dk)}
+
+/* mockup notes, on a slip on the desk below the leaf */
+.mock-notes{max-width:980px;margin:26px auto 0;padding:0 8px}
+.mock-notes .slip{display:block;padding:18px 24px}
+.mock-notes h2{font-family:var(--unc);font-weight:400;font-size:22px;margin:0 0 6px}
+.mock-notes pre{font-size:13px;line-height:1.35;background:rgba(255,250,230,.5);border:1px solid var(--hair);padding:10px 12px;overflow-x:auto}
+.mock-notes li{margin:2px 0}
+
+@media (max-width:900px){
+  .book,.book.issue{grid-template-columns:minmax(0,1fr)}
+  .stack > .book:nth-child(n){translate:0 0} .stack > .book.off:nth-child(n){translate:0 0}
+  .marks{flex-direction:row;flex-wrap:wrap;gap:4px 2px;margin:-3px 0 0 14px}
+  .mark:nth-child(n){rotate:0deg}
+  .spine .ctt{white-space:normal}
+  .book.issue .spine .ttl{flex-direction:column;gap:0}
+  .vol-tools{flex-direction:row;align-items:center;gap:14px;margin:6px 0 0 14px}
+  .issues{margin-left:8px;padding-left:10px}
+  .save-slip{width:auto;margin-right:0;flex-wrap:wrap;gap:8px 18px;justify-content:flex-end}
+  .save-slip .what{flex-basis:100%}
+  .leafpage .library .rib-row{flex-wrap:wrap}
+  .leafpage .library .rib-row .tools{margin-left:0}
+  .spine .kind{display:none}
+  .spine .seal{margin-left:auto}
+}
+</style>
+</head>
+<body>
+<div id="app"><div class="glow" aria-hidden="true"></div> <header class="plaque"><a class="brass" href="/">AOSE Character Builder</a> <nav><a href="/">Characters</a> <!----> <a href="/settings" class="on">Settings</a> <!----><!----> <button type="button" class="dice-toggle sound" title="Dice: rolling with sound (click to mute)" aria-label="Dice: rolling with sound (click to mute)"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="4.5" class="body"></rect><circle cx="8.3" cy="8.3" r="1.6"></circle><circle cx="15.7" cy="8.3" r="1.6"></circle><circle cx="12" cy="12" r="1.6"></circle><circle cx="8.3" cy="15.7" r="1.6"></circle><circle cx="15.7" cy="15.7" r="1.6"></circle><!----></svg> <!----></button><!----> <details class="menu"><summary aria-label="Menu"><span class="burger" aria-hidden="true"></span></summary> <div class="menu-list parch"><a href="/">Characters</a> <!----> <a href="/settings" class="on">Settings</a> <!----><!----></div></details></nav></header> <div class="page-lay"><div class="page-paper lay" aria-hidden="true"><div class="parch" style="clip-path: polygon(0% 6.6px, 1.11% 6.8px, 2.22% 7.7px, 3.33% 4.7px, 4.44% 5.7px, 5.56% 5px, 6.67% 5.9px, 7.78% 3.3px, 8.89% 2.6px, 10% 4.3px, 11.11% 8px, 12.22% 4.4px, 13.33% 1.3px, 14.44% 5.3px, 15.56% 6.3px, 16.67% 4.4px, 17.78% 3.8px, 18.89% 5.9px, 20% 3.9px, 21.11% 6.6px, 22.22% 1.1px, 23.33% 7.4px, 24.44% 5.3px, 25.56% 3.6px, 26.67% 2.8px, 27.78% 2.4px, 28.89% 5.5px, 30% 11px, 31.11% 2.5px, 32.22% 2.8px, 33.33% 3.5px, 34.44% 3px, 35.56% 5.9px, 36.67% 4.6px, 37.78% 5.4px, 38.89% 7.2px, 40% 3.9px, 41.11% 1.7px, 42.22% 1.5px, 43.33% 6.1px, 44.44% 1.1px, 45.56% 8.2px, 46.67% 7.8px, 47.78% 7px, 48.89% 5.9px, 50% 7.5px, 51.11% 5.1px, 52.22% 3.8px, 53.33% 7.3px, 54.44% 3.7px, 55.56% 3.8px, 56.67% 2.9px, 57.78% 1.8px, 58.89% 7.9px, 60% 2.2px, 61.11% 7.6px, 62.22% 6.7px, 63.33% 5.2px, 64.44% 2.2px, 65.56% 3.6px, 66.67% 4.1px, 67.78% 4.8px, 68.89% 6px, 70% 2.4px, 71.11% 7.4px, 72.22% 6.4px, 73.33% 7.6px, 74.44% 4.8px, 75.56% 11.8px, 76.67% 1.1px, 77.78% 3.3px, 78.89% 1.5px, 80% 5.4px, 81.11% 2.9px, 82.22% 4.4px, 83.33% 1.7px, 84.44% 6.4px, 85.56% 5.5px, 86.67% 6.1px, 87.78% 6.1px, 88.89% 5.4px, 90% 5.9px, 91.11% 3.9px, 92.22% 18.1px, 93.33% 6.8px, 94.44% 7.8px, 95.56% 2.9px, 96.67% 5.9px, 97.78% 6px, 98.89% 1.2px, 100% 3.3px, calc(100% - 7.7px) 0%, calc(100% - 5.9px) 1.11%, calc(100% - 1.2px) 2.22%, calc(100% - 2.1px) 3.33%, calc(100% - 7px) 4.44%, calc(100% - 2.1px) 5.56%, calc(100% - 7.5px) 6.67%, calc(100% - 5.7px) 7.78%, calc(100% - 1.2px) 8.89%, calc(100% - 3.2px) 10%, calc(100% - 1.6px) 11.11%, calc(100% - 2.3px) 12.22%, calc(100% - 2.6px) 13.33%, calc(100% - 4.3px) 14.44%, calc(100% - 3.8px) 15.56%, calc(100% - 7.2px) 16.67%, calc(100% - 4.4px) 17.78%, calc(100% - 7.3px) 18.89%, calc(100% - 2.3px) 20%, calc(100% - 5.2px) 21.11%, calc(100% - 5.2px) 22.22%, calc(100% - 6.1px) 23.33%, calc(100% - 3.8px) 24.44%, calc(100% - 2.4px) 25.56%, calc(100% - 4.4px) 26.67%, calc(100% - 14.7px) 27.78%, calc(100% - 5.7px) 28.89%, calc(100% - 7.2px) 30%, calc(100% - 2px) 31.11%, calc(100% - 2.2px) 32.22%, calc(100% - 4.7px) 33.33%, calc(100% - 6.3px) 34.44%, calc(100% - 3.3px) 35.56%, calc(100% - 2.1px) 36.67%, calc(100% - 5.6px) 37.78%, calc(100% - 6.9px) 38.89%, calc(100% - 5.8px) 40%, calc(100% - 4.4px) 41.11%, calc(100% - 7.7px) 42.22%, calc(100% - 3.6px) 43.33%, calc(100% - 4.1px) 44.44%, calc(100% - 5px) 45.56%, calc(100% - 5.6px) 46.67%, calc(100% - 5.5px) 47.78%, calc(100% - 6.1px) 48.89%, calc(100% - 4.9px) 50%, calc(100% - 3.5px) 51.11%, calc(100% - 1.2px) 52.22%, calc(100% - 7.1px) 53.33%, calc(100% - 4.8px) 54.44%, calc(100% - 4.3px) 55.56%, calc(100% - 4.5px) 56.67%, calc(100% - 5.4px) 57.78%, calc(100% - 5.1px) 58.89%, calc(100% - 5px) 60%, calc(100% - 5.6px) 61.11%, calc(100% - 2.6px) 62.22%, calc(100% - 2.8px) 63.33%, calc(100% - 4.3px) 64.44%, calc(100% - 4.3px) 65.56%, calc(100% - 5.4px) 66.67%, calc(100% - 1.9px) 67.78%, calc(100% - 3.2px) 68.89%, calc(100% - 2.8px) 70%, calc(100% - 3.6px) 71.11%, calc(100% - 7px) 72.22%, calc(100% - 6.8px) 73.33%, calc(100% - 5.1px) 74.44%, calc(100% - 1.5px) 75.56%, calc(100% - 7.1px) 76.67%, calc(100% - 1.9px) 77.78%, calc(100% - 7.4px) 78.89%, calc(100% - 6.9px) 80%, calc(100% - 4px) 81.11%, calc(100% - 13.3px) 82.22%, calc(100% - 4.9px) 83.33%, calc(100% - 1.6px) 84.44%, calc(100% - 2.9px) 85.56%, calc(100% - 8px) 86.67%, calc(100% - 4.9px) 87.78%, calc(100% - 6.3px) 88.89%, calc(100% - 5.4px) 90%, calc(100% - 3.9px) 91.11%, calc(100% - 2.4px) 92.22%, calc(100% - 2.2px) 93.33%, calc(100% - 6px) 94.44%, calc(100% - 6.4px) 95.56%, calc(100% - 3.2px) 96.67%, calc(100% - 3.1px) 97.78%, calc(100% - 7.3px) 98.89%, calc(100% - 1.9px) 100%, 100% calc(100% - 4.7px), 98.89% calc(100% - 2.3px), 97.78% calc(100% - 3.3px), 96.67% calc(100% - 6.7px), 95.56% calc(100% - 4.2px), 94.44% calc(100% - 4.8px), 93.33% calc(100% - 3.2px), 92.22% calc(100% - 6.4px), 91.11% calc(100% - 3.3px), 90% calc(100% - 1px), 88.89% calc(100% - 7.6px), 87.78% calc(100% - 4.2px), 86.67% calc(100% - 7.4px), 85.56% calc(100% - 6.1px), 84.44% calc(100% - 7.5px), 83.33% calc(100% - 3.1px), 82.22% calc(100% - 4.7px), 81.11% calc(100% - 2.3px), 80% calc(100% - 18.2px), 78.89% calc(100% - 5.7px), 77.78% calc(100% - 4px), 76.67% calc(100% - 7.3px), 75.56% calc(100% - 1.8px), 74.44% calc(100% - 1.6px), 73.33% calc(100% - 3px), 72.22% calc(100% - 1.4px), 71.11% calc(100% - 7.1px), 70% calc(100% - 6px), 68.89% calc(100% - 3.4px), 67.78% calc(100% - 1.6px), 66.67% calc(100% - 4px), 65.56% calc(100% - 7.3px), 64.44% calc(100% - 1.9px), 63.33% calc(100% - 4.9px), 62.22% calc(100% - 4.2px), 61.11% calc(100% - 2.8px), 60% calc(100% - 7.6px), 58.89% calc(100% - 6px), 57.78% calc(100% - 4.9px), 56.67% calc(100% - 3.7px), 55.56% calc(100% - 3.5px), 54.44% calc(100% - 3.3px), 53.33% calc(100% - 3.8px), 52.22% calc(100% - 3.5px), 51.11% calc(100% - 3px), 50% calc(100% - 7.3px), 48.89% calc(100% - 9.4px), 47.78% calc(100% - 3.9px), 46.67% calc(100% - 4.4px), 45.56% calc(100% - 2.7px), 44.44% calc(100% - 2.6px), 43.33% calc(100% - 3.8px), 42.22% calc(100% - 2.6px), 41.11% calc(100% - 1.9px), 40% calc(100% - 7.8px), 38.89% calc(100% - 7.6px), 37.78% calc(100% - 6.7px), 36.67% calc(100% - 2.5px), 35.56% calc(100% - 1.6px), 34.44% calc(100% - 2.5px), 33.33% calc(100% - 3.6px), 32.22% calc(100% - 3.8px), 31.11% calc(100% - 6.3px), 30% calc(100% - 3.4px), 28.89% calc(100% - 5.3px), 27.78% calc(100% - 4.6px), 26.67% calc(100% - 6.3px), 25.56% calc(100% - 5.6px), 24.44% calc(100% - 7.4px), 23.33% calc(100% - 5.3px), 22.22% calc(100% - 6.9px), 21.11% calc(100% - 7.6px), 20% calc(100% - 4.3px), 18.89% calc(100% - 7.2px), 17.78% calc(100% - 5.1px), 16.67% calc(100% - 3.8px), 15.56% calc(100% - 1.3px), 14.44% calc(100% - 4.8px), 13.33% calc(100% - 1.1px), 12.22% calc(100% - 5px), 11.11% calc(100% - 3.9px), 10% calc(100% - 3.5px), 8.89% calc(100% - 4.3px), 7.78% calc(100% - 4.4px), 6.67% calc(100% - 7.1px), 5.56% calc(100% - 1.3px), 4.44% calc(100% - 1.7px), 3.33% calc(100% - 4.6px), 2.22% calc(100% - 2.2px), 1.11% calc(100% - 5.1px), 0% calc(100% - 6px), 6.4px 100%, 5.9px 98.89%, 1.5px 97.78%, 3.4px 96.67%, 13.8px 95.56%, 3.5px 94.44%, 2.9px 93.33%, 3.6px 92.22%, 1.8px 91.11%, 5.9px 90%, 5.6px 88.89%, 6.7px 87.78%, 2.5px 86.67%, 3.1px 85.56%, 6px 84.44%, 7.4px 83.33%, 7.3px 82.22%, 13.6px 81.11%, 4.6px 80%, 4.4px 78.89%, 3.2px 77.78%, 6.1px 76.67%, 3.6px 75.56%, 2.6px 74.44%, 4.7px 73.33%, 4px 72.22%, 5.3px 71.11%, 3.7px 70%, 3.5px 68.89%, 6.2px 67.78%, 2.9px 66.67%, 3.4px 65.56%, 1.2px 64.44%, 5.3px 63.33%, 2.2px 62.22%, 4.1px 61.11%, 1.5px 60%, 3.5px 58.89%, 7.9px 57.78%, 6.1px 56.67%, 7.3px 55.56%, 4px 54.44%, 7.6px 53.33%, 1.7px 52.22%, 2.4px 51.11%, 6.8px 50%, 16.1px 48.89%, 4.1px 47.78%, 3.5px 46.67%, 6px 45.56%, 3.2px 44.44%, 3px 43.33%, 6.5px 42.22%, 3.7px 41.11%, 2.3px 40%, 6.4px 38.89%, 7.1px 37.78%, 4.5px 36.67%, 4.6px 35.56%, 1.5px 34.44%, 1.8px 33.33%, 4.7px 32.22%, 7.6px 31.11%, 3.4px 30%, 1.8px 28.89%, 3.8px 27.78%, 7px 26.67%, 3.9px 25.56%, 5.1px 24.44%, 5.3px 23.33%, 3.4px 22.22%, 1.5px 21.11%, 6.4px 20%, 5.6px 18.89%, 6.5px 17.78%, 3.5px 16.67%, 3.8px 15.56%, 3.1px 14.44%, 5.3px 13.33%, 3.6px 12.22%, 8px 11.11%, 3.9px 10%, 7.2px 8.89%, 5.7px 7.78%, 6.5px 6.67%, 7.9px 5.56%, 17px 4.44%, 1.1px 3.33%, 3.2px 2.22%, 3.2px 1.11%, 2.1px 0%);"></div></div> <main class="page">
+<section class="leafpage rules-page">
+  <div class="strip">
+    <h1>Rules of the Table</h1>
+    <span class="of">Ruleset Settings</span>
+    <span class="r"><a href="#" class="mini"><span class="gem"></span>Back</a></span>
+  </div>
+  <p class="rules-summary" id="summary"></p>
+
+  <ol class="wizard-steps rules-tabs" role="tablist">
+    <li class="done"><a href="#" role="tab" aria-selected="false"><b>I</b> The Table</a></li>
+    <li class="current"><span class="tabface" role="tab" aria-selected="true"><b>II</b> The Library</span></li>
+  </ol>
+
+  <form class="library" method="post" action="/settings" onsubmit="return false">
+    <div class="rib-row">
+      <h2 class="ribbon" style="rotate:-.22deg">The Library</h2>
+      <span class="tools">
+        <button type="button" class="mini" data-preset="all"><span class="gem"></span>Every book</button>
+        <button type="button" class="mini" data-preset="core"><span class="gem"></span>Core only</button>
+      </span>
+    </div>
+    <p class="hint">Books on the table supply classes, races and gear to new characters.
+      Close a book to shelve it, or pull one bookmark to leave just that part out.
+      Classic Fantasy is the baseline and always stays open.</p>
+
+    <ul class="stack" id="stack"></ul>
+
+    <div class="save-slip" id="save-slip" hidden>
+      <span class="what"><span class="num" id="dirty-n">0</span> <span id="dirty-w">changes</span> not yet saved</span>
+      <button type="button" class="mini" id="revert"><span class="gem"></span>Revert</button>
+      <button type="submit" class="gbtn"><span class="gem"></span>Save Rules</button>
+    </div>
+  </form>
+</section>
+</main></div>
+<div class="mock-notes">
+  <div class="slip-wrap" style="max-width:none;rotate:-.2deg"><div class="parch slip">
+    <h2>Mockup notes</h2>
+    <ul>
+      <li><b>Bookmarks are the real fields.</b> Each ribbon is one existing <code>content_{source}:{category}</code> checkbox; the spine's checkbox is derived (all / some / none) and just flips its ribbons. <code>parse_ruleset_from_form</code> is unchanged.</li>
+      <li><b>The Carcass Crawler volume is presentation only.</b> Issues keep their own keys (CC3 and the Demonic Grimoire each have a Tiefling), so grandfathering and the hosted DB need no migration.</li>
+      <li><b>Look follows metadata, not names:</b> binding from <code>kind</code>, grouping from <code>series</code>, spine lettering from <code>line</code> + <code>title</code>, rule tags on leaf I from <code>short</code>.</li>
+    </ul>
+    <pre>series:
+  - id: carcass_crawler
+    name: Carcass Crawler
+    kind: zine
+
+sources:
+  - id: ose_advanced_fantasy
+    name: Old School Essentials Advanced Fantasy   # full name stays for exports/print
+    line: Old-School Essentials                    # small lettering over the title
+    title: Advanced Fantasy                        # spine title
+    short: OSE Adv                                 # rule source tag on leaf I
+    kind: core                                     # core | supplement | zine  (core: true derives from it)
+    publisher: Necrotic Gnome
+  - id: carcass_crawler_3
+    name: Carcass Crawler Issue 3
+    title: Issue 3
+    short: CC3
+    kind: zine
+    series: carcass_crawler
+    issue: 3
+    publisher: Necrotic Gnome</pre>
+  </div></div>
+</div>
+ <footer class="credits">Fonts: Uncial Antiqua, IM Fell English, Alegreya (SIL OFL) · Icons: <a href="https://game-icons.net">game-icons.net</a> by Lorc &amp; Delapouite (CC BY 3.0) · Desk: Poly Haven (CC0) · Illustration: Howard Pyle, 1903 (public domain)</footer> <div id="scrim" class="scrim"></div> <div aria-hidden="true" class="app-progress"></div> <div class="app-toasts" aria-live="assertive"></div></div>
+
+<script>
+// Shaped like the proposed sources.yaml metadata; counts and contents are the real data today.
+const SERIES = { carcass_crawler: { name: 'Carcass Crawler', kind: 'zine' } };
+const BOOKS = [
+  { id: 'ose_classic_fantasy', line: 'Old-School Essentials', title: 'Classic Fantasy', kind: 'core', locked: true,
+    marks: [['classes', 'Classes', '8'], ['equipment', 'Equipment', '82'], ['magic_items', 'Magic Items', '100']] },
+  { id: 'ose_advanced_fantasy', line: 'Old-School Essentials', title: 'Advanced Fantasy', kind: 'core',
+    marks: [['classes', 'Classes & Races', '15 / 9'], ['magic_items', 'Magic Items', '114']] },
+  { id: 'ose_demonic_grimoire', line: 'Old-School Essentials', title: 'Demonic Grimoire', kind: 'supplement',
+    contents: 'Chaos Knight, Cultist, Demon Hunter, Tiefling',
+    marks: [['classes', 'Classes & Races', '4 / 1'], ['equipment', 'Equipment', '3'], ['magic_items', 'Magic Items', '48']] },
+  { id: 'carcass_crawler_1', title: 'Issue 1', series: 'carcass_crawler', issue: 1, kind: 'zine',
+    contents: 'Acolyte, Gargantua, Goblin, Hephaestan, Kineticist, Mage', marks: [['classes', 'Classes & Races', '6 / 3']] },
+  { id: 'carcass_crawler_2', title: 'Issue 2', series: 'carcass_crawler', issue: 2, kind: 'zine',
+    contents: 'Wood Elf', marks: [['classes', 'Classes & Races', '1 / 1']] },
+  { id: 'carcass_crawler_3', title: 'Issue 3', series: 'carcass_crawler', issue: 3, kind: 'zine',
+    contents: 'Beast Master, Dragonborn, Mutoid, Mycelian, Tiefling',
+    marks: [['classes', 'Classes & Races', '5 / 4'], ['equipment', 'Equipment', '53']] },
+  { id: 'carcass_crawler_4', title: 'Issue 4', series: 'carcass_crawler', issue: 4, kind: 'zine',
+    contents: 'Arcane Bard, Halfling Hearthsinger, Halfling Reeve', marks: [['classes', 'Classes', '3']] },
+  { id: 'carcass_crawler_5', title: 'Issue 5', series: 'carcass_crawler', issue: 5, kind: 'zine',
+    contents: 'Changeling, Ratling', marks: [['classes', 'Classes & Races', '2 / 2']] },
+];
+const KIND_ORDER = { core: 0, supplement: 1, zine: 2 };
+const KIND_LABEL = { core: 'Core', supplement: 'Supplement', zine: 'Zine' };
+const key = (b, cat) => `${b.id}:${cat}`;
+const saved = new Set(BOOKS.flatMap((b) => b.marks.map(([c]) => key(b, c))));   // nothing disabled yet
+const ruleSummary = ['Strict Mode', 'Advanced (race & class apart)', 'Basic encumbrance'];
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+function markHtml(b, [cat, label, n]) {
+  const k = key(b, cat);
+  return `<label class="mark" title="${esc(label)}${n.includes('/') ? ` — ${n.split(' / ')[0]} classes, ${n.split(' / ')[1]} races` : ''}">
+    <input type="checkbox" name="content_${k}" data-key="${k}" data-kind="${b.kind}" checked ${b.locked ? 'disabled' : ''}>
+    <span class="lbl">${esc(label)}</span><span class="n">${esc(n)}</span></label>`;
+}
+function bookHtml(b, extraClass = '') {
+  const h = Math.max(56, b.marks.length * 26 + 6);
+  const right = b.locked
+    ? `<span class="kind">${KIND_LABEL[b.kind]} · always open</span><span class="seal" aria-hidden="true"></span>`
+    : (b.series ? '' : `<span class="kind">${KIND_LABEL[b.kind]}</span>`);
+  return `<li class="book ${b.kind} ${extraClass} ${b.locked ? 'locked' : ''}" data-book="${b.id}">
+    <label class="spine" style="--h:${b.series ? 38 : h}px">
+      <input type="checkbox" class="whole" ${b.locked ? 'checked disabled' : ''} aria-label="${esc(b.title)}: whole book">
+      <span class="ttl">${b.line ? `<span class="line">${esc(b.line)}</span>` : ''}<span class="name">${esc(b.title)}</span>${b.contents ? `<span class="ctt">${esc(b.contents)}</span>` : ''}</span>
+      ${right}<span class="shelved">— shelved</span>
+    </label>
+    <span class="marks">${b.marks.map((m) => markHtml(b, m)).join('')}</span>
+  </li>`;
+}
+function volumeHtml(sid, issues) {
+  const s = SERIES[sid];
+  const lo = issues[0].issue, hi = issues[issues.length - 1].issue;
+  return `<li class="book volume ${s.kind}" data-series="${sid}">
+    <label class="spine" style="--h:56px">
+      <input type="checkbox" class="whole" aria-label="${esc(s.name)}: every issue">
+      <span class="label"><span class="line">Bound issues ${lo}–${hi}</span><span class="name">${esc(s.name)}</span></span>
+      <span class="kind" style="color:var(--paper-hi);opacity:.9">${KIND_LABEL[s.kind]}</span><span class="shelved" style="color:var(--paper-hi)">— shelved</span>
+    </label>
+    <span class="vol-tools">
+      <span class="tally"><span class="num" data-tally>0</span> of ${issues.length} issues open</span>
+      <button type="button" class="mini" data-open aria-expanded="false"><span class="gem"></span>Open the volume <span class="arr">☞</span></button>
+    </span>
+    <ul class="issues">${issues.map((b) => bookHtml(b, 'issue')).join('')}</ul>
+  </li>`;
+}
+function render() {
+  const sorted = [...BOOKS].sort((a, b) => KIND_ORDER[a.kind] - KIND_ORDER[b.kind] || (a.issue ?? 0) - (b.issue ?? 0));
+  const out = [], done = new Set();
+  for (const b of sorted) {
+    if (!b.series) { out.push(bookHtml(b)); continue; }
+    if (done.has(b.series)) continue;
+    done.add(b.series);
+    out.push(volumeHtml(b.series, sorted.filter((x) => x.series === b.series)));
+  }
+  document.getElementById('stack').innerHTML = out.join('');
+}
+
+const $$ = (sel, el = document) => [...el.querySelectorAll(sel)];
+const marksOf = (el) => $$('.mark input', el);
+function sync() {
+  for (const li of $$('.book')) {
+    const ms = marksOf(li), on = ms.filter((m) => m.checked).length;
+    const whole = li.querySelector(':scope > .spine .whole');
+    whole.checked = on === ms.length; whole.indeterminate = on > 0 && on < ms.length;
+    li.classList.toggle('off', on === 0);
+    const t = li.querySelector('[data-tally]');
+    if (t) t.textContent = $$('.book.issue', li).filter((i) => !i.classList.contains('off')).length;
+  }
+  const now = new Set(marksOf(document).filter((m) => m.checked).map((m) => m.dataset.key));
+  const diff = [...saved].filter((k) => !now.has(k)).length + [...now].filter((k) => !saved.has(k)).length;
+  document.getElementById('save-slip').hidden = diff === 0;
+  document.getElementById('dirty-n').textContent = diff;
+  document.getElementById('dirty-w').textContent = diff === 1 ? 'change' : 'changes';
+  const books = $$('.stack > .book:not(.volume)'), issues = $$('.book.issue');
+  const openB = books.filter((b) => !b.classList.contains('off')).length, openI = issues.filter((b) => !b.classList.contains('off')).length;
+  document.getElementById('summary').innerHTML = [...ruleSummary.map(esc),
+    `<b>${openB} of ${books.length}</b> books · <b>${openI} of ${issues.length}</b> issues`].join(' · ');
+}
+document.addEventListener('change', (e) => {
+  if (e.target.matches('.whole')) {
+    const li = e.target.closest('.book');
+    for (const m of marksOf(li)) if (!m.disabled) m.checked = e.target.checked;
+  }
+  sync();
+});
+document.addEventListener('click', (e) => {
+  const open = e.target.closest('[data-open]');
+  if (open) {
+    const li = open.closest('.volume'), on = li.classList.toggle('open');
+    open.setAttribute('aria-expanded', on);
+    open.firstElementChild.nextSibling.textContent = on ? 'Close the volume ' : 'Open the volume ';
+  }
+  const p = e.target.closest('[data-preset]');
+  if (p) { for (const m of marksOf(document)) if (!m.disabled) m.checked = p.dataset.preset === 'all' || m.dataset.kind === 'core'; sync(); }
+  if (e.target.closest('#revert')) { for (const m of marksOf(document)) m.checked = saved.has(m.dataset.key); sync(); }
+});
+render(); sync();
+</script>
+</body>
+</html>
