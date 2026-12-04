@@ -1,6 +1,7 @@
 <script>
   import Shell from './Shell.svelte';
   import Token from './Token.svelte';
+  import InlineEdit from '../../components/sheaf/InlineEdit.svelte';
   import { campaignTime } from '../../lib/format.js';
   let { data } = $props();
   const campaign = $derived(data.campaign);
@@ -9,7 +10,7 @@
 </script>
 
 <Shell title="{campaign.name} — AOSE">
-  <header class="campaign-heading"><h1>{campaign.name}</h1><div class="campaign-actions"><a class="btn" href="/campaigns/{campaign.id}">Refresh roster</a><a class="btn" href="/campaigns/{campaign.id}/activity">Activity</a><a class="btn" href="/campaigns/{campaign.id}/rules">Rules and content</a>{#if campaign.is_referee && campaign.status === 'active'}<a class="btn dark" href="/campaigns/{campaign.id}/awards/new">Award party</a>{/if}</div></header>
+  <header class="campaign-heading"><h1>{#if campaign.is_referee && campaign.status === 'active'}<InlineEdit action="/campaigns/{campaign.id}/name" name="name" value={campaign.name} label="Campaign name" extra={{ csrf }} />{:else}{campaign.name}{/if}</h1><div class="campaign-actions"><a class="btn" href="/campaigns/{campaign.id}">Refresh roster</a><a class="btn" href="/campaigns/{campaign.id}/activity">Activity</a><a class="btn" href="/campaigns/{campaign.id}/rules">Rules and content</a>{#if campaign.is_referee && campaign.status === 'active'}<a class="btn dark" href="/campaigns/{campaign.id}/awards/new">Award party</a>{/if}</div></header>
   {#if campaign.status === 'archived'}<p class="campaign-notice">Archived. Characters have been detached; the activity ledger remains available.</p>{/if}
   <section class="group"><div class="bar">Party roster<span class="meta">{data.assignments.length} characters</span></div><div class="gbody">
     {#if data.assignments.length}

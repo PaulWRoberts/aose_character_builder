@@ -477,3 +477,31 @@ def test_failed_second_recipient_rules_update_rolls_back_the_whole_policy_change
         assert all(CharacterSpec.model_validate_json(row['spec']).ruleset.ascending_ac is False for row in rows)
         assert [row[0] for row in conn.execute('SELECT rules_overrides FROM assignments')] == ['{}', '{}']
     assert service.detail(campaign['id'], 'referee')['campaign']['rules_revision'] == 1
+
+
+def test_referee_renames_campaign(service):
+    campaign = create_campaign_as(service, "referee", "Keep", "Ref")
+    service.rename(campaign["id"], "referee", "  The Black March  ")
+    assert service.detail(campaign["id"], "referee")["campaign"]["name"] == "The Black March"
+
+
+def test_member_cannot_rename_campaign(service):
+    campaign = create_campaign_as(service, "referee", "Keep", "Ref")
+    join(service, campaign["id"])
+    with error(403):
+        service.rename(campaign["id"], "player", "Mine now")
+
+
+def test_rename_archived_campaign_409(service):
+    campaign = create_campaign_as(service, "referee", "Keep", "Ref")
+    service.archive(campaign["id"], "referee")
+    with error(409):
+        service.rename(campaign["id"], "referee", "New")
+
+
+def test_rename_empty_400(service):
+    campaign = create_campaign_as(service, "referee", "Keep", "Ref")
+    with error(400):
+        service.rename(campaign["id"], "referee", "   ")
+    with error(400):
+        service.rename(campaign["id"], "referee", "x" * 81)

@@ -1,6 +1,7 @@
 """Hosted campaign forms. Destination ownership is always resolved by services."""
 from __future__ import annotations
 
+import re
 import secrets
 import uuid
 
@@ -319,6 +320,18 @@ async def leave_confirmation(request: Request, campaign_id: str):
     detail = _roster(request, campaign_id)
     return render(request, 'campaigns/leave', {'campaign': detail['campaign'],
         'character': None, 'action': f'/campaigns/{campaign_id}/leave'})
+
+
+_LOCAL_NEXT = re.compile(r'^/character/[A-Za-z0-9_-]{1,128}$')
+
+
+@router.post('/{campaign_id}/name')
+async def rename(request: Request, campaign_id: str):
+    form = await request.form()
+    service, _ = services(request)
+    service.rename(campaign_id, current_uid(request), str(form.get('name', '')))
+    target = str(form.get('next', ''))
+    return redirect(target if _LOCAL_NEXT.fullmatch(target) else '/campaigns/' + campaign_id)
 
 
 @router.post('/{campaign_id}/archive')

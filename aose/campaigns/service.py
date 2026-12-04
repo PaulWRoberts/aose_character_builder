@@ -437,6 +437,14 @@ class CampaignService:
                 raise CampaignError(409, 'This nomination is no longer pending.')
             conn.execute("UPDATE nominations SET status='cancelled' WHERE id=?", (nomination_id,))
 
+    def rename(self, campaign_id, uid, name):
+        name = _text(name, 'Campaign name', 80)
+        with self.database.transaction() as conn:
+            require_active(require_campaign(conn, campaign_id, uid, referee=True))
+            conn.execute('UPDATE campaigns SET name=? WHERE id=?', (name, campaign_id))
+            _bump(conn, campaign_id)
+        return {'id': campaign_id, 'name': name}
+
     def archive(self, campaign_id, uid):
         with self.database.transaction() as conn:
             require_active(require_campaign(conn, campaign_id, uid, referee=True))

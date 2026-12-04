@@ -369,3 +369,44 @@ def test_hosted_rename_with_client_stamped_version(hosted):
     assert response.status_code == 303
     assert response.headers['location'] == f'/character/{thorin}'
     assert load_character(thorin, HostedCharacters(app.state.database, 'uid-bob')).name == 'Thráin'
+
+
+def test_rename_next_is_local_only(hosted):
+    app, clients = hosted
+    thorin, cid = _assigned_character(app, clients)
+    alice = clients['alice']
+    token = csrf(alice, f'/campaigns/{cid}')
+    base = {'csrf': token, 'name': 'Renamed'}
+    response = alice.post(f'/campaigns/{cid}/name', data={**base, 'next': 'https://evil.example'})
+    assert response.status_code == 303 and response.headers['location'] == f'/campaigns/{cid}'
+    response = alice.post(f'/campaigns/{cid}/name', data={**base, 'next': f'/character/{thorin}'})
+    assert response.headers['location'] == f'/character/{thorin}'
+    response = alice.post(f'/campaigns/{cid}/name', data={**base, 'next': '//evil.example'})
+    assert response.headers['location'] == f'/campaigns/{cid}'
+
+
+def test_member_rename_route_403_and_empty_400(hosted):
+    app, clients = hosted
+    thorin, cid = _assigned_character(app, clients)
+    bob = clients['bob']
+    assert bob.post(f'/campaigns/{cid}/name', data={'csrf': csrf(bob, f'/campaigns/{cid}'), 'name': 'X'}).status_code == 403
+    alice = clients['alice']
+    assert alice.post(f'/campaigns/{cid}/name', data={'csrf': csrf(alice, f'/campaigns/{cid}'), 'name': ' '}).status_code == 400
+
+
+def test_sheet_rename_round_trip(hosted):
+    """A referee who owns an assigned character renames the campaign from the sheet."""
+    from aose.campaigns.service import CampaignService
+    app, clients = hosted
+    thorin = seeded_id(app, 'uid-alice')
+    service = CampaignService(app.state.database)
+    cid = create_campaign_as(service, 'uid-alice', 'The Black March', 'Referee')['id']
+    complete_created_character(app, cid, 'uid-alice', thorin)
+    alice = clients['alice']
+    payload = alice.get(f'/character/{thorin}', headers={'X-AOSE-SPA': '1', 'Accept': 'application/json'}).json()
+    assert payload['data']['identity']['is_referee'] is True
+    assert 'title="Edit Campaign name"' in alice.get(f'/character/{thorin}').text
+    response = alice.post(f'/campaigns/{cid}/name', data={
+        'csrf': payload['data']['campaign_csrf'], 'name': 'The Red March', 'next': f'/character/{thorin}'})
+    assert response.headers['location'] == f'/character/{thorin}'
+    assert 'The Red March' in alice.get(f'/character/{thorin}').text

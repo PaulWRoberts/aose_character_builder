@@ -108,7 +108,7 @@
     </div>
     <div class="f"><span class="k">Player:</span><span class="v">{data.identity.player}</span></div>
     {#if data.identity.assigned}
-      <div class="f"><span class="k">Campaign:</span><span class="v"><a href="/campaigns/{data.identity.campaign_id}">{data.identity.campaign} ☞</a></span></div>
+      <div class="f"><span class="k">Campaign:</span><span class="v">{#if data.identity.is_referee && data.campaign_csrf}<InlineEdit action="/campaigns/{data.identity.campaign_id}/name" name="name" value={data.identity.campaign} label="Campaign name" extra={{ csrf: data.campaign_csrf, next: base }} /> <a href="/campaigns/{data.identity.campaign_id}" title="Open campaign">☞</a>{:else}<a href="/campaigns/{data.identity.campaign_id}">{data.identity.campaign} ☞</a>{/if}</span></div>
       <div class="f"><span class="k"></span><span class="v small"><a href="/campaigns/{data.identity.campaign_id}/rules">GM rules &amp; grandfathered choices</a></span></div>
     {:else}
       <div class="f"><span class="k">Campaign:</span><span class="v campaign-free"><InlineEdit action="{base}/campaign" name="campaign" value={data.identity.campaign} label="Campaign" /></span></div>
