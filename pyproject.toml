@@ -10,7 +10,10 @@ dependencies = [
 
 [project.optional-dependencies]
 web = [
-    "fastapi>=0.110",
+    # Capped at the newest release the suite has passed on: FastAPI minors change
+    # behaviour (0.137 nested included routers and added OpenTelemetry, which
+    # 500'd every request on 0.165 until app.py opted out). Raise it deliberately.
+    "fastapi>=0.110,<0.166",
     "uvicorn[standard]>=0.27",
     "jinja2>=3.1",
     "python-multipart",
