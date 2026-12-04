@@ -51,8 +51,12 @@ npm --prefix frontend run build
 ## Tests
 
 ```powershell
-.venv\Scripts\python.exe -m pytest tests/ -q
+.venv\Scripts\python.exe -m pytest tests/ -q -n auto
 ```
+
+`-n auto` (pytest-xdist, in the `dev` extra) spreads the suite over every core;
+drop it when running a single test. Tests never touch the real state root:
+`tests/conftest.py` points `AOSE_STATE_DIR` at a temp dir per process.
 
 The trailing PermissionError on `pytest-current` is a known Windows-tempdir
 quirk in pytest 9; ignore it. Tests need Node/npm: `tests/conftest.py` sets

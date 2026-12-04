@@ -20,6 +20,14 @@ from aose.models import (
 
 T = TypeVar("T", bound=BaseModel)
 
+# libyaml's C parser is ~9x faster than PyYAML's pure-Python one and yields the
+# same objects; fall back when PyYAML was built without it.
+_Loader = getattr(yaml, "CSafeLoader", yaml.SafeLoader)
+
+
+def _safe_load(stream):
+    return yaml.load(stream, Loader=_Loader)  # noqa: S506 - a SafeLoader
+
 
 def _read_yaml_objects(directory: Path, exclude_names: set[str] | None = None) -> list[dict]:
     """Read every *.yaml in a directory, yielding each top-level object.
@@ -33,7 +41,7 @@ def _read_yaml_objects(directory: Path, exclude_names: set[str] | None = None) -
         if path.name in exclude:
             continue
         with path.open("r", encoding="utf-8") as f:
-            raw = yaml.safe_load(f)
+            raw = _safe_load(f)
         if raw is None:
             continue
         if isinstance(raw, list):
@@ -71,7 +79,7 @@ def _load_secondary_skills(data_dir: Path) -> list[SecondarySkillEntry]:
     if not path.exists():
         return []
     with path.open("r", encoding="utf-8") as f:
-        raw = yaml.safe_load(f) or []
+        raw = _safe_load(f) or []
     if not isinstance(raw, list):
         raise ValueError("secondary_skills.yaml must be a YAML list of mappings")
     entries: list[SecondarySkillEntry] = []
@@ -112,7 +120,7 @@ def _load_spell_lists(data_dir: Path) -> dict[str, SpellList]:
     if not path.exists():
         return {}
     with path.open("r", encoding="utf-8") as f:
-        raw = yaml.safe_load(f) or []
+        raw = _safe_load(f) or []
     if not isinstance(raw, list):
         raise ValueError("spell_lists.yaml must be a YAML list of mappings")
     result: dict[str, SpellList] = {}
@@ -132,7 +140,7 @@ def _load_languages(data_dir: Path) -> LanguageData:
     if not path.exists():
         return LanguageData()
     with path.open("r", encoding="utf-8") as f:
-        raw = yaml.safe_load(f) or {}
+        raw = _safe_load(f) or {}
     if not isinstance(raw, dict):
         raise ValueError("languages.yaml must be a YAML mapping")
     return LanguageData.model_validate(raw)
@@ -148,7 +156,7 @@ def _load_sources(data_dir: Path) -> dict[str, Source]:
     if not path.exists():
         return {}
     with path.open("r", encoding="utf-8") as f:
-        raw = yaml.safe_load(f) or []
+        raw = _safe_load(f) or []
     if not isinstance(raw, list):
         raise ValueError("sources.yaml must be a YAML list of mappings")
     result: dict[str, Source] = {}
@@ -164,7 +172,7 @@ def _load_table(data_dir: Path, filename: str) -> dict:
     if not path.exists():
         return {}
     with path.open("r", encoding="utf-8") as f:
-        raw = yaml.safe_load(f) or {}
+        raw = _safe_load(f) or {}
     if not isinstance(raw, dict):
         raise ValueError(f"{filename} must be a YAML mapping")
     return raw
@@ -180,7 +188,7 @@ def _load_enchantments(data_dir: Path) -> dict[str, Enchantment]:
     if not path.exists():
         return {}
     with path.open("r", encoding="utf-8") as f:
-        raw = yaml.safe_load(f) or []
+        raw = _safe_load(f) or []
     if not isinstance(raw, list):
         raise ValueError("enchantments.yaml must be a YAML list of mappings")
     result: dict[str, Enchantment] = {}
@@ -197,7 +205,7 @@ def _load_weapon_qualities(data_dir: Path) -> dict[str, WeaponQuality]:
     if not path.exists():
         return {}
     with path.open("r", encoding="utf-8") as f:
-        raw = yaml.safe_load(f) or []
+        raw = _safe_load(f) or []
     if not isinstance(raw, list):
         raise ValueError("weapon_qualities.yaml must be a YAML list of mappings")
     result: dict[str, WeaponQuality] = {}
