@@ -84,7 +84,8 @@ def _campaign_context(sheet, projected_spec):
 
 
 def render_print_sheet(sheet, *, auto_print: bool, shared_view: bool = False,
-                       campaign_view: bool = False, projected_spec=None) -> str:
+                       campaign_view: bool = False, projected_spec=None,
+                       identity: dict | None = None) -> str:
     """Render a character sheet as standalone print HTML.
 
     Args:
@@ -103,5 +104,6 @@ def render_print_sheet(sheet, *, auto_print: bool, shared_view: bool = False,
         auto_print=auto_print,
         shared_view=shared_view,
         campaign_view=campaign_view,
+        identity=identity,
         **(_campaign_context(sheet, projected_spec) if campaign_view else {}),
     )

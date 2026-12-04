@@ -43,6 +43,18 @@ def require_active(campaign):
     return campaign
 
 
+def campaign_identity(conn, character_id, viewer_uid):
+    """Sheet-header identity for a character assigned to an *active* campaign."""
+    row = conn.execute(
+        'SELECT c.id,c.name,c.referee_uid FROM assignments a JOIN campaigns c ON c.id=a.campaign_id '
+        "WHERE a.character_id=? AND c.status='active'", (character_id,),
+    ).fetchone()
+    if row is None:
+        return None
+    return {'campaign_id': row['id'], 'campaign': row['name'],
+            'is_referee': viewer_uid is not None and viewer_uid == row['referee_uid']}
+
+
 def _text(value, label, maximum):
     if not isinstance(value, str) or not value.strip() or len(value.strip()) > maximum:
         raise CampaignError(400, f'{label} must contain between 1 and {maximum} characters.')

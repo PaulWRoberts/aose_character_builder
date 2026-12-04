@@ -367,7 +367,7 @@ def test_ascending_weapon_rows_show_the_total_attack_bonus(tmp_path):
 
 def test_meta_quadrant_takes_the_grant_controls(tmp_path):
     """The meta column beside the name only holds Print/PDF and Rules locally
-    (no Player/Begun: the data has neither). The XP row spans the full width so
+    (plus the always-present Player/Campaign rows). The XP row spans the full width so
     Grant/Drain sit under the meta column and the Experience line never wraps."""
     html = _record_client(tmp_path).get("/character/bran").text
     idrow = html[html.index('class="idrow"'):html.index('class="hr"')]
@@ -377,7 +377,7 @@ def test_meta_quadrant_takes_the_grant_controls(tmp_path):
     assert re.search(r'\.sheaf \.idrow\{display:grid;grid-template-columns:minmax\(0,1fr\) 280px;'
                      r'grid-template-areas:"name meta" "fields meta" "xp xp"', css)
     assert re.search(r"\.sheaf \.xprow\{[^}]*grid-template-columns:minmax\(0,1fr\) 280px", css)
-    assert "Player" not in idrow and "Begun" not in idrow
+    assert "Player:" in idrow and "Begun" not in idrow
 
 
 def test_name_lettering_shrinks_to_fit_instead_of_an_ellipsis(tmp_path):
@@ -419,3 +419,23 @@ def test_record_sheet_text_meets_the_size_floor():
     assert phone == [], phone
     # the global .cap caption is 10.5px: Sheet I lifts it
     assert re.search(r"\.sheaf \.(?:idrow|core)[^{]*\.cap[^{]*\{[^}]*font-size:1[1-9]", desk)
+
+
+def test_local_sheet_shows_local_player(client):
+    html = client.get("/character/thorin").text
+    assert "Player:" in html and "Local player" in html
+
+
+def test_blank_campaign_row_present(client):
+    assert "Campaign:" in client.get("/character/thorin").text
+
+
+def test_free_text_campaign_shown(tmp_path):
+    chars = tmp_path / "characters"
+    chars.mkdir()
+    spec = _spec("Thorin", "fighter", race_id="dwarf")
+    spec.campaign = "Barrows"
+    save_character("thorin", spec, chars)
+    app = create_app(data_dir=DATA_DIR, characters_dir=chars,
+                     drafts_dir=tmp_path / "drafts", examples_dir=tmp_path / "examples")
+    assert "Barrows" in TestClient(app).get("/character/thorin").text

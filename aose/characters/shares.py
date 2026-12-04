@@ -46,6 +46,13 @@ def shared_character_ids(database: Database, uid: str) -> frozenset[str]:
             "SELECT id FROM characters WHERE owner_uid = ? AND shared = 1", (uid,)))
 
 
+def owner_uid(database: Database, character_id: str) -> str | None:
+    """The owning uid of a character, by id (read-only; for identity display)."""
+    with database.connect() as conn:
+        row = conn.execute("SELECT owner_uid FROM characters WHERE id = ?", (character_id,)).fetchone()
+    return row[0] if row else None
+
+
 def load_shared(database: Database, character_id: str) -> CharacterSpec | None:
     """The spec of a shared character, or ``None`` if unknown or unshared.
 

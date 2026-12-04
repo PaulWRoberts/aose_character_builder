@@ -287,3 +287,54 @@ def test_preview_displays_resolved_charges_values_and_scroll_contents(hosted):
     resolved = next(i for i in preview['recipients'][0]['details']['items'] if i.get('charges_max') is not None)
     assert f'Charges: {resolved["charges_remaining"]} / {resolved["charges_max"]}' in body
     assert 'Spells: ' + spell.id in body
+
+
+def _assigned_character(app, clients):
+    from aose.campaigns.service import CampaignService
+    from aose.characters.database import HostedCharacters
+    from aose.characters.storage import load_character, save_character
+    thorin = seeded_id(app, 'uid-bob')
+    owner = HostedCharacters(app.state.database, 'uid-bob')
+    spec = load_character(thorin, owner)
+    spec.campaign = 'Home table'
+    save_character(thorin, spec, owner)
+    service = CampaignService(app.state.database)
+    cid = create_campaign_as(service, 'uid-alice', 'The Black March', 'Referee')['id']
+    token = service.invite(cid, 'uid-alice')['token']
+    request = request_join_as(service, token, 'uid-bob', 'Bob')
+    service.review_join(cid, 'uid-alice', request['id'], True)
+    complete_created_character(app, cid, 'uid-bob', thorin)
+    return thorin, cid
+
+
+def test_hosted_sheet_shows_username(hosted):
+    app, clients = hosted
+    html = clients['bob'].get(f"/character/{seeded_id(app, 'uid-bob')}").text
+    assert 'Player:' in html and 'Bob' in html and 'Local player' not in html
+
+
+def test_assigned_sheet_uses_campaign_name(hosted):
+    app, clients = hosted
+    thorin, cid = _assigned_character(app, clients)
+    html = clients['bob'].get(f'/character/{thorin}').text
+    assert 'The Black March' in html
+    assert 'Home table' not in html
+
+
+def test_archived_campaign_falls_back_to_free_text(hosted):
+    app, clients = hosted
+    thorin, cid = _assigned_character(app, clients)
+    with app.state.database.transaction() as conn:
+        conn.execute("UPDATE campaigns SET status='archived' WHERE id=?", (cid,))
+    html = clients['bob'].get(f'/character/{thorin}').text
+    assert 'Home table' in html and 'The Black March' not in html
+
+
+def test_campaign_identity_marks_referee(hosted):
+    from aose.campaigns.service import campaign_identity
+    app, clients = hosted
+    thorin, cid = _assigned_character(app, clients)
+    with app.state.database.connect() as conn:
+        assert campaign_identity(conn, thorin, 'uid-alice')['is_referee'] is True
+        assert campaign_identity(conn, thorin, 'uid-bob')['is_referee'] is False
+        assert campaign_identity(conn, 'nope', 'uid-bob') is None

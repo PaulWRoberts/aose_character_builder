@@ -282,3 +282,14 @@ def test_index_badges_only_the_shared_character(tmp_path):
 def test_index_has_no_badges_when_nothing_is_shared(tmp_path):
     _, client, _cid = _alice_with_a_character(tmp_path)
     assert "char-shared" not in client.get("/").text
+
+
+def test_shared_print_shows_identity(tmp_path):
+    app, client, cid = _alice_with_a_character(tmp_path)
+    owner = HostedCharacters(app.state.database, "uid-alice")
+    spec = load_character(cid, owner)
+    spec.campaign = "Barrows"
+    save_character(cid, spec, owner)
+    _share(app, client, cid)
+    body = TestClient(app, follow_redirects=False).get(f"/character/{cid}").text
+    assert "Player: Alice" in body and "Campaign: Barrows" in body

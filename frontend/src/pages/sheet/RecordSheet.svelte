@@ -105,9 +105,12 @@
       <a class="mini" href="{base}/pdf"><span class="gem"></span>PDF</a>
       {#if data.sharing_available}<button type="button" class="mini" data-pop="pop-share"><span class="gem"></span>Share</button>{/if}
     </div>
-    {#if data.campaign_assignment}
-      <div class="f"><span class="k">Campaign:</span><span class="v"><a href="/campaigns/{data.campaign_assignment.campaign_id}">{data.campaign_assignment.name} ☞</a></span></div>
-      <div class="f"><span class="k"></span><span class="v small"><a href="/campaigns/{data.campaign_assignment.campaign_id}/rules">GM rules &amp; grandfathered choices</a></span></div>
+    <div class="f"><span class="k">Player:</span><span class="v">{data.identity.player}</span></div>
+    {#if data.identity.assigned}
+      <div class="f"><span class="k">Campaign:</span><span class="v"><a href="/campaigns/{data.identity.campaign_id}">{data.identity.campaign} ☞</a></span></div>
+      <div class="f"><span class="k"></span><span class="v small"><a href="/campaigns/{data.identity.campaign_id}/rules">GM rules &amp; grandfathered choices</a></span></div>
+    {:else}
+      <div class="f"><span class="k">Campaign:</span><span class="v campaign-free">{data.identity.campaign}</span></div>
     {/if}
     <button type="button" class="f hot" data-modal="modal-rules">
       <span class="k">Rules:</span>

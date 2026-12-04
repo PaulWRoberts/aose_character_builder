@@ -1,6 +1,6 @@
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from .ability import Ability
 from .modifier import Modifier
@@ -170,6 +170,15 @@ class CharacterSpec(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     name: str
+    # Free-text campaign label shown on the sheet header (<= 80, stripped).
+    # Superseded on screen by the real campaign name while assigned.
+    campaign: str = Field("", max_length=80)
+
+    @field_validator("campaign", mode="before")
+    @classmethod
+    def _strip_campaign(cls, value):
+        return value.strip() if isinstance(value, str) else value
+
     abilities: dict[Ability, int]
     race_id: str
     classes: list[ClassEntry] = Field(min_length=1)

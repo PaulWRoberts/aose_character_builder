@@ -129,6 +129,37 @@ def _campaign_assignments(request):
     return {r['character_id']: dict(r) for r in rows}
 
 
+LOCAL_PLAYER = "Local player"
+
+
+def _csrf_or_none(request, uid):
+    if uid is None:
+        return None
+    from aose.web.campaign_routes import csrf_token
+    return csrf_token(request)
+
+
+def sheet_identity(request, character_id, spec, owner_uid):
+    """Player/Campaign header values; one source for the live sheet and print views."""
+    player = LOCAL_PLAYER
+    found = None
+    if owner_uid is not None:
+        from aose.campaigns.service import CampaignService, campaign_identity
+        from aose.web.auth.usernames import username_for
+        db = request.app.state.database
+        CampaignService(db)
+        player = username_for(db, owner_uid) or LOCAL_PLAYER
+        with db.connect() as conn:
+            found = campaign_identity(conn, character_id, current_uid(request))
+    return {
+        "assigned": found is not None,
+        "player": player,
+        "campaign": found["campaign"] if found else spec.campaign,
+        "campaign_id": found["campaign_id"] if found else None,
+        "is_referee": found["is_referee"] if found else False,
+    }
+
+
 def _enchant_choices(game_data, ruleset=None):
     """Picker data: each enchantment with its compatible base items, sorted by kind then id."""
     from aose.engine.enchant import compatible_bases
@@ -251,6 +282,8 @@ async def character_sheet(request: Request, character_id: str):
             "sharing_available": uid is not None,
             "shared": shared,
             "campaign_assignment": campaign_assignment,
+            "identity": sheet_identity(request, character_id, spec, uid),
+            "campaign_csrf": _csrf_or_none(request, uid),
             # Equipment partial context (sheet-side: no starting-gold reroll).
             "gold": _get_gold(spec),
             "gold_locked": True,
@@ -292,7 +325,10 @@ def _shared_sheet(request: Request, character_id: str, *, signed_in: bool):
             return RedirectResponse("/login", status_code=303)
         return gone()
     sheet = build_sheet(spec, request.app.state.game_data)
-    response = HTMLResponse(render_print_sheet(sheet, auto_print=False, shared_view=True))
+    identity = sheet_identity(request, character_id, spec,
+                              shares.owner_uid(request.app.state.database, character_id))
+    response = HTMLResponse(render_print_sheet(sheet, auto_print=False, shared_view=True,
+                                               identity=identity))
     # A look via a public address, not something an intermediate cache or a
     # shared computer's browser should keep after the viewer leaves.
     response.headers["Cache-Control"] = "private, no-store"
@@ -324,7 +360,8 @@ async def character_print(request: Request, character_id: str):
     except (FileNotFoundError, InvalidCharacterId):
         raise HTTPException(status_code=404, detail=f"Character '{character_id}' not found")
     sheet = build_sheet(spec, request.app.state.game_data)
-    return HTMLResponse(content=render_print_sheet(sheet, auto_print=True))
+    identity = sheet_identity(request, character_id, spec, current_uid(request))
+    return HTMLResponse(content=render_print_sheet(sheet, auto_print=True, identity=identity))
 
 
 # ── Server-side PDF (WeasyPrint, needs GTK3 on Windows) ───────────────────
@@ -357,7 +394,8 @@ async def character_pdf(request: Request, character_id: str):
         )
 
     sheet = build_sheet(spec, request.app.state.game_data)
-    pdf_bytes = render_pdf(render_print_sheet(sheet, auto_print=False))
+    identity = sheet_identity(request, character_id, spec, current_uid(request))
+    pdf_bytes = render_pdf(render_print_sheet(sheet, auto_print=False, identity=identity))
     return Response(
         content=pdf_bytes,
         media_type="application/pdf",
