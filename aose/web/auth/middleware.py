@@ -147,7 +147,8 @@ class WorkspaceAuthMiddleware(BaseHTTPMiddleware):
                     return await call_next(request)
                 return RedirectResponse(url="/login", status_code=303)
             if (request.url.path != _WELCOME
-                    and username_for(request.app.state.database, safe_uid(uid)) is None):
+                    and await run_in_threadpool(username_for, request.app.state.database,
+                                                safe_uid(uid)) is None):
                 target = _WELCOME
                 if request.method == "GET" and _INVITE.match(request.url.path):
                     target += "?next=" + quote(request.url.path, safe="/")

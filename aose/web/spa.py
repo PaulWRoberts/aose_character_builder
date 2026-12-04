@@ -53,8 +53,11 @@ def wants_json(request: Request) -> bool:
 
 
 def _session(request: Request) -> dict[str, Any]:
+    from aose.web.auth.usernames import session_username
+
     session = request.scope.get("session") or {}
-    return {"uid": session.get("uid"), "email": session.get("email", "")}
+    # The plaque shows the username, never the email (stays server-side).
+    return {"uid": session.get("uid"), "username": session_username(request)}
 
 
 def _versions(request: Request) -> dict[str, dict[str, Any]]:

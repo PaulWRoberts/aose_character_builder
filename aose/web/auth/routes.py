@@ -8,7 +8,9 @@ from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 
 from aose.web.auth.identity import normalise_email, safe_uid
 from aose.web.auth.verify import TokenError
-from aose.web.auth.usernames import UsernameError, claim_username, username_for
+from aose.web.auth.usernames import (
+    UsernameAlreadySet, UsernameError, claim_username, session_username, username_for,
+)
 from aose.web.auth.workspace import current_uid, seed_user_workspace
 from aose.characters.database import HostedCharacters
 from aose.web.spa import page
@@ -23,6 +25,8 @@ log = logging.getLogger(__name__)
 
 TEMPLATES_DIR = Path(__file__).resolve().parent.parent / "templates"
 templates = make_templates(str(TEMPLATES_DIR))
+# The plaque names the signed-in user by username; email is never displayed.
+templates.env.globals["session_username"] = session_username
 
 
 @router.get("/login", response_class=HTMLResponse)
@@ -104,9 +108,9 @@ async def claim_welcome(request: Request):
     typed = str(form.get("username", ""))
     try:
         claim_username(request.app.state.database, current_uid(request), typed)
+    except UsernameAlreadySet:
+        return RedirectResponse(url=next_path, status_code=303)
     except UsernameError as exc:
-        if str(exc) == "Your username is already set.":
-            return RedirectResponse(url=next_path, status_code=303)
         return _welcome(request, username=typed.strip(), error=str(exc), next_path=next_path,
                         status_code=400)
     return RedirectResponse(url=next_path, status_code=303)

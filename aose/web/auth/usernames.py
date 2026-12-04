@@ -21,10 +21,29 @@ class UsernameError(ValueError):
     """A refused claim; the message is shown to the user."""
 
 
+class UsernameAlreadySet(UsernameError):
+    """The uid already has its (permanent) username."""
+
+    def __init__(self):
+        super().__init__(_ALREADY_SET)
+
+
 def username_for(database, uid: str) -> str | None:
     with database.connect() as conn:
         row = conn.execute("SELECT username FROM usernames WHERE uid = ?", (uid,)).fetchone()
     return row[0] if row else None
+
+
+def session_username(request) -> str | None:
+    """The signed-in user's username for the plaque; ``None`` when auth is
+    off, signed out, or not chosen yet (only possible on ``/welcome``)."""
+    from aose.web.auth.identity import safe_uid
+
+    if getattr(request.app.state, "auth_config", None) is None:
+        return None
+    session = request.scope.get("session") or {}
+    uid = session.get("uid")
+    return username_for(request.app.state.database, safe_uid(uid)) if uid else None
 
 
 def _has_table(conn, name: str) -> bool:
@@ -39,10 +58,14 @@ def claim_username(database, uid: str, username: str) -> str:
         raise UsernameError(_FORMAT)
     with database.transaction() as conn:
         if conn.execute("SELECT 1 FROM usernames WHERE uid = ?", (uid,)).fetchone():
-            raise UsernameError(_ALREADY_SET)
+            raise UsernameAlreadySet()
         try:
             conn.execute("INSERT INTO usernames(uid, username) VALUES (?, ?)", (uid, username))
         except sqlite3.IntegrityError as exc:
+            # A racing claim for the same uid (e.g. a double submit) breaks the
+            # uid key, not the username key: report it as already set.
+            if conn.execute("SELECT 1 FROM usernames WHERE uid = ?", (uid,)).fetchone():
+                raise UsernameAlreadySet() from exc
             raise UsernameError(_TAKEN) from exc
         for table in ("members", "join_requests"):
             if _has_table(conn, table):

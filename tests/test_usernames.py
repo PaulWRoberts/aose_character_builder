@@ -221,3 +221,52 @@ def test_no_gate_auth_off(tmp_path):
     client = TestClient(app, follow_redirects=False)
     assert client.get("/").status_code == 200
     assert client.get("/welcome").status_code == 404
+
+
+def test_racing_claim_for_same_uid_reports_already_set(tmp_path):
+    """If the pre-insert check is stale (a racing double submit won), the
+    uid-key clash is reported as already set, not as a taken name."""
+    from contextlib import contextmanager
+
+    from aose.web.auth.usernames import UsernameAlreadySet
+
+    class StaleCheck:
+        def __init__(self, conn):
+            self.conn, self.first = conn, True
+
+        def execute(self, sql, *args):
+            if self.first and sql.startswith("SELECT 1 FROM usernames WHERE uid"):
+                self.first = False
+                return self.conn.execute("SELECT 1 WHERE 0")
+            return self.conn.execute(sql, *args)
+
+    class Racy(Database):
+        @contextmanager
+        def transaction(self):
+            with super().transaction() as conn:
+                yield StaleCheck(conn)
+
+    db = Racy(tmp_path / "db.sqlite3")
+    claim_username(Database(tmp_path / "db.sqlite3"), "uid-a", "Alice")
+    with pytest.raises(UsernameAlreadySet):
+        claim_username(db, "uid-a", "Alicia")
+
+
+def test_plaque_shows_username_never_email(tmp_path):
+    app, clients = _make(tmp_path)
+    alice = clients["alice"]
+    welcome = alice.get("/welcome").text
+    assert "alice@example.org" not in welcome
+    assert "Sign out</a>" in welcome and 'class="who"' not in welcome
+    give_username(app.state.database, "uid-alice", "Alice")
+    for html in (alice.get("/").text, alice.get("/login").text):
+        assert "alice@example.org" not in html
+        assert '<span class="who">(Alice)</span>' in html
+    payload = alice.get("/", headers={"X-AOSE-SPA": "1"}).json()
+    assert payload["session"]["username"] == "Alice"
+    assert "alice@example.org" not in str(payload)
+
+
+def test_welcome_pattern_keeps_escaped_hyphen(tmp_path):
+    app, clients = _make(tmp_path)
+    assert r'pattern="[A-Za-z0-9_\-]{3,24}"' in clients["alice"].get("/welcome").text

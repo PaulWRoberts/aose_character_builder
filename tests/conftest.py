@@ -38,6 +38,7 @@ def give_username(database, uid, username):
 
 
 def ensure_username(database, uid, name):
+    # Normalises old free-text display names into valid usernames, for test convenience only.
     """Idempotent ``give_username`` for service-level campaign tests.
 
     ``name`` is coerced into a valid username (and made unique if another uid

@@ -16,13 +16,13 @@
 <body>
     <div class="glow" aria-hidden="true"></div>
     {% set session_uid = request.scope.get("session", {}).get("uid") %}
-    {% set session_email = request.scope.get("session", {}).get("email", "") %}
+    {% set session_name = session_username(request) if session_uid and session_username is defined else None %}
     {% macro plaque_links() %}
         <a href="/">Characters</a>
         {# campaigns exist only when hosted (signed in); never a dead link locally #}
         {% if session_uid %}<a href="/campaigns">Campaigns</a>{% endif %}
         <a href="/settings">Settings</a>
-        {% if session_email %}<a href="/logout" class="logout-link">Sign out <span class="who">({{ session_email }})</span></a>{% endif %}
+        {% if session_uid %}<a href="/logout" class="logout-link">Sign out{% if session_name %} <span class="who">({{ session_name }})</span>{% endif %}</a>{% endif %}
     {% endmacro %}
     <header class="plaque">
         <a class="brass" href="/">AOSE Character Builder</a>

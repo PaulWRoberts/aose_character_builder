@@ -37,8 +37,9 @@
       <!-- campaigns exist only when hosted (signed in); never a dead link locally -->
       {#if app.session.uid}<a href="/campaigns" class={app.page?.startsWith('campaigns/') ? 'on' : null}>Campaigns</a>{/if}
       <a href="/settings" class={app.page === 'settings' ? 'on' : null}>Settings</a>
-      {#if app.session.email}
-        <a href="/logout" class="logout-link">Sign out <span class="who">({app.session.email})</span></a>
+      {#if app.session.uid}
+        <!-- the username, never the email; none yet only on /welcome -->
+        <a href="/logout" class="logout-link">Sign out{#if app.session.username} <span class="who">({app.session.username})</span>{/if}</a>
       {/if}
     {/snippet}
     {@render links()}
