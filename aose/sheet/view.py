@@ -787,12 +787,16 @@ _WEAPON_SLOTS = {"main_hand", "off_hand"}
 
 def _equipped(spec: CharacterSpec, data: GameData) -> list[EquippedRow]:
     """Worn items (armour / shield / barding) only. Weapon slots render as
-    attack profiles, not as worn rows — including them double-renders the weapon."""
+    attack profiles, not as worn rows — including them double-renders the weapon.
+    A shield also lives in a hand slot but makes no attack profile, so it stays."""
+    from aose.models import Weapon
     rows: list[EquippedRow] = []
     for inst in spec.items:
-        if inst.equip is None or inst.equip in _WEAPON_SLOTS:
+        if inst.equip is None:
             continue
         item = data.items.get(inst.catalog_id)
+        if inst.equip in _WEAPON_SLOTS and (item is None or isinstance(item, Weapon)):
+            continue
         name = item.name if item is not None else inst.catalog_id
         rows.append(EquippedRow(slot=inst.equip, item_name=name, item_id=inst.instance_id,
                                 catalog_id=inst.catalog_id))

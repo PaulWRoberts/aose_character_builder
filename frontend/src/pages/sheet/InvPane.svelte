@@ -59,7 +59,7 @@
     {@const click = e.item_id && eqPrefix}
     <li class={click ? 'clickable' : undefined}
         data-modal={click ? `modal-item-${eqPrefix}-${e.item_id}` : undefined}>
-      {@render gi(glyph(e.catalog_id || e.item_id))}<span class="nm">{e.item_name}</span> <em>{title(e.slot)}</em>
+      {@render gi(glyph(e.catalog_id || e.item_id))}<span class="nm">{e.item_name}</span> <em>{title(e.slot.replace('_', ' '))}</em>
       <span class="w">{cn(unitCn(e.catalog_id || e.item_id))}</span>
     </li>
   {/each}

@@ -165,13 +165,17 @@ def equip(spec, instance_id: str, *, data: GameData, slot: str | None = None,
     if target not in ("main_hand", "off_hand"):
         raise ValueError(f"Invalid hand slot {target!r}")
 
+    displaced = equipped_instance(spec, target)
+    prior_slot = inst.equip
     _clear_slot(spec, target)
     inst.equip = target
     try:
         validate_wield(spec, data, two_weapon=two_weapon, eligible=eligible,
                        gargantua_1h_2h=gargantua_1h_2h)
     except WieldError:
-        inst.equip = None
+        inst.equip = prior_slot
+        if displaced is not None:
+            displaced.equip = target
         raise
 
 

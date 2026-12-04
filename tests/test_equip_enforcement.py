@@ -128,6 +128,23 @@ def test_equip_rejects_shield_when_not_allowed(data):
         equip(spec, "t_shield", data=data, allow_shields=False)
 
 
+def test_failed_equip_leaves_previous_occupant_equipped(data):
+    """A two-handed weapon can't join a shield; the rejected equip must not
+    leave the sword it would have replaced knocked out of the main hand."""
+    from aose.engine.equip import WieldError
+    spec = CharacterSpec(
+        name="T", abilities={}, race_id="human",
+        classes=[ClassEntry(class_id="fighter")], alignment="neutral",
+        items=[ItemInstance(instance_id="sw", catalog_id="sword", equip="main_hand"),
+               ItemInstance(instance_id="sh", catalog_id="shield", equip="off_hand"),
+               ItemInstance(instance_id="2h", catalog_id="two_handed_sword")],
+    )
+    with pytest.raises(WieldError):
+        equip(spec, "2h", data=data)
+    assert {i.instance_id: i.equip for i in spec.items} == {
+        "sw": "main_hand", "sh": "off_hand", "2h": None}
+
+
 def test_equip_unrestricted_by_default(data):
     # No allowance args → no enforcement.
     spec = _spec_with("sword")
