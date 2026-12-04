@@ -1,3 +1,4 @@
+import inspect
 from pathlib import Path
 
 from fastapi import FastAPI
@@ -40,6 +41,20 @@ class NoCacheStaticFiles(StaticFiles):
         response.headers["Cache-Control"] = "no-cache"
         return response
 
+# FastAPI 0.137+ ships native OpenTelemetry instrumentation that runs on every
+# request. The app doesn't use OpenTelemetry, and some fastapi/opentelemetry-api
+# pairings crash inside it (fastapi 0.165 passes get_logger() positional args
+# that opentelemetry-api 1.46 made keyword-only), so switch it off. Older
+# FastAPI has no ``telemetry`` parameter, so only pass it where it exists.
+_TELEMETRY_OFF = {"tracing": False, "metrics": False, "logs": False}
+
+
+def _fastapi_kwargs() -> dict:
+    if "telemetry" in inspect.signature(FastAPI.__init__).parameters:
+        return {"telemetry": _TELEMETRY_OFF}
+    return {}
+
+
 # data/ and examples/ are read-only content that ships with the code, so they
 # stay anchored to the source tree. Everything mutable moves with AOSE_STATE_DIR.
 DEFAULT_DATA_DIR = PROJECT_ROOT / "data"
@@ -77,7 +92,7 @@ def create_app(
     drafts_dir = drafts_dir if drafts_dir is not None else state_root / "drafts"
     settings_path = settings_path if settings_path is not None else state_root / "settings.json"
 
-    app = FastAPI(title="AOSE Character Builder")
+    app = FastAPI(title="AOSE Character Builder", **_fastapi_kwargs())
     app.state.data_dir = data_dir
     app.state.characters_dir = characters_dir
     app.state.drafts_dir = drafts_dir

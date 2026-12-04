@@ -35,7 +35,8 @@ def test_resolve_workspace_auth_off_mirrors_global_dirs(tmp_path):
 
 
 def test_middleware_sets_request_state_when_auth_off(tmp_path):
-    app = FastAPI()
+    from aose.web.app import _fastapi_kwargs
+    app = FastAPI(**_fastapi_kwargs())
     app.state.auth_config = None
     app.state.characters_dir = tmp_path / "characters"
     app.state.drafts_dir = tmp_path / "drafts"

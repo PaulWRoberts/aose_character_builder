@@ -93,13 +93,32 @@ def inventory_box_character(tmp_path):
     return client, "hero"
 
 
+def _route_table(app):
+    """(path, method) for every route. FastAPI 0.137+ keeps included routers
+    nested (``original_router`` + ``include_context.prefix``) instead of
+    flattening them into ``app.routes``; walk both shapes."""
+    out = set()
+
+    def walk(routes, prefix):
+        for r in routes:
+            inner = getattr(r, "original_router", None)
+            if inner is not None:
+                walk(inner.routes, prefix + r.include_context.prefix)
+                continue
+            for m in getattr(r, "methods", None) or ():
+                out.add((prefix + r.path, m))
+
+    walk(app.routes, "")
+    return out
+
+
 def test_inventory_action_forms_match_routes(inventory_box_character):
     client, character_id = inventory_box_character
     html = client.get(f"/character/{character_id}").text
     p = _Forms()
     p.feed(html)
 
-    routes = {(r.path, m) for r in app.routes for m in getattr(r, "methods", []) or []}
+    routes = _route_table(app)
     EXPECTED = {
         "/inventory/equip": {"category", "instance_id"},
         "/inventory/unequip": {"category", "instance_id"},
@@ -210,7 +229,7 @@ def test_every_action_form_carries_a_nonempty_ref(nested_storage_character):
     p = _Forms()
     p.feed(html)
 
-    routes = {(r.path, m) for r in app.routes for m in getattr(r, "methods", []) or []}
+    routes = _route_table(app)
 
     checked = 0
     for f in p.forms:
