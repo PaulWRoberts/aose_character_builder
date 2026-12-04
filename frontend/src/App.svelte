@@ -50,7 +50,7 @@
     </details>
   </nav>
 </header>
-<div class={['page-lay', (['sheet', 'index'].includes(app.page) || !pages[app.page]) && 'bare']}>
+<div class={['page-lay', (['sheet', 'index', 'welcome'].includes(app.page) || !pages[app.page]) && 'bare']}>
   <div class="page-paper lay" aria-hidden="true"><div class="parch" style="clip-path:{tear};{ring}"></div></div>
   <main class="page">
     {#key app.pageKey}

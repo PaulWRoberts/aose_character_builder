@@ -7,6 +7,7 @@ from concurrent.futures import ThreadPoolExecutor
 import pytest
 
 from aose.models import CharacterSpec, ClassEntry, RuleSet
+from tests.conftest import create_campaign_as, request_join_as
 
 
 def character(name="Thorin"):
@@ -58,7 +59,7 @@ def complete(service, campaign_id, uid, slug):
 
 def join(service, campaign_id, uid="player", name="Player"):
     invitation = service.invite(campaign_id, "referee")
-    request = service.request_join(invitation["token"], uid, name)
+    request = request_join_as(service, invitation["token"], uid, name)
     service.review_join(campaign_id, "referee", request["id"], True)
     return next(m["id"] for m in service.detail(campaign_id, uid)["members"] if m["is_self"])
 
@@ -69,7 +70,7 @@ def error(status):
 
 
 def test_referee_needs_no_character_and_unrelated_users_cannot_discover_campaign(service):
-    campaign = service.create("referee", "The Lost Keep", "Ref")
+    campaign = create_campaign_as(service, "referee", "The Lost Keep", "Ref")
     detail = service.detail(campaign["id"], "referee")
     assert detail["campaign"]["is_referee"] is True
     assert detail["assignments"] == []
@@ -80,7 +81,7 @@ def test_referee_needs_no_character_and_unrelated_users_cannot_discover_campaign
 
 
 def test_invitation_get_does_not_join_and_raw_token_is_not_stored(service):
-    campaign = service.create("referee", "Keep", "Ref")
+    campaign = create_campaign_as(service, "referee", "Keep", "Ref")
     invitation = service.invite(campaign["id"], "referee")
     assert service.invitation(invitation["token"], "player")["campaign"]["name"] == "Keep"
     assert service.list_for("player") == []
@@ -90,13 +91,13 @@ def test_invitation_get_does_not_join_and_raw_token_is_not_stored(service):
     assert invitation["token"] not in json.dumps(stored)
     service.revoke_invitation(campaign["id"], "referee", invitation["id"])
     with error(404):
-        service.request_join(invitation["token"], "player", "Player")
+        request_join_as(service, invitation["token"], "player", "Player")
 
 
 def test_join_requires_approval_and_invitation_expiry_is_enforced(service):
-    campaign = service.create("referee", "Keep", "Ref")
+    campaign = create_campaign_as(service, "referee", "Keep", "Ref")
     invitation = service.invite(campaign["id"], "referee")
-    request = service.request_join(invitation["token"], "player", "Player")
+    request = request_join_as(service, invitation["token"], "player", "Player")
     assert service.list_for("player") == []
     with error(404):
         service.detail(campaign["id"], "player")
@@ -109,7 +110,7 @@ def test_join_requires_approval_and_invitation_expiry_is_enforced(service):
 
 
 def test_assignment_scopes_owner_and_same_slug_and_resets_sharing(service):
-    campaign = service.create("referee", "Keep", "Ref")
+    campaign = create_campaign_as(service, "referee", "Keep", "Ref")
     join(service, campaign["id"])
     join(service, campaign["id"], "peer", "Peer")
     player_id = save(service)
@@ -131,10 +132,10 @@ def test_assignment_scopes_owner_and_same_slug_and_resets_sharing(service):
 
 
 def test_unshared_roster_has_only_minimal_information_and_no_account_ids(service):
-    campaign = service.create("secret-referee-uid", "Keep", "Ref")
+    campaign = create_campaign_as(service, "secret-referee-uid", "Keep", "Ref")
     invitation = service.invite(campaign["id"], "secret-referee-uid")
     for uid, name in (("secret-player-uid", "Player"), ("secret-peer-uid", "Peer")):
-        request = service.request_join(invitation["token"], uid, name)
+        request = request_join_as(service, invitation["token"], uid, name)
         service.review_join(campaign["id"], "secret-referee-uid", request["id"], True)
     save(service, "secret-player-uid")
     assignment = complete(service, campaign["id"], "secret-player-uid", "thorin")
@@ -149,7 +150,7 @@ def test_unshared_roster_has_only_minimal_information_and_no_account_ids(service
 
 def test_campaign_projection_excludes_all_personal_nested_notes(service):
     from aose.models.character import Retainer
-    campaign = service.create("referee", "Keep", "Ref")
+    campaign = create_campaign_as(service, "referee", "Keep", "Ref")
     join(service, campaign["id"])
     spec = character()
     spec.retainers = [Retainer(id="hench", loyalty=7, role="PRIVATE RETAINER ROLE", spec=character("Hench"))]
@@ -164,8 +165,8 @@ def test_campaign_projection_excludes_all_personal_nested_notes(service):
 
 
 def test_one_active_campaign_per_character_even_concurrently(service):
-    first = service.create("referee", "First", "Ref")
-    second = service.create("referee", "Second", "Ref")
+    first = create_campaign_as(service, "referee", "First", "Ref")
+    second = create_campaign_as(service, "referee", "Second", "Ref")
     join(service, first["id"])
     join(service, second["id"])
     save(service)
@@ -180,7 +181,7 @@ def test_one_active_campaign_per_character_even_concurrently(service):
 
 
 def test_remove_leave_and_deleted_character_immediately_revoke_access(service):
-    campaign = service.create("referee", "Keep", "Ref")
+    campaign = create_campaign_as(service, "referee", "Keep", "Ref")
     member_id = join(service, campaign["id"])
     character_id = save(service)
     assignment = complete(service, campaign["id"], "player", "thorin")
@@ -206,7 +207,7 @@ def test_remove_leave_and_deleted_character_immediately_revoke_access(service):
 
 
 def test_referee_transfer_requires_acceptance_and_invalidates_invites_and_previews(service):
-    campaign = service.create("referee", "Keep", "Ref")
+    campaign = create_campaign_as(service, "referee", "Keep", "Ref")
     member_id = join(service, campaign["id"])
     invitation = service.invite(campaign["id"], "referee")
     nomination = service.nominate(campaign["id"], "referee", member_id)
@@ -228,7 +229,7 @@ def test_referee_transfer_requires_acceptance_and_invalidates_invites_and_previe
 
 
 def test_nomination_cancel_decline_expiry_and_archive(service):
-    campaign = service.create("referee", "Keep", "Ref")
+    campaign = create_campaign_as(service, "referee", "Keep", "Ref")
     member_id = join(service, campaign["id"])
     nomination = service.nominate(campaign["id"], "referee", member_id)
     service.cancel_nomination(campaign["id"], "referee", nomination["id"])
@@ -256,7 +257,7 @@ def test_nomination_cancel_decline_expiry_and_archive(service):
 
 def test_reading_campaign_does_not_wait_for_an_open_owner_write(service):
     """Read permissions and data consistently without acquiring a writer lock."""
-    campaign = service.create("referee", "Keep", "Ref")
+    campaign = create_campaign_as(service, "referee", "Keep", "Ref")
     save(service, "referee")
     assignment = complete(service, campaign["id"], "referee", "thorin")
     invitation = service.invite(campaign["id"], "referee")
@@ -277,8 +278,8 @@ def test_reading_campaign_does_not_wait_for_an_open_owner_write(service):
 
 
 def test_cross_campaign_ids_and_non_referee_actions_do_not_gain_authority(service):
-    first = service.create("referee", "Keep", "Ref")
-    second = service.create("other-referee", "Tower", "Other Ref")
+    first = create_campaign_as(service, "referee", "Keep", "Ref")
+    second = create_campaign_as(service, "other-referee", "Tower", "Other Ref")
     member_id = join(service, first["id"])
     save(service)
     assignment = complete(service, first["id"], "player", "thorin")
@@ -300,7 +301,7 @@ def test_cross_campaign_ids_and_non_referee_actions_do_not_gain_authority(servic
 
 
 def test_archive_keeps_historical_recipients_when_characters_are_deleted(service):
-    campaign = service.create("referee", "Keep", "Ref")
+    campaign = create_campaign_as(service, "referee", "Keep", "Ref")
     join(service, campaign["id"])
     character_id = save(service)
     complete(service, campaign["id"], "player", "thorin")
@@ -318,7 +319,7 @@ def test_archive_keeps_historical_recipients_when_characters_are_deleted(service
 
 
 def test_campaign_rules_are_gm_controlled_and_versioned(service):
-    campaign = service.create('referee', 'Keep', 'Ref', ruleset=RuleSet(strict_mode=False))
+    campaign = create_campaign_as(service, 'referee', 'Keep', 'Ref', ruleset=RuleSet(strict_mode=False))
     join(service, campaign['id'])
     assert campaign['ruleset']['strict_mode'] is False
     assert campaign['rules_revision'] == 1
@@ -340,14 +341,14 @@ def test_campaign_rules_are_gm_controlled_and_versioned(service):
 
 def test_existing_characters_cannot_be_added_to_a_campaign(service):
     save(service, 'referee')
-    campaign = service.create('referee', 'Keep', 'Ref')
+    campaign = create_campaign_as(service, 'referee', 'Keep', 'Ref')
     with error(403):
         service.assign(campaign['id'], 'referee', 'thorin')
     assert service.detail(campaign['id'], 'referee')['assignments'] == []
 
 
 def test_wizard_completion_rechecks_rules_membership_owner_and_is_atomic(service):
-    campaign = service.create('referee', 'Keep', 'Ref')
+    campaign = create_campaign_as(service, 'referee', 'Keep', 'Ref')
     member_id = join(service, campaign['id'])
     old_rules = service.creation_rules(campaign['id'], 'player')
     service.update_rules(campaign['id'], 'referee', RuleSet(strict_mode=False), expected_revision=1)
@@ -371,7 +372,7 @@ def test_wizard_completion_rechecks_rules_membership_owner_and_is_atomic(service
 
 
 def test_new_campaign_characters_start_private_with_canonical_rules(service):
-    campaign = service.create('referee', 'Keep', 'Ref', ruleset=RuleSet(strict_mode=False))
+    campaign = create_campaign_as(service, 'referee', 'Keep', 'Ref', ruleset=RuleSet(strict_mode=False))
     rules = service.creation_rules(campaign['id'], 'referee')
     spec = character()
     spec.ruleset = rules['ruleset']
@@ -389,7 +390,7 @@ def test_gm_rules_update_changes_all_current_characters_and_invalidates_previews
     from pathlib import Path
     from aose.data.loader import GameData
     data = GameData.load(Path(__file__).resolve().parents[1] / 'data')
-    campaign = service.create('referee', 'Keep', 'Ref')
+    campaign = create_campaign_as(service, 'referee', 'Keep', 'Ref')
     join(service, campaign['id'])
     for uid in ('referee', 'player'):
         save(service, uid)
@@ -415,7 +416,7 @@ def test_gm_rules_update_changes_all_current_characters_and_invalidates_previews
 
 
 def test_campaign_rules_authority_is_checked_before_parsing_changes(service):
-    campaign = service.create('referee', 'Keep', 'Ref')
+    campaign = create_campaign_as(service, 'referee', 'Keep', 'Ref')
     join(service, campaign['id'])
     for uid, status in (('unrelated', 404), ('player', 403), ('referee', 400)):
         with error(status):
@@ -427,7 +428,7 @@ def test_rules_update_stores_only_required_grandfather_exceptions(service):
     from aose.data.loader import GameData
     data = GameData.load(Path(__file__).resolve().parents[1] / 'data')
     old_rules = RuleSet(secondary_skills=True)
-    campaign = service.create('referee', 'Keep', 'Ref', ruleset=old_rules)
+    campaign = create_campaign_as(service, 'referee', 'Keep', 'Ref', ruleset=old_rules)
     spec = character()
     spec.race_id = 'dragonborn'
     spec.secondary_skills = ['hunter']
@@ -455,7 +456,7 @@ def test_failed_second_recipient_rules_update_rolls_back_the_whole_policy_change
     from aose.data.loader import GameData
     from aose.campaigns import policy
     data = GameData.load(Path(__file__).resolve().parents[1] / 'data')
-    campaign = service.create('referee', 'Keep', 'Ref')
+    campaign = create_campaign_as(service, 'referee', 'Keep', 'Ref')
     for slug in ('first', 'second'):
         save(service, 'referee', slug=slug)
         complete(service, campaign['id'], 'referee', slug)

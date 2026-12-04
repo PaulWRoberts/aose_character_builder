@@ -2,6 +2,7 @@
 import re
 
 from tests.test_campaign_routes import hosted, csrf, create_campaign
+from tests.conftest import create_campaign_as, request_join_as
 
 
 def test_existing_characters_cannot_be_assigned_and_creation_inherits_policy(hosted):
@@ -11,7 +12,7 @@ def test_existing_characters_cannot_be_assigned_and_creation_inherits_policy(hos
     app, clients = hosted
     alice = clients['alice']
     service = CampaignService(app.state.database, app.state.game_data)
-    cid = service.create('uid-alice', 'Campaign creation', 'Referee',
+    cid = create_campaign_as(service, 'uid-alice', 'Campaign creation', 'Referee',
                          RuleSet(ascending_ac=True, strict_mode=False, encumbrance='detailed'))['id']
     target = '/campaigns/' + cid
     page = alice.get(target)
@@ -39,7 +40,7 @@ def test_gm_only_rule_updates_use_revision_and_apply_policy(hosted):
     cid = target.rsplit('/', 1)[-1]
     service = CampaignService(app.state.database, app.state.game_data)
     token = service.invite(cid, 'uid-alice')['token']
-    request = service.request_join(token, 'uid-bob', 'Briar')
+    request = request_join_as(service, token, 'uid-bob', 'Briar')
     service.review_join(cid, 'uid-alice', request['id'], True)
     page = alice.get(target + '/rules')
     assert page.status_code == 200
@@ -75,7 +76,7 @@ def test_leave_campaign_is_explicit_danger_confirmation(hosted):
     cid = target.rsplit('/', 1)[-1]
     service = CampaignService(app.state.database, app.state.game_data)
     token = service.invite(cid, 'uid-alice')['token']
-    request = service.request_join(token, 'uid-bob', 'Briar')
+    request = request_join_as(service, token, 'uid-bob', 'Briar')
     service.review_join(cid, 'uid-alice', request['id'], True)
     assert bob.post(target + '/leave', data={'csrf': csrf(bob)}).status_code == 400
     page = bob.get(target + '/leave')

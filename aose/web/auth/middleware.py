@@ -4,6 +4,7 @@ from contextlib import asynccontextmanager
 from html import unescape
 import re
 import sqlite3
+from urllib.parse import quote
 
 from starlette.concurrency import run_in_threadpool
 from starlette.middleware.base import BaseHTTPMiddleware
@@ -11,6 +12,8 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse, RedirectResponse, Response
 
 from aose.characters.storage import CharacterRulesConflict
+from aose.web.auth.identity import safe_uid
+from aose.web.auth.usernames import username_for
 from aose.web.auth.workspace import resolve_workspace
 
 _PUBLIC_PREFIXES = ("/login", "/logout", "/static", "/healthz", "/robots.txt")
@@ -19,6 +22,11 @@ _PUBLIC_PREFIXES = ("/login", "/logout", "/static", "/healthz", "/robots.txt")
 # serves it read-only if shared and otherwise redirects to /login. Only this
 # exact path: subpaths (print, export, every POST) stay behind the gate.
 _SHAREABLE = re.compile(r"^/character/[^/]+$")
+
+# Signed-in users without a username may only reach the page that sets one.
+_WELCOME = "/welcome"
+# Invite links survive the detour: /welcome sends the user on afterwards.
+_INVITE = re.compile(r"^/campaigns/join/[^/]+$")
 
 
 def _is_public(path: str) -> bool:
@@ -109,7 +117,8 @@ class WorkspaceAuthMiddleware(BaseHTTPMiddleware):
 
     Auth off: set ``request.state`` dirs from globals and pass through.
     Auth on: require a session ``uid`` for non-public paths (else redirect to
-    ``/login``), then resolve the per-user workspace.
+    ``/login``) and a username (else redirect to ``/welcome``), then resolve
+    the per-user workspace.
     """
 
     async def dispatch(self, request: Request, call_next):  # type: ignore[override]
@@ -137,6 +146,12 @@ class WorkspaceAuthMiddleware(BaseHTTPMiddleware):
                     # so the route can only read via shares.load_shared.
                     return await call_next(request)
                 return RedirectResponse(url="/login", status_code=303)
+            if (request.url.path != _WELCOME
+                    and username_for(request.app.state.database, safe_uid(uid)) is None):
+                target = _WELCOME
+                if request.method == "GET" and _INVITE.match(request.url.path):
+                    target += "?next=" + quote(request.url.path, safe="/")
+                return RedirectResponse(url=target, status_code=303)
 
         if not (config is not None and is_public):
             # Skip workspace resolution for public auth routes (login/logout) —

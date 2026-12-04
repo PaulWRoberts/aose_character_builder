@@ -9,6 +9,6 @@
   <section class="group"><div class="bar">Request membership</div><div class="gbody">
     {#if data.already_member}<p>You already belong to this campaign.</p><a href="/campaigns/{data.campaign.id}" class="btn">Open campaign</a>
     {:else if data.requested}<p>Your request is awaiting the referee's approval. Return to Campaigns after approval to assign your characters.</p>
-    {:else}<p>The referee will review your request. Joining does not share any of your characters.</p><form method="post" action="/campaigns/join/{data.token}" class="campaign-form"><input type="hidden" name="csrf" value={data.csrf}><label>Your name in this campaign<input name="display_name" required maxlength="80"></label><button class="btn dark">Request to join</button></form>{/if}
+    {:else}<p>The referee will review your request. Joining does not share any of your characters.</p><form method="post" action="/campaigns/join/{data.token}" class="campaign-form"><input type="hidden" name="csrf" value={data.csrf}><button class="btn dark">Request to join</button></form>{/if}
     <p class="campaign-meta">Invitation expires {campaignTime(data.expires_at)}.</p></div></section>
 </Shell>

@@ -6,6 +6,7 @@ from fastapi.testclient import TestClient
 from aose.web.app import create_app
 from aose.web.auth.config import AuthConfig
 from aose.web.auth.verify import FakeVerifier, VerifiedUser
+from tests.conftest import give_username
 
 PROJECT_ROOT = Path(__file__).parent.parent
 DATA_DIR = PROJECT_ROOT / "data"
@@ -31,6 +32,9 @@ def _make(tmp_path, whitelist=("alice@gmail.com",), tokens=None):
         auth_config=cfg,
         auth_verifier=FakeVerifier(tokens),
     )
+    # Signed-in users here have already chosen usernames (see test_usernames).
+    give_username(app.state.database, "uid-alice", "Alice")
+    give_username(app.state.database, "uid-bob", "Bob")
     return app, TestClient(app)
 
 
@@ -45,7 +49,8 @@ def test_full_login_flow_grants_access(tmp_path):
     _, client = _make(tmp_path)
     resp = client.post("/login/session", json={"idToken": "tok-alice"})
     assert resp.status_code == 200 and resp.json() == {"ok": True}
-    assert client.get("/").status_code == 200  # session cookie now lets us in
+    resp = client.get("/", follow_redirects=False)
+    assert resp.status_code == 200  # session cookie now lets us in
 
 
 def test_non_whitelisted_email_is_forbidden(tmp_path):

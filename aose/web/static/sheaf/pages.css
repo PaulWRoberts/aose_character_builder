@@ -104,6 +104,15 @@
 .lost h1{margin:0 0 8px;font-size:30px}
 .lost p{font-style:italic;margin:0 0 16px}
 
+/* welcome (hosted first sign-in): the same card, holding the username form */
+.leafpage .welcome-form{display:grid;justify-items:center;gap:6px;margin:0}
+.leafpage .welcome-field{display:grid;gap:4px;justify-items:center}
+.leafpage .welcome-field .k{font-family:var(--cap);font-size:12px;letter-spacing:.08em;color:var(--mute)}
+.leafpage .welcome-field input{font:inherit;font-size:20px;text-align:center;width:min(280px,100%);padding:4px 8px;
+  background:rgba(255,250,230,.45);color:var(--ink);border:0;border-bottom:1.5px solid var(--ink);border-radius:0}
+.leafpage .welcome-hint{font-size:14px;color:var(--mute);margin:0 0 6px}
+.leafpage .welcome-form .auth-error{margin:0 0 8px}
+
 @media (max-width:900px){
   .roster-page{padding:12px 10px 6px}
   .roster{grid-template-columns:1fr;gap:28px}

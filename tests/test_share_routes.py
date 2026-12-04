@@ -7,6 +7,7 @@ from aose.characters.storage import delete_character, list_character_ids, load_c
 from aose.web.app import create_app
 from aose.web.auth.config import AuthConfig
 from aose.web.auth.verify import FakeVerifier, VerifiedUser
+from tests.conftest import give_username
 
 PROJECT_ROOT = Path(__file__).parent.parent
 DATA_DIR = PROJECT_ROOT / "data"
@@ -67,6 +68,9 @@ def _make(tmp_path, whitelist=("alice@gmail.com", "bob@example.org")):
         auth_verifier=FakeVerifier(tokens),
         examples_dir=PROJECT_ROOT / "examples",
     )
+    # Both users have already chosen usernames, so they pass the /welcome gate.
+    give_username(app.state.database, "uid-alice", "Alice")
+    give_username(app.state.database, "uid-bob", "Bob")
     return app, TestClient(app)
 
 

@@ -8,6 +8,7 @@ from fastapi.testclient import TestClient
 from aose.web.app import create_app
 from aose.web.auth.config import AuthConfig
 from aose.web.auth.verify import FakeVerifier, VerifiedUser
+from tests.conftest import create_campaign_as, give_username, request_join_as
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -27,6 +28,7 @@ def hosted(tmp_path):
     clients = {name: TestClient(app, follow_redirects=False) for name in tokens}
     for name, client in clients.items():
         assert client.post('/login/session', json={'idToken': name}).status_code == 200
+        give_username(app.state.database, f'uid-{name}', name.capitalize())
     return app, clients
 
 
@@ -37,8 +39,7 @@ def csrf(client, url='/campaigns'):
 
 
 def create_campaign(client):
-    response = client.post('/campaigns', data={'csrf': csrf(client), 'name': 'The Black March',
-                                              'display_name': 'Referee'})
+    response = client.post('/campaigns', data={'csrf': csrf(client), 'name': 'The Black March'})
     assert response.status_code == 303, response.text
     return response.headers['location']
 
@@ -76,7 +77,7 @@ def test_campaigns_require_auth_and_are_absent_locally(tmp_path):
 def test_csrf_and_membership_boundaries(hosted):
     app, clients = hosted
     alice, bob = clients['alice'], clients['bob']
-    assert alice.post('/campaigns', data={'name': 'Forgery', 'display_name': 'A'}).status_code == 403
+    assert alice.post('/campaigns', data={'name': 'Forgery'}).status_code == 403
     campaign = create_campaign(alice)
     assert alice.get(campaign).headers['cache-control'] == 'private, no-store'
     assert bob.get(campaign).status_code == 404
@@ -98,7 +99,7 @@ def test_invitation_get_does_not_admit_and_full_award_workflow(hosted):
     invitation = re.search(r'data-invitation-path="([^"]+)"', response.text).group(1)
     assert bob.get(invitation).status_code == 200
     assert bob.get(campaign).status_code == 404
-    response = bob.post(invitation, data={'csrf': csrf(bob, invitation), 'display_name': 'Briar'})
+    response = bob.post(invitation, data={'csrf': csrf(bob, invitation)})
     assert response.status_code == 303
     html = alice.get(campaign).text
     request_id = re.search(r'/requests/([^/]+)/approve', html).group(1)
@@ -177,7 +178,7 @@ def test_referee_hp_is_versioned_and_deduplicated(hosted):
     thorin = seeded_id(app, 'uid-alice')
     alice = clients['alice']
     service = CampaignService(app.state.database)
-    campaign = service.create('uid-alice', 'Health test', 'Referee')['id']
+    campaign = create_campaign_as(service, 'uid-alice', 'Health test', 'Referee')['id']
     assignment = complete_created_character(app, campaign, 'uid-alice', thorin)['id']
     owner = HostedCharacters(app.state.database, 'uid-alice')
     revision = owner.revision(thorin)
@@ -201,10 +202,10 @@ def test_peer_view_and_index_sharing_are_owner_controlled(hosted):
     thorin = seeded_id(app, 'uid-bob')
     alice, bob, eve = (clients[name] for name in ('alice', 'bob', 'eve'))
     service = CampaignService(app.state.database)
-    cid = service.create('uid-alice', 'Privacy test', 'Referee')['id']
+    cid = create_campaign_as(service, 'uid-alice', 'Privacy test', 'Referee')['id']
     token = service.invite(cid, 'uid-alice')['token']
     for name in ('bob', 'eve'):
-        request = service.request_join(token, f'uid-{name}', name.capitalize())
+        request = request_join_as(service, token, f'uid-{name}', name.capitalize())
         service.review_join(cid, 'uid-alice', request['id'], True)
     aid = complete_created_character(app, cid, 'uid-bob', thorin)['id']
     url = f'/campaigns/{cid}/characters/{aid}'
@@ -230,7 +231,7 @@ def test_award_item_bundle_form_and_reversal(hosted):
     thorin = seeded_id(app, 'uid-alice')
     alice = clients['alice']
     service = CampaignService(app.state.database)
-    cid = service.create('uid-alice', 'Treasure', 'Referee')['id']
+    cid = create_campaign_as(service, 'uid-alice', 'Treasure', 'Referee')['id']
     aid = complete_created_character(app, cid, 'uid-alice', thorin)['id']
     owner = HostedCharacters(app.state.database, 'uid-alice')
     before = load_character(thorin, owner)
@@ -267,7 +268,7 @@ def test_preview_displays_resolved_charges_values_and_scroll_contents(hosted):
     thorin = seeded_id(app, 'uid-alice')
     alice = clients['alice']
     service = CampaignService(app.state.database)
-    cid = service.create('uid-alice', 'Exact preview', 'Referee')['id']
+    cid = create_campaign_as(service, 'uid-alice', 'Exact preview', 'Referee')['id']
     aid = complete_created_character(app, cid, 'uid-alice', thorin)['id']
     data = app.state.game_data
     wand = next(i for i in data.items.values() if getattr(i, 'charge_dice', None))

@@ -9,6 +9,7 @@ from aose.characters.drafts import load_draft, save_draft
 from aose.characters.storage import list_character_ids, load_character, save_character
 from aose.models import RuleSet
 from aose.web.wizard import _wizard_steps
+from tests.conftest import create_campaign_as, request_join_as
 
 
 @pytest.fixture(scope="module")
@@ -35,7 +36,7 @@ def test_repository_rejects_owner_changes_to_effective_campaign_rules(tmp_path, 
     from aose.characters.database import Database, HostedCharacters
     db = Database(tmp_path / "campaign.sqlite3")
     service = CampaignService(db, game_data)
-    campaign = service.create("player", "Campaign", "Player")
+    campaign = create_campaign_as(service, "player", "Campaign", "Player")
     owner = HostedCharacters(db, "player")
     spec = _simple_character()
     identity = save_character("hero", spec, owner)
@@ -61,7 +62,7 @@ def test_bound_draft_load_requires_current_membership_and_policy(tmp_path):
     from starlette.requests import Request
     db = Database(tmp_path / "campaign.sqlite3")
     service = CampaignService(db)
-    campaign = service.create("player", "Campaign", "Player")
+    campaign = create_campaign_as(service, "player", "Campaign", "Player")
     policy = service.creation_rules(campaign["id"], "player")
     owner = HostedCharacters(db, "player")
     drafts = tmp_path / "drafts"
@@ -91,7 +92,7 @@ def campaign_setup(tmp_path):
     assert client.post("/login/session", json={"idToken": "tok-alice"}).status_code == 200
     service = CampaignService(app.state.database, app.state.game_data)
     rules = RuleSet(ascending_ac=True, weapon_proficiency=True, strict_mode=False)
-    campaign = service.create("uid-alice", "The GM's Expedition", "GM", ruleset=rules)
+    campaign = create_campaign_as(service, "uid-alice", "The GM's Expedition", "GM", ruleset=rules)
     return app, client, service, campaign["id"], rules, HostedCharacters(app.state.database, "uid-alice")
 
 
@@ -196,7 +197,7 @@ def test_assigned_repository_rejects_new_items_from_disabled_sources(tmp_path, g
     db = Database(tmp_path / "campaign.sqlite3")
     service = CampaignService(db, game_data)
     rules = RuleSet(disabled_content=["carcass_crawler_3:equipment"])
-    campaign = service.create("player", "Campaign", "Player", ruleset=rules)
+    campaign = create_campaign_as(service, "player", "Campaign", "Player", ruleset=rules)
     owner = HostedCharacters(db, "player", game_data=game_data)
     spec = _simple_character(rules)
     identity = save_character("hero", spec, owner)

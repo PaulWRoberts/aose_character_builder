@@ -3,6 +3,7 @@ import Index from './Index.svelte';
 import Settings from './Settings.svelte';
 import Sheet from './Sheet.svelte';
 import Wizard from './Wizard.svelte';
+import Welcome from './Welcome.svelte';
 import CampaignIndex from './campaigns/Index.svelte';
 import CampaignActivity from './campaigns/Activity.svelte';
 import CampaignReceipt from './campaigns/Receipt.svelte';
@@ -22,6 +23,7 @@ export const pages = {
   settings: Settings,
   sheet: Sheet,
   wizard: Wizard,
+  welcome: Welcome,
   'campaigns/index': CampaignIndex,
   'campaigns/activity': CampaignActivity,
   'campaigns/receipt': CampaignReceipt,

@@ -125,8 +125,7 @@ async def create(request: Request):
     service, _ = services(request)
     ruleset = (parse_ruleset_from_form(form, content_keys=_content_keys(request))
                if form.get('ruleset_form') == '1' else load_settings(request.state.settings_path))
-    campaign = service.create(current_uid(request), str(form.get('name', '')),
-                              str(form.get('display_name', '')), ruleset)
+    campaign = service.create(current_uid(request), str(form.get('name', '')), ruleset)
     return redirect('/campaigns/' + campaign['id'])
 
 
@@ -160,8 +159,7 @@ async def invitation(request: Request, token: str):
 @router.post('/join/{token}')
 async def join(request: Request, token: str):
     service, _ = services(request)
-    form = await request.form()
-    service.request_join(token, current_uid(request), str(form.get('display_name', '')))
+    service.request_join(token, current_uid(request))
     return redirect('/campaigns/join/' + token)
 
 

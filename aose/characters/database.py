@@ -98,6 +98,9 @@ class Database:
             conn.execute(_CHARACTERS_DDL.format(name="characters"))
             conn.execute("CREATE INDEX IF NOT EXISTS characters_owner ON characters(owner_uid)")
             conn.execute("CREATE TABLE IF NOT EXISTS hosted_users (uid TEXT PRIMARY KEY)")
+            # Site-wide usernames (aose.web.auth.usernames): insert-only.
+            conn.execute("""CREATE TABLE IF NOT EXISTS usernames (
+                uid TEXT PRIMARY KEY, username TEXT NOT NULL UNIQUE COLLATE NOCASE)""")
             conn.execute("""CREATE TABLE IF NOT EXISTS hosted_finalizations (
                 owner_uid TEXT NOT NULL, draft_id TEXT NOT NULL, character_id TEXT NOT NULL,
                 PRIMARY KEY(owner_uid, draft_id))""")

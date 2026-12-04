@@ -28,3 +28,42 @@ def pytest_sessionstart(session):  # noqa: ARG001 - pytest hook signature
     if not (ssr.FRONTEND_DIR / "node_modules").exists():
         subprocess.run([npm, "install"], cwd=ssr.FRONTEND_DIR, check=True)
     subprocess.run([npm, "run", "build"], cwd=ssr.FRONTEND_DIR, check=True)
+
+
+def give_username(database, uid, username):
+    """Give a hosted test user their username, so they pass the /welcome gate."""
+    from aose.web.auth.usernames import claim_username
+
+    return claim_username(database, uid, username)
+
+
+def ensure_username(database, uid, name):
+    """Idempotent ``give_username`` for service-level campaign tests.
+
+    ``name`` is coerced into a valid username (and made unique if another uid
+    holds it), so old display-name fixtures like "Other Ref" still work.
+    """
+    import re
+
+    from aose.web.auth.usernames import UsernameError, username_for
+
+    existing = username_for(database, uid)
+    if existing is not None:
+        return existing
+    base = re.sub(r"[^A-Za-z0-9_-]", "_", name)[:24].ljust(3, "_")
+    try:
+        return give_username(database, uid, base)
+    except UsernameError:
+        return give_username(database, uid, (base[:15] + "_" + re.sub(r"[^A-Za-z0-9_-]", "_", uid))[:24])
+
+
+def create_campaign_as(service, uid, name, display_name, *args, **kwargs):
+    """``CampaignService.create`` for a user whose username is ``display_name``."""
+    ensure_username(service.database, uid, display_name)
+    return service.create(uid, name, *args, **kwargs)
+
+
+def request_join_as(service, token, uid, display_name):
+    """``CampaignService.request_join`` for a user whose username is ``display_name``."""
+    ensure_username(service.database, uid, display_name)
+    return service.request_join(token, uid)

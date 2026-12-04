@@ -8,8 +8,10 @@ from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 
 from aose.web.auth.identity import normalise_email, safe_uid
 from aose.web.auth.verify import TokenError
-from aose.web.auth.workspace import seed_user_workspace
+from aose.web.auth.usernames import UsernameError, claim_username, username_for
+from aose.web.auth.workspace import current_uid, seed_user_workspace
 from aose.characters.database import HostedCharacters
+from aose.web.spa import page
 from aose.web.templating import make_templates
 
 router = APIRouter()
@@ -71,3 +73,40 @@ async def login_session(request: Request):
 async def logout(request: Request):
     request.session.clear()
     return RedirectResponse(url="/login", status_code=303)
+
+
+def _next_path(value) -> str:
+    """Only a local path: one leading ``/``, never ``//`` or a backslash."""
+    value = value if isinstance(value, str) else ""
+    if value.startswith("/") and not value.startswith("//") and "\\" not in value:
+        return value
+    return "/"
+
+
+def _welcome(request: Request, *, username: str = "", error: str = "", next_path: str = "/",
+             status_code: int = 200):
+    return page(request, "welcome", {"username": username, "error": error, "next": next_path},
+                status_code=status_code)
+
+
+@router.get("/welcome")
+async def welcome(request: Request):
+    next_path = _next_path(request.query_params.get("next"))
+    if username_for(request.app.state.database, current_uid(request)) is not None:
+        return RedirectResponse(url=next_path, status_code=303)
+    return _welcome(request, next_path=next_path)
+
+
+@router.post("/welcome")
+async def claim_welcome(request: Request):
+    form = await request.form()
+    next_path = _next_path(form.get("next"))
+    typed = str(form.get("username", ""))
+    try:
+        claim_username(request.app.state.database, current_uid(request), typed)
+    except UsernameError as exc:
+        if str(exc) == "Your username is already set.":
+            return RedirectResponse(url=next_path, status_code=303)
+        return _welcome(request, username=typed.strip(), error=str(exc), next_path=next_path,
+                        status_code=400)
+    return RedirectResponse(url=next_path, status_code=303)

@@ -11,6 +11,7 @@ from aose.models.ruleset import RuleSet
 from aose.web.app import create_app
 from aose.web.auth.config import AuthConfig
 from aose.web.auth.verify import FakeVerifier, VerifiedUser
+from tests.conftest import give_username
 
 PROJECT_ROOT = Path(__file__).parent.parent
 DATA_DIR = PROJECT_ROOT / "data"
@@ -44,6 +45,7 @@ def _auth_client(tmp_path):
     )
     tokens = {"tok-alice": VerifiedUser(uid="uid-alice", email="alice@gmail.com", email_verified=True)}
     app = create_app(data_dir=DATA_DIR, auth_config=cfg, auth_verifier=FakeVerifier(tokens))
+    give_username(app.state.database, "uid-alice", "Alice")
     return TestClient(app)
 
 

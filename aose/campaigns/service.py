@@ -49,6 +49,15 @@ def _text(value, label, maximum):
     return value.strip()
 
 
+def _username(database, uid):
+    """Members appear under their site-wide username (a denormalized copy)."""
+    from aose.web.auth.usernames import username_for
+    username = username_for(database, uid)
+    if username is None:
+        raise CampaignError(403, 'Choose a username first.')
+    return username
+
+
 def _campaign(row, uid):
     return {key: row[key] for key in ('id', 'name', 'status', 'revision')} | {
         'is_referee': row['referee_uid'] == uid,
@@ -105,9 +114,9 @@ class CampaignService:
         self.data = data
         ensure_schema(database)
 
-    def create(self, uid, name, display_name, ruleset=None):
+    def create(self, uid, name, ruleset=None):
         name = _text(name, 'Campaign name', 160)
-        display_name = _text(display_name, 'Display name', 80)
+        display_name = _username(self.database, uid)
         rules = _ruleset(ruleset)
         identity = uuid4().hex
         with self.database.transaction() as conn:
@@ -289,8 +298,8 @@ class CampaignService:
                     'already_member': membership is not None, 'requested': pending is not None,
                     'expires_at': invitation['expires_at']}
 
-    def request_join(self, token, uid, display_name):
-        display_name = _text(display_name, 'Display name', 80)
+    def request_join(self, token, uid):
+        display_name = _username(self.database, uid)
         with self.database.transaction() as conn:
             invitation = _invitation(conn, token)
             campaign_id = invitation['campaign_id']
