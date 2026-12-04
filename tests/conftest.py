@@ -11,13 +11,22 @@ from __future__ import annotations
 import os
 import shutil
 import subprocess
+import tempfile
 
 os.environ.setdefault("AOSE_SSR", "1")
 
+# Tests that leave a path argument out of create_app() fall back to the state
+# root, which defaults to the project root -- the developer's own characters/,
+# drafts/ and settings.json. Point it at a throwaway directory per process (and
+# so per xdist worker). Tests that care about it still set it via monkeypatch.
+os.environ["AOSE_STATE_DIR"] = tempfile.mkdtemp(prefix="aose-test-state-")
 
-def pytest_sessionstart(session):  # noqa: ARG001 - pytest hook signature
+
+def pytest_sessionstart(session):
     if os.environ.get("AOSE_SSR") != "1":
         return
+    if hasattr(session.config, "workerinput"):
+        return  # xdist worker: the controller already rebuilt the bundle
     from aose.web import ssr
 
     if not ssr.bundle_is_stale():
