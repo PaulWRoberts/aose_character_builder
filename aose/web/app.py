@@ -133,6 +133,9 @@ def create_app(
         app.include_router(share_router)
         from .campaign_routes import router as campaign_router
         app.include_router(campaign_router)
+        if auth_config.dev_login:
+            from .auth.dev_login import router as dev_login_router
+            app.include_router(dev_login_router)
 
     # Outside session + auth so the Svelte app sees every redirect (including the
     # auth gate's /login) as JSON, with any session cookie preserved.

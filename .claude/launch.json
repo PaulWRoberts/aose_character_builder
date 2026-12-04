@@ -1,0 +1,40 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "redesign-prototype",
+      "runtimeExecutable": "python",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "8137",
+        "--directory",
+        "docs/redesign"
+      ],
+      "port": 8137
+    },
+    {
+      "name": "aose-app",
+      "runtimeExecutable": ".venv/Scripts/python.exe",
+      "runtimeArgs": [
+        "-m",
+        "uvicorn",
+        "aose.web.app:app",
+        "--port",
+        "8138"
+      ],
+      "port": 8138
+    },
+    {
+      "name": "aose-app-auth",
+      "runtimeExecutable": ".venv/Scripts/python.exe",
+      "runtimeArgs": [
+        "-m",
+        "aose.devserver",
+        "--port",
+        "8139"
+      ],
+      "port": 8139
+    }
+  ]
+}

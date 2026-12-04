@@ -16,7 +16,8 @@ from aose.web.auth.identity import safe_uid
 from aose.web.auth.usernames import username_for
 from aose.web.auth.workspace import resolve_workspace
 
-_PUBLIC_PREFIXES = ("/login", "/logout", "/static", "/healthz", "/robots.txt")
+# /dev/login only exists when AuthConfig.dev_login mounts it; otherwise 404.
+_PUBLIC_PREFIXES = ("/login", "/logout", "/static", "/healthz", "/robots.txt", "/dev/login")
 
 # A character's one address. Anonymous GETs pass through to the route, which
 # serves it read-only if shared and otherwise redirects to /login. Only this

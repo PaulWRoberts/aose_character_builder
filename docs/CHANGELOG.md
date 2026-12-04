@@ -8,6 +8,7 @@ For the living architecture (how the subsystems fit together *now*), see
 
 | Date | Feature | Branch | Spec/Plan slug |
 |---|---|---|---|
+| 2026-12-04 | Local hosted testing: `python -m aose.devserver` (launch config `aose-app-auth`) runs signed-in mode on `.devstate/` with a seeded campaign; localhost-only `GET /dev/login?as=<Name>` replaces Google/emulator sign-in; `.claude/launch.json` now tracked | main | — (tooling) |
 | 2026-12-04 | UI fixes: `InlineEdit` styles moved site-wide (components.css) so the campaign roster name is no longer drawn as a boxed button; sheet Class/Level/Race/Align. row wraps instead of widening under the meta block on long race names | claude/inline-edit-header-fixes | — (bugfix) |
 | 2026-12-04 | Test speed: `tests/conftest.py` parses each data dir once per process and hands out pickled copies (suite ~1m23s → ~48s on 4 cores); `fastapi` capped below 0.166 so new minors are adopted deliberately | claude/shared-test-fixtures | — (tooling) |
 | 2026-12-04 | Stable character ids (`/character/<id>`, no slug; hosted DB migrated in place), sharing as a `shared` flag at one address (`/share/<token>` removed), immutable site-wide usernames chosen at `/welcome`, Player/Campaign rows on the sheet with inline rename (`InlineEdit`) and referee campaign rename | feat/stable-ids-sheet-identity | 2026-12-04-stable-ids-and-sheet-identity |

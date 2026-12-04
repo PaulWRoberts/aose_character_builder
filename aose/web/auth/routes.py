@@ -41,6 +41,7 @@ async def login_form(request: Request):
             "firebase_project_id": cfg.firebase_project_id,
             "use_emulator": cfg.use_emulator,
             "emulator_host": cfg.emulator_host,
+            "dev_login": cfg.dev_login,
         },
     )
 

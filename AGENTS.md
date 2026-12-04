@@ -48,6 +48,19 @@ npm --prefix frontend run build
 `uvicorn` bare won't work — the venv isn't auto-activated. The built bundle
 (`aose/web/static/app/`) is gitignored; without it pages show a "not built" notice.
 
+**Hosted-only pages (campaigns, sharing, usernames) need signed-in mode.** Don't
+test a copy of the page — run the real thing with dev sign-in (`preview_start`
+name `aose-app-auth`, or the command below). It uses a throwaway `.devstate/`
+and seeds "Dev Campaign" (`Referee` GM, `Player` member with a character,
+`Player2` pending). Sign in by visiting `/dev/login?as=Referee` (any 3–24 char
+name works). Tabs share cookies per host, so to be two users at once use
+`http://referee.localhost:8139/...` and `http://player.localhost:8139/...`.
+`--reset` re-seeds.
+
+```powershell
+.venv\Scripts\python.exe -m aose.devserver --reset
+```
+
 ## Tests
 
 ```powershell

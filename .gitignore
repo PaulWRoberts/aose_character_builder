@@ -34,8 +34,9 @@ Thumbs.db
 /drafts/
 /settings.json
 
-# Claude Code local settings
-.claude/
+# Claude Code local settings (launch.json is shared: preview configs for sessions)
+.claude/*
+!.claude/launch.json
 
 # Copyrighted source PDFs for the content-import pipeline
 import/pdfs/
@@ -50,6 +51,7 @@ users/
 /deploy/data/
 /aose.sqlite3*
 /.test-runs/
+/.devstate/
 /.pytest-hosted-*/
 
 # Svelte front end: dependencies and build output (npm --prefix frontend run build)

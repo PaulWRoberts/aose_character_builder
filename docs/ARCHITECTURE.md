@@ -1087,6 +1087,16 @@ change. Auth is enabled by setting `AOSE_AUTH=1`.
   routes to the emulator and `build_verifier` selects `EmulatorTokenVerifier`,
   which reads the payload directly because emulator tokens are unsigned. The
   project `aud`/`iss` checks still apply.
+- **Dev sign-in (`/dev/login`)** — `python -m aose.devserver` (launch config
+  `aose-app-auth`, port 8139) runs auth-on against a throwaway `.devstate/` and
+  seeds "Dev Campaign": `Referee` runs it, `Player` is a member with one
+  character, `Player2` has a pending join request. `GET /dev/login?as=<Name>`
+  signs in as uid `dev-<name>` with username `<Name>`, seeding the workspace
+  like a real first sign-in and bypassing the whitelist. Three guards: the
+  router mounts only with `AuthConfig.dev_login` (`AOSE_DEV_LOGIN=1`),
+  `from_env` refuses that without `AOSE_COOKIE_INSECURE=1`, and the route 404s
+  for non-loopback clients. Cookies are per host name, so two users side by
+  side need two hosts (`referee.localhost:8139`, `player.localhost:8139`).
 - **Export / import** — `GET /character/{id}/export` returns a JSON download of
   the full `CharacterSpec`. `POST /import` accepts a JSON file upload, validates
   it as a `CharacterSpec`, saves it under a new id, and redirects to the sheet.

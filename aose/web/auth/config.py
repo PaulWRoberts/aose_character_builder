@@ -20,6 +20,9 @@ class AuthConfig:
     use_emulator: bool
     emulator_host: str
     cookie_secure: bool
+    # Local-only ``/dev/login`` (see aose/web/auth/dev_login.py). Never on in a
+    # deployment: ``from_env`` refuses it unless cookies are also insecure.
+    dev_login: bool = False
 
     @staticmethod
     def from_env(project_root: Path) -> "AuthConfig | None":
@@ -40,6 +43,13 @@ class AuthConfig:
                 "Generate one with: python -c \"import secrets; print(secrets.token_urlsafe(32))\""
             )
         emulator_host = os.environ.get("FIREBASE_AUTH_EMULATOR_HOST", "")
+        cookie_secure = os.environ.get("AOSE_COOKIE_INSECURE", "").lower() not in ("1", "true", "yes")
+        dev_login = os.environ.get("AOSE_DEV_LOGIN", "").lower() in ("1", "true", "yes")
+        if dev_login and cookie_secure:
+            raise ValueError(
+                "AOSE_DEV_LOGIN is a localhost-only development tool and needs "
+                "AOSE_COOKIE_INSECURE=1 as well. Never set it in a deployment."
+            )
         return AuthConfig(
             session_secret=session_secret,
             whitelist_path=project_root / os.environ.get("AOSE_WHITELIST", "whitelist.txt"),
@@ -49,6 +59,6 @@ class AuthConfig:
             firebase_auth_domain=os.environ.get("AOSE_FIREBASE_AUTH_DOMAIN", ""),
             use_emulator=bool(emulator_host),
             emulator_host=emulator_host,
-            cookie_secure=os.environ.get("AOSE_COOKIE_INSECURE", "").lower()
-            not in ("1", "true", "yes"),
+            cookie_secure=cookie_secure,
+            dev_login=dev_login,
         )
