@@ -412,3 +412,63 @@ def test_sheet_rename_round_trip(hosted):
         'csrf': payload['data']['campaign_csrf'], 'name': 'The Red March', 'next': f'/character/{thorin}'})
     assert response.headers['location'] == f'/character/{thorin}'
     assert 'The Red March' in alice.get(f'/character/{thorin}').text
+
+
+def test_unidentified_award_peer_view_and_referee_identify(hosted):
+    from aose.campaigns.service import CampaignService
+    from aose.characters.database import HostedCharacters
+    from aose.characters.storage import load_character
+    app, clients = hosted
+    thorin = seeded_id(app, 'uid-bob')
+    alice, bob, eve = (clients[name] for name in ('alice', 'bob', 'eve'))
+    service = CampaignService(app.state.database)
+    cid = create_campaign_as(service, 'uid-alice', 'Mystery', 'Referee')['id']
+    token = service.invite(cid, 'uid-alice')['token']
+    for name in ('bob', 'eve'):
+        request = request_join_as(service, token, f'uid-{name}', name.capitalize())
+        service.review_join(cid, 'uid-alice', request['id'], True)
+    aid = complete_created_character(app, cid, 'uid-bob', thorin)['id']
+    url = f'/campaigns/{cid}/characters/{aid}'
+    assert bob.post(url + '/sharing', data={'csrf': csrf(bob), 'shared': '1'}).status_code == 303
+    prefix = f'grant_{aid}_'
+    response = alice.post(f'/campaigns/{cid}/awards/preview', data={
+        'csrf': csrf(alice), 'recipient': aid, 'xp_mode': 'each', 'xp_amount': '0',
+        prefix + 'kind': ['magic_item', 'enchanted'],
+        prefix + 'catalog_id': ['ring_protection_plus_1', ''],
+        prefix + 'base_id': ['', 'sword'], prefix + 'enchantment_id': ['', 'sword_plus_1'],
+        prefix + 'quantity': ['1', '1'], prefix + 'appearance': ['a plain iron band', ''],
+        prefix + 'identified': ['0', '1'],
+    })
+    assert response.status_code == 303, response.text
+    operation_id = response.headers['location'].rsplit('/', 1)[-1]
+    assert alice.post(f'/campaigns/{cid}/awards/{operation_id}/confirm',
+                      data={'csrf': csrf(alice)}).status_code == 303
+    owner = HostedCharacters(app.state.database, 'uid-bob')
+    spec = load_character(thorin, owner)
+    ring = next(m for m in spec.magic_items if m.catalog_id == 'ring_protection_plus_1')
+    assert not ring.identified and ring.appearance == 'a plain iron band'
+    assert next(i for i in spec.items if i.enchantment_id == 'sword_plus_1').identified
+
+    referee_page = alice.get(url).text
+    assert 'Ring of Protection +1' in referee_page and 'Identify' in referee_page
+    for viewer in (eve, bob):
+        page = viewer.get(url).text
+        assert 'Ring of Protection' not in page
+        assert 'a plain iron band (unidentified)' in page
+    assert 'Ring of Protection' not in bob.get(f'/character/{thorin}/print').text
+    receipts = bob.get('/campaigns/receipts').text
+    assert 'Ring of Protection' not in receipts
+
+    revision = owner.revision(thorin)
+    page = alice.get(url).text
+    op = re.search(r'name="operation_id" value="([^"]+)"', page).group(1)
+    identified = alice.post(url + '/identify', data={
+        'csrf': csrf(alice), 'instance_id': ring.instance_id, 'revision': revision,
+        'operation_id': op})
+    assert identified.status_code == 303, identified.text
+    assert 'Identification receipt' in alice.get(identified.headers['location']).text
+    assert next(m for m in load_character(thorin, owner).magic_items
+                if m.instance_id == ring.instance_id).identified
+    assert eve.post(url + '/identify', data={
+        'csrf': csrf(eve), 'instance_id': ring.instance_id, 'revision': revision + 1,
+        'operation_id': 'x'}).status_code in (403, 404)

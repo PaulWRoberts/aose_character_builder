@@ -5,7 +5,7 @@
   import { campaignTime } from '../../lib/format.js';
   let { data } = $props();
   const receipt = $derived(data.receipt);
-  const heading = $derived(receipt.kind === 'reversal' ? 'Award reversed' : receipt.kind === 'health' ? 'Health receipt' : 'Award receipt');
+  const heading = $derived(receipt.kind === 'reversal' ? 'Award reversed' : receipt.kind === 'health' ? 'Health receipt' : receipt.kind === 'identify' ? 'Identification receipt' : 'Award receipt');
 </script>
 
 <Shell title="Award receipt — AOSE">

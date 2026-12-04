@@ -25,6 +25,7 @@
       <table><caption>Items and treasure</caption><thead><tr><th>Item</th><th>Before</th><th>Change</th><th>After</th></tr></thead><tbody>
         {#each details.items as item, i (i)}
           <tr><td>{item.name}
+            {#if item.unidentified && item.disguise !== item.name}<span class="campaign-item-detail">Unidentified · player sees “{item.disguise}”</span>{/if}
             {#if has(item.value)}<span class="campaign-item-detail">{item.value} GP per piece{#if item.damaged} · damaged{/if}</span>{/if}
             {#if item.charges_remaining !== undefined && item.charges_remaining !== null}<span class="campaign-item-detail">Charges: {item.charges_remaining} / {item.charges_max}</span>{/if}
             {#if has(item.spell_ids)}<span class="campaign-item-detail">Spells: {item.spell_ids.join(', ')}</span>{/if}
