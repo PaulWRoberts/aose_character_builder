@@ -459,14 +459,26 @@ def test_unidentified_award_peer_view_and_referee_identify(hosted):
     receipts = bob.get('/campaigns/receipts').text
     assert 'Ring of Protection' not in receipts
 
+    potion = alice.post(f'/campaigns/{cid}/awards/preview', data={
+        'csrf': csrf(alice), 'recipient': aid, 'xp_mode': 'each', 'xp_amount': '0',
+        prefix + 'kind': 'magic_item', prefix + 'catalog_id': 'potion_clairaudience',
+        prefix + 'quantity': '1', prefix + 'identified': '0', prefix + 'appearance': ''})
+    assert potion.status_code == 303, potion.text
+    assert alice.post(potion.headers['location'] + '/confirm', data={'csrf': csrf(alice)}).status_code == 303
     revision = owner.revision(thorin)
     page = alice.get(url).text
-    op = re.search(r'name="operation_id" value="([^"]+)"', page).group(1)
+    ops = re.findall(r'name="operation_id" value="([^"]+)"', page)
+    assert len(ops) == 2 and len(set(ops)) == 2   # one operation per Identify form
+    assert 'name="reason"' in page
+    ring_form = next(f for f in re.findall(r'<form[^>]*/identify".*?</form>', page, re.S)
+                     if ring.instance_id in f)
+    op = re.search(r'name="operation_id" value="([^"]+)"', ring_form).group(1)
     identified = alice.post(url + '/identify', data={
         'csrf': csrf(alice), 'instance_id': ring.instance_id, 'revision': revision,
-        'operation_id': op})
+        'operation_id': op, 'reason': 'Sage consulted'})
     assert identified.status_code == 303, identified.text
-    assert 'Identification receipt' in alice.get(identified.headers['location']).text
+    receipt_page = alice.get(identified.headers['location']).text
+    assert 'Identification receipt' in receipt_page and 'Sage consulted' in receipt_page
     assert next(m for m in load_character(thorin, owner).magic_items
                 if m.instance_id == ring.instance_id).identified
     assert eve.post(url + '/identify', data={

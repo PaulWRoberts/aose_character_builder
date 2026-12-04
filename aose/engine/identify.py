@@ -17,12 +17,12 @@ from __future__ import annotations
 import dataclasses
 
 from aose.data.loader import GameData
-from aose.models import Armor, CharacterSpec, Container, MagicItem, Weapon
+from aose.models import CharacterSpec, Container, MagicItem
 
 GENERIC_DESCRIPTION = "An unidentified magic item. Ask your referee to identify it."
 PREFIX = "unid:"
 
-_CATEGORY_NOUN = {"magic_potions": "potion", "magic_rings": "ring"}
+_CATEGORY_NOUN = {"magic_potions": "potion", "magic_rings": "ring", "scrolls": "scroll"}
 _ROD_STAFF_WAND = {"rod", "staff", "wand"}
 
 
@@ -62,10 +62,6 @@ def _noun(inst, data: GameData) -> str:
     if base.category == "magic_rods_staves_wands":
         first = base.name.split()[0].lower() if base.name else ""
         return first if first in _ROD_STAFF_WAND else "rod, staff or wand"
-    if isinstance(base, Weapon):
-        return "weapon"
-    if isinstance(base, Armor):
-        return "armour"
     return "magic item"
 
 
@@ -136,16 +132,37 @@ def disguise(spec: CharacterSpec, data: GameData) -> tuple[CharacterSpec, GameDa
     return shown, overlay
 
 
-def identify(spec: CharacterSpec, instance_id: str) -> None:
-    """Mark one unidentified instance (PC or retainer world) identified."""
+def identify(spec: CharacterSpec, instance_id: str, data: GameData | None = None) -> None:
+    """Mark one unidentified instance (PC or retainer world) identified and
+    drop its appearance.  With ``data``, an identified stackable then folds
+    into a matching stack at the same location, as if it had arrived known."""
     for _, world in _worlds(spec):
         for inst in [*world.items, *world.magic_items]:
             if inst.instance_id == instance_id:
                 if not is_unidentified(inst):
                     raise ValueError("This item is already identified.")
-                inst.identified = True
+                inst.identified, inst.appearance = True, ""
+                if data is not None and inst in world.items:
+                    _fold_into_twin(world, inst, data)
                 return
     raise ValueError("No such unidentified item.")
+
+
+def _fold_into_twin(world: CharacterSpec, inst, data: GameData) -> None:
+    from aose.engine.equip import is_stackable
+    if inst.equip is not None or not is_stackable(data.items.get(inst.catalog_id)):
+        return
+    twin = next((i for i in world.items if i is not inst
+                 and (i.catalog_id, i.enchantment_id, i.location) ==
+                     (inst.catalog_id, inst.enchantment_id, inst.location)
+                 and i.identified and not i.appearance), None)
+    if twin is None:
+        return
+    twin.count += inst.count
+    world.items.remove(inst)
+    for launcher in world.items:   # loaded ammo follows the merged stack
+        if launcher.loaded_ammo_id == inst.instance_id:
+            launcher.loaded_ammo_id = twin.instance_id
 
 
 def unidentified_entries(spec: CharacterSpec, data: GameData) -> list[dict]:

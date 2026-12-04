@@ -158,3 +158,41 @@ def test_export_spec(data):
     assert out.other_possessions.count("Unidentified potion") == 2
     assert "sword_plus_1" not in out.model_dump_json()
     assert spec.magic_items[0].catalog_id == "ring_protection_plus_1"
+
+
+def test_catalog_scrolls_are_unidentified_scrolls(data):
+    from aose.engine.identify import disguised_name
+    scroll = ItemInstance(instance_id="s", catalog_id="scroll_of_protection_from_undead", identified=False)
+    assert disguised_name(scroll, data) == "Unidentified scroll"
+
+
+def test_identify_clears_appearance_and_merges_into_twin_stack(data):
+    from aose.engine.identify import identify
+    twin = ItemInstance(instance_id="known", catalog_id="potion_clairaudience", count=1)
+    away = ItemInstance(instance_id="away", catalog_id="potion_clairaudience", count=4, location=STASHED)
+    unid = ItemInstance(instance_id="unid", catalog_id="potion_clairaudience", count=2,
+                        identified=False, appearance="a fizzing vial")
+    spec = make_spec(items=[twin, away, unid], magic_items=[ring(appearance="a plain iron band")])
+    identify(spec, "unid", data)
+    assert [(i.instance_id, i.count, i.location.kind) for i in spec.items] == \
+        [("known", 3, "carried"), ("away", 4, "stashed")]
+    identify(spec, "ring1")
+    assert spec.magic_items[0].identified and spec.magic_items[0].appearance == ""
+
+
+def test_identify_without_twin_keeps_the_stack(data):
+    from aose.engine.identify import identify
+    unid = ItemInstance(instance_id="unid", catalog_id="potion_clairaudience", count=2,
+                        identified=False, appearance="a fizzing vial")
+    spec = make_spec(items=[unid])
+    identify(spec, "unid", data)
+    assert [(i.instance_id, i.count, i.identified, i.appearance) for i in spec.items] == \
+        [("unid", 2, True, "")]
+
+
+def test_identified_equippables_never_merge(data):
+    from aose.engine.identify import identify
+    known = ItemInstance(instance_id="a", catalog_id="sword", enchantment_id="sword_plus_1")
+    spec = make_spec(items=[known, sword()])
+    identify(spec, "sw1", data)
+    assert [(i.instance_id, i.count) for i in spec.items] == [("a", 1), ("sw1", 1)]

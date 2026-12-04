@@ -93,3 +93,13 @@ def test_identify_in_retainer_world_has_a_receipt_entry(party):
     receipt = service.identify("camp", "ref", "pc-alice", "rr", revision, "op-r")
     names = [i["name"] for i in receipt["recipients"][0]["details"]["items"]]
     assert names == ["Ring of Protection +1"]
+
+
+def test_identify_records_reason(party):
+    database, service = party
+    award(service, [RING])
+    spec, revision = character(database)
+    receipt = service.identify("camp", "ref", "pc-alice", spec.magic_items[0].instance_id, revision,
+                               "op-reason", reason="Cast identify at the sage's tower")
+    assert receipt["reason"] == "Cast identify at the sage's tower"
+    assert service.receipt(receipt["id"], "alice")["reason"] == "Cast identify at the sage's tower"

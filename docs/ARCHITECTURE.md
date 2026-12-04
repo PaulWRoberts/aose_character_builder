@@ -249,6 +249,8 @@ kineticist Mental Defence (`mental_powers` +2), knight Strength of Will
   unidentified; unidentified stacks never merge with identified ones
   (`storage._merge_target` keys on both fields); JSON export goes through
   `export_spec` (enchanted → plain base, other magic → a possession line).
+  `identify()` clears the appearance and folds an identified stackable into a
+  matching known stack at the same location (equippables never merge).
 
 ### Enchantment composition
 
@@ -1204,8 +1206,9 @@ editing uses `frontend/src/components/sheaf/InlineEdit.svelte` against
   `identified`, with an optional referee `appearance`; non-referee receipt
   readers get disguised names with catalog/enchantment ids and charges
   stripped. `AwardsService.identify` (referee-only, revision + single-use
-  operation id, kind `identify`, not reversible) is driven from the campaign
-  character page, which lists unidentified items for the referee and renders
+  operation id per Identify form, optional reason, kind `identify`, not
+  reversible) is driven from the campaign character page, which lists
+  unidentified items for the referee and renders
   peers a disguised sheet. Conservative reversal requires all
   assignments active and every target still at its exact post-award revision;
   it restores stored pre-award state atomically and appends a linked reversal.

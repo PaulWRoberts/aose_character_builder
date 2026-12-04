@@ -512,7 +512,7 @@ class AwardsService:
             entry = next((e for e in _identify.unidentified_entries(before, self.data)
                           if e["instance_id"] == instance_id), None)
             try:
-                _identify.identify(after, instance_id)
+                _identify.identify(after, instance_id, self.data)
             except ValueError as error:
                 raise CampaignError(400, str(error)) from error
             recipient = self._recipient(row, before, after, {})

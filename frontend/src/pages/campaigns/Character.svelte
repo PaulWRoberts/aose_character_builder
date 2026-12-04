@@ -12,7 +12,7 @@
       <table><thead><tr><th>Item</th><th>Player sees</th><th>Where</th><th></th></tr></thead><tbody>
         {#each data.unidentified as item (item.instance_id)}
           <tr><td>{item.name}{#if item.count > 1} ×{item.count}{/if}</td><td>{item.disguise}</td><td>{item.owner ? `${item.owner} · ` : ''}{item.location}</td>
-            <td><form method="post" action="/campaigns/{data.campaign_id}/characters/{data.assignment_id}/identify"><Token csrf={data.csrf} /><input type="hidden" name="instance_id" value={item.instance_id}><input type="hidden" name="revision" value={data.character.revision}><input type="hidden" name="operation_id" value={data.operation_id}><button class="btn">Identify</button></form></td></tr>
+            <td><form method="post" action="/campaigns/{data.campaign_id}/characters/{data.assignment_id}/identify"><Token csrf={data.csrf} /><input type="hidden" name="instance_id" value={item.instance_id}><input type="hidden" name="revision" value={data.character.revision}><input type="hidden" name="operation_id" value={item.operation_id}><label class="campaign-inline">Reason<input name="reason" maxlength="2000" placeholder="optional" aria-label="Reason for identifying {item.name}"></label><button class="btn">Identify</button></form></td></tr>
         {/each}
       </tbody></table>
     </div></section>

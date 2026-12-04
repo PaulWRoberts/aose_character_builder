@@ -289,10 +289,11 @@ async def character(request: Request, campaign_id: str, assignment_id: str):
                                       projected_spec=projected)
     unidentified = (awards.unidentified(campaign_id, current_uid(request), assignment_id)
                     if referee else [])
+    for item in unidentified:   # one single-use operation per Identify form
+        item['operation_id'] = uuid.uuid4().hex
     return render(request, 'campaigns/character', {'campaign_id': campaign_id,
         'character': result['character'], 'assignment_id': assignment_id,
-        'sheet_html': readonly_html, 'is_referee': referee, 'unidentified': unidentified,
-        'operation_id': uuid.uuid4().hex})
+        'sheet_html': readonly_html, 'is_referee': referee, 'unidentified': unidentified})
 
 
 @router.post('/{campaign_id}/characters/{assignment_id}/identify')
@@ -301,7 +302,7 @@ async def identify(request: Request, campaign_id: str, assignment_id: str):
     form = await request.form()
     result = awards.identify(campaign_id, current_uid(request), assignment_id,
         str(form.get('instance_id', '')), integer(form.get('revision'), 'Revision', minimum=1),
-        str(form.get('operation_id', '')))
+        str(form.get('operation_id', '')), reason=str(form.get('reason', '')))
     return redirect('/campaigns/receipts/' + result['id'])
 
 
