@@ -170,13 +170,16 @@ async function follow(location, ctx) {
 async function commit(body, ctx) {
   const before = app.pageKey;
   if (ctx.history === 'push' && ctx.url !== currentPath()) window.history.pushState({}, '', ctx.url);
-  else if (ctx.history === 'replace') window.history.replaceState({}, '', ctx.url);
+  // same address: keep the entry's state (a retainer view lives in it)
+  else if (ctx.history === 'replace') {
+    window.history.replaceState(ctx.url === currentPath() ? (window.history.state ?? {}) : {}, '', ctx.url);
+  }
   if (ctx.history !== 'none') app.url = ctx.url;
   app.fromPost = ctx.history === 'none';
   apply(body, ctx.history === 'none' ? (body.url ?? app.url) : app.url);
   const changedPage = app.pageKey !== before;
   if (changedPage) {
-    closeOverlay({ restoreFocus: false });
+    closeOverlay({ restoreFocus: false, back: false });
     window.scrollTo(0, 0);
   }
   await tick();

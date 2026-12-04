@@ -52,7 +52,8 @@
   {/if}
   {#if group.kind === 'animal'}
     {#each group.equipped as row (key(row))}
-      <ItemModal {row} state="equipped" idPrefix="animal-{group.id}-eq" urlPrefix="{charUrl}/animal/{group.id}" srcId={group.id} />
+      <!-- worn barding: Unequip returns it to the pack; it is not a free item to Move -->
+      <ItemModal {row} state="equipped" idPrefix="animal-{group.id}-eq" urlPrefix="{charUrl}/animal/{group.id}" srcId={group.id} movable={false} />
     {/each}
   {/if}
   {#each group.containers as c (c.instance_id)}
@@ -77,8 +78,8 @@
   {#each group.containers as c (c.instance_id)}<ContainerModal {c} {group} urlPrefix={charUrl} />{/each}
 {/each}
 
+<!-- every location's treasure, a retainer's included (theirs: a sale pays them) -->
 {#each groups as group (`${group.kind}:${group.id ?? ''}`)}
-  {#if group.kind !== 'retainer'}
     {#each group.coins as c (c.denom)}<CoinModal {c} {group} urlPrefix={charUrl} />{/each}
     {#each group.treasure_gems as g (g.instance_id)}<GemModal {g} {group} urlPrefix={charUrl} />{/each}
     {#each group.treasure_jewellery as j (j.instance_id)}<JewelleryModal {j} {group} urlPrefix={charUrl} />{/each}
@@ -88,7 +89,6 @@
       {#each cont.stowed_gems as g (g.instance_id)}<GemModal {g} group={loc} urlPrefix={charUrl} />{/each}
       {#each cont.stowed_jewellery as j (j.instance_id)}<JewelleryModal {j} group={loc} urlPrefix={charUrl} />{/each}
     {/each}
-  {/if}
 {/each}
 
 {#each groups as group (`${group.kind}:${group.id ?? ''}`)}

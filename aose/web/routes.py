@@ -490,14 +490,16 @@ async def add_coins(request: Request, character_id: str):
         raise HTTPException(400, "count must be an integer")
     loc = _loc(loc_kind, loc_id)
     if count > 0:
-        _storage.add_coins(spec, denom, count, loc)
+        try:
+            _storage.add_coins(spec, denom, count, loc)
+        except _storage.StorageError as e:
+            raise HTTPException(400, str(e))
     elif count < 0:
         # Clamped removal: remove as many as available, never below 0
-        remove_count = min(-count, sum(
-            s.count for s in spec.coins if s.denom == denom and s.location == loc
-        ))
-        if remove_count > 0:
-            _storage._take_coins(spec, denom, remove_count, loc)
+        try:
+            _storage.drop_coins(spec, denom, -count, loc)
+        except _storage.StorageError as e:
+            raise HTTPException(400, str(e))
     save_character(character_id, spec, request.state.characters_dir)
     return RedirectResponse(f"/character/{character_id}", status_code=303)
 
@@ -1404,6 +1406,16 @@ def _truthy(value: str) -> bool:
     return str(value).lower() in ("1", "true", "on", "yes")
 
 
+def _treasure_world(spec, instance_id: str):
+    """The record (PC or retainer) holding gem/jewellery ``instance_id``: a
+    retainer's treasure is theirs, so selling it pays them."""
+    from aose.engine.storage import StorageError, treasure_world
+    try:
+        return treasure_world(spec, instance_id)
+    except StorageError as e:
+        raise ValuableError(str(e))
+
+
 @router.post("/character/{character_id}/gems/add")
 async def sheet_gem_add(request: Request, character_id: str):
     # Read form manually: the template sends two "value" fields (dropdown + custom
@@ -1428,7 +1440,8 @@ async def sheet_gem_adjust(request: Request, character_id: str,
                            instance_id: str = Form(...), delta: int = Form(...)):
     spec = _load_spec_or_404(request, character_id)
     try:
-        spec.gems = valuables_engine.adjust_gem_count(spec.gems, instance_id, delta)
+        w = _treasure_world(spec, instance_id)
+        w.gems = valuables_engine.adjust_gem_count(w.gems, instance_id, delta)
     except ValuableError as e:
         raise HTTPException(400, str(e))
     save_character(character_id, spec, request.state.characters_dir)
@@ -1440,9 +1453,10 @@ async def sheet_gem_sell(request: Request, character_id: str,
                          instance_id: str = Form(...)):
     spec = _load_spec_or_404(request, character_id)
     try:
-        spec.gems, new_gold = valuables_engine.sell_gem(
-            spec.gems, _get_gold(spec), instance_id)
-        _set_gold(spec, new_gold)
+        w = _treasure_world(spec, instance_id)
+        w.gems, new_gold = valuables_engine.sell_gem(
+            w.gems, _get_gold(w), instance_id)
+        _set_gold(w, new_gold)
     except ValuableError as e:
         raise HTTPException(400, str(e))
     save_character(character_id, spec, request.state.characters_dir)
@@ -1454,9 +1468,10 @@ async def sheet_gem_sell_all(request: Request, character_id: str,
                              instance_id: str = Form(...)):
     spec = _load_spec_or_404(request, character_id)
     try:
-        spec.gems, new_gold = valuables_engine.sell_gem_all(
-            spec.gems, _get_gold(spec), instance_id)
-        _set_gold(spec, new_gold)
+        w = _treasure_world(spec, instance_id)
+        w.gems, new_gold = valuables_engine.sell_gem_all(
+            w.gems, _get_gold(w), instance_id)
+        _set_gold(w, new_gold)
     except ValuableError as e:
         raise HTTPException(400, str(e))
     save_character(character_id, spec, request.state.characters_dir)
@@ -1468,7 +1483,8 @@ async def sheet_gem_remove(request: Request, character_id: str,
                            instance_id: str = Form(...)):
     spec = _load_spec_or_404(request, character_id)
     try:
-        spec.gems = valuables_engine.remove_gem(spec.gems, instance_id)
+        w = _treasure_world(spec, instance_id)
+        w.gems = valuables_engine.remove_gem(w.gems, instance_id)
     except ValuableError as e:
         raise HTTPException(400, str(e))
     save_character(character_id, spec, request.state.characters_dir)
@@ -1497,8 +1513,9 @@ async def sheet_jewellery_toggle_damaged(request: Request, character_id: str,
                                          damaged: str = Form("")):
     spec = _load_spec_or_404(request, character_id)
     try:
-        spec.jewellery = valuables_engine.set_jewellery_damaged(
-            spec.jewellery, instance_id, _truthy(damaged))
+        w = _treasure_world(spec, instance_id)
+        w.jewellery = valuables_engine.set_jewellery_damaged(
+            w.jewellery, instance_id, _truthy(damaged))
     except ValuableError as e:
         raise HTTPException(400, str(e))
     save_character(character_id, spec, request.state.characters_dir)
@@ -1510,9 +1527,10 @@ async def sheet_jewellery_sell(request: Request, character_id: str,
                                instance_id: str = Form(...)):
     spec = _load_spec_or_404(request, character_id)
     try:
-        spec.jewellery, new_gold = valuables_engine.sell_jewellery(
-            spec.jewellery, _get_gold(spec), instance_id)
-        _set_gold(spec, new_gold)
+        w = _treasure_world(spec, instance_id)
+        w.jewellery, new_gold = valuables_engine.sell_jewellery(
+            w.jewellery, _get_gold(w), instance_id)
+        _set_gold(w, new_gold)
     except ValuableError as e:
         raise HTTPException(400, str(e))
     save_character(character_id, spec, request.state.characters_dir)
@@ -1524,8 +1542,9 @@ async def sheet_jewellery_remove(request: Request, character_id: str,
                                  instance_id: str = Form(...)):
     spec = _load_spec_or_404(request, character_id)
     try:
-        spec.jewellery = valuables_engine.remove_jewellery(
-            spec.jewellery, instance_id)
+        w = _treasure_world(spec, instance_id)
+        w.jewellery = valuables_engine.remove_jewellery(
+            w.jewellery, instance_id)
     except ValuableError as e:
         raise HTTPException(400, str(e))
     save_character(character_id, spec, request.state.characters_dir)
@@ -1593,6 +1612,21 @@ async def sheet_campaign_set(request: Request, character_id: str, campaign: str 
 
 # ── Companions & Holdings: animals ─────────────────────────────────────────
 
+def _refuse_loaded_carrier(spec: CharacterSpec, kind: str, instance_id: str, data) -> None:
+    """Selling or releasing an animal/vehicle that still holds things would strand
+    them at a location that no longer exists: refuse, naming what to do."""
+    from aose.engine.storage import holdings_count
+    n = holdings_count(spec, _SL(kind=kind, id=instance_id))
+    if n:
+        roster = spec.animals if kind == "animal" else spec.vehicles
+        inst = next((x for x in roster if x.instance_id == instance_id), None)
+        cat = data.items.get(inst.catalog_id) if inst else None
+        label = (inst.name if inst and inst.name else (cat.name if cat else kind))
+        raise HTTPException(
+            400, f"{label} still carries {n} thing{'s' if n != 1 else ''} — "
+                 f"move them off first.")
+
+
 @router.post("/character/{character_id}/animal/buy")
 async def animal_buy(request: Request, character_id: str, item_id: str = Form(...)):
     spec = _load_spec_or_404(request, character_id)
@@ -1612,7 +1646,11 @@ async def animal_remove(request: Request, character_id: str,
                         instance_id: str = Form(...), mode: str = Form(...)):
     spec = _load_spec_or_404(request, character_id)
     data = request.app.state.game_data
+    _refuse_loaded_carrier(spec, "animal", instance_id, data)
     try:
+        # Worn barding comes back to the PC rather than leaving with the animal.
+        spec.items, spec.animals = companions_engine.clear_armor(
+            spec.items, spec.animals, instance_id, data)
         spec.animals, new_gold = companions_engine.remove_animal(
             spec.animals, _get_gold(spec), instance_id, mode, data)
         _set_gold(spec, new_gold)
@@ -1700,6 +1738,7 @@ async def vehicle_remove(request: Request, character_id: str,
                          instance_id: str = Form(...), mode: str = Form(...)):
     spec = _load_spec_or_404(request, character_id)
     data = request.app.state.game_data
+    _refuse_loaded_carrier(spec, "vehicle", instance_id, data)
     try:
         spec.vehicles, new_gold = companions_engine.remove_vehicle(
             spec.vehicles, _get_gold(spec), instance_id, mode, data)
@@ -1764,6 +1803,10 @@ async def retainer_add(request: Request, character_id: str,
 
     if class_id not in retainers_engine.retainer_class_ids(spec, data):
         raise HTTPException(400, f"{class_id!r} is not available to hire")
+    from aose.engine.alignment import allowed_alignments
+    if alignment not in allowed_alignments([data.classes[class_id]]):
+        raise HTTPException(
+            400, f"A {data.classes[class_id].name} may not be of {alignment} alignment")
 
     if rs.separate_race_class and class_id != "normal_human":
         race = data.races.get(race_id)
@@ -1869,32 +1912,6 @@ async def retainer_promote(request: Request, character_id: str, retainer_id: str
                 retainers_engine.promote_normal_human(r, class_id, data)
             except ValueError as e:
                 raise HTTPException(400, str(e))
-    save_character(character_id, spec, request.state.characters_dir)
-    return RedirectResponse(f"/character/{character_id}", status_code=303)
-
-
-@router.post("/character/{character_id}/retainer/{retainer_id}/give")
-async def retainer_give(request: Request, character_id: str, retainer_id: str,
-                        item_id: str = Form(...)):
-    spec = _load_spec_or_404(request, character_id)
-    data = request.app.state.game_data
-    try:
-        retainers_engine.transfer_to_retainer(spec, retainer_id, item_id, data)
-    except ValueError as e:
-        raise HTTPException(400, str(e))
-    save_character(character_id, spec, request.state.characters_dir)
-    return RedirectResponse(f"/character/{character_id}", status_code=303)
-
-
-@router.post("/character/{character_id}/retainer/{retainer_id}/take")
-async def retainer_take(request: Request, character_id: str, retainer_id: str,
-                        item_id: str = Form(...)):
-    spec = _load_spec_or_404(request, character_id)
-    data = request.app.state.game_data
-    try:
-        retainers_engine.transfer_to_pc(spec, retainer_id, item_id, data)
-    except ValueError as e:
-        raise HTTPException(400, str(e))
     save_character(character_id, spec, request.state.characters_dir)
     return RedirectResponse(f"/character/{character_id}", status_code=303)
 

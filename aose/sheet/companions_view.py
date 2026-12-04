@@ -6,10 +6,13 @@ shop.InventoryRow / detail.item_card; imports only models + engine helpers.
 """
 from __future__ import annotations
 
+from typing import Any
+
 from pydantic import BaseModel
 
 from aose.data.loader import GameData
 from aose.engine import companions, monster_stats as ms
+from aose.engine.storage import holdings_count
 from aose.engine.detail import DetailCard, item_card
 from aose.engine.shop import InventoryRow
 from aose.models import Animal, AnimalArmor, CharacterSpec, Vehicle
@@ -38,6 +41,9 @@ class AnimalCard(BaseModel):
     contents: list[InventoryRow]
     magic_note: str
     detail: DetailCard
+    custom_name: str = ""    # the player's own name for it ("" = species name)
+    cost_gp: int = 0         # catalog price: sell returns half, refund all
+    holds: int = 0           # things stored on it (selling is refused while > 0)
 
 
 class VehicleCard(BaseModel):
@@ -56,6 +62,9 @@ class VehicleCard(BaseModel):
     required_animals: str | None    # display text, e.g. "1 draft horse or 2 mules"
     contents: list[InventoryRow]
     detail: DetailCard
+    custom_name: str = ""
+    cost_gp: int = 0
+    holds: int = 0
 
 
 class RetainerCard(BaseModel):
@@ -74,6 +83,10 @@ class RetainerCard(BaseModel):
     role: str
     inventory: list[InventoryRow]
     xp: int
+    # The retainer's own full CharacterSheet (build_sheet on retainer.spec), for
+    # the retainer sheet view. Typed Any: CharacterSheet lives in sheet.view,
+    # which imports this module.
+    sheet: Any = None
 
 
 class CompanionsBlock(BaseModel):
@@ -131,6 +144,8 @@ def companions_block(spec: CharacterSpec, data: GameData) -> CompanionsBlock | N
                                    StorageLocation(kind="animal", id=inst.instance_id),
                                    data),
             magic_note=inst.magic_note, detail=item_card(catalog),
+            custom_name=inst.name or "", cost_gp=int(catalog.cost_gp),
+            holds=holdings_count(spec, StorageLocation(kind="animal", id=inst.instance_id)),
         ))
 
     vehicle_cards: list[VehicleCard] = []
@@ -153,6 +168,8 @@ def companions_block(spec: CharacterSpec, data: GameData) -> CompanionsBlock | N
                                    StorageLocation(kind="vehicle", id=inst.instance_id),
                                    data),
             detail=item_card(catalog),
+            custom_name=inst.name or "", cost_gp=int(catalog.cost_gp),
+            holds=holdings_count(spec, StorageLocation(kind="vehicle", id=inst.instance_id)),
         ))
 
     return CompanionsBlock(animals=animal_cards, vehicles=vehicle_cards)

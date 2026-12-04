@@ -7,10 +7,11 @@
   // toggle then sticks). `meta` (sheet.item_meta) gives per-catalog glyph and
   // weight; `pursed` drops coin rows the Purse already shows (its circles open
   // the same overlays); `hideEmpty` hides a location with nothing in it (it
-  // stays a Move destination in every overlay).
+  // stays a Move destination in every overlay). `card` is the id of the
+  // owner's companion card (animals, vehicles): a ☞ on the header opens it.
   import { signed, title } from '../../lib/format.js';
 
-  let { group, prefix, open = false, manageTreasure = true, meta = {}, pursed = false, hideEmpty = false } = $props();
+  let { group, prefix, open = false, manageTreasure = true, meta = {}, pursed = false, hideEmpty = false, card = null } = $props();
 
   const caps = $derived(group.caps);
   const attacks = $derived(group.equipped_attacks.filter((a) => !a.unarmed));
@@ -27,7 +28,7 @@
       : group.kind === 'retainer' ? `retainer-${group.id}-eq`
         : group.kind === 'animal' ? `animal-${group.id}-eq` : '');
   const stowed = $derived(caps.bucket_label === 'Stowed');
-  const coinClickable = $derived(manageTreasure && group.kind !== 'retainer');
+  const coinClickable = $derived(manageTreasure);
   const noArmour = $derived(!group.equipped_worn.some((e) => e.slot === 'armor'));
   const name = $derived(group.kind === 'carried' ? caps.bucket_label : group.label);
 
@@ -90,6 +91,7 @@
 <details class="inv-pane" {open} data-pane-kind={group.kind}>
   <summary class="inv-pane-head">
     <span class="inv-pane-name">{name}</span>
+    {#if card}<button type="button" class="inv-pane-card" data-modal={card} aria-label="Open {name}'s card">card ☞</button>{/if}
     <span class="inv-pane-summary">{nItems} item{nItems === 1 ? '' : 's'}{#if coinSummary} · {coinSummary}{/if}</span>
   </summary>
   <div class="inv-pane-body">

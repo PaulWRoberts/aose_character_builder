@@ -25,6 +25,8 @@
   const rules = $derived(sheet.enabled_optional_rules);
   const multi = $derived(sheet.advancement.length > 1);
   const choices = $derived(sheet.level_choices.reduce((n, c) => n + (c.remaining ?? 1), 0));
+  const comp = $derived(sheet.companions);
+  const nCompany = $derived(comp ? comp.retainers.length + comp.animals.length + comp.vehicles.length : 0);
   const indiv = $derived(sheet.individual_initiative);
   // Cell labels drop the words the row already says (Spec §4.2 floor: shorter, not smaller).
   const SHORT = { 'Spoken Languages': 'Languages', 'XP Modifier': 'XP', 'NPC Reactions': 'Reactions',
@@ -160,7 +162,11 @@
   </div>
 
   <div class="combat">
-    <h2 class="sech">Combat <button type="button" class="mini" data-modal="modal-rest"><span class="gem"></span>Rest</button></h2>
+    <h2 class="sech">Combat
+      <span class="sech-tools">
+        {#if nCompany}<button type="button" class="mini" data-modal="modal-company" title="Your company's hit points, at a glance"><span class="gem"></span>Company</button>{/if}
+        <button type="button" class="mini" data-modal="modal-rest"><span class="gem"></span>Rest</button>
+      </span></h2>
     <div class="vit">
       <button type="button" class="cwrap acw" data-modal="modal-ac">
         <span class="acshield"><span class="num">{asc ? sheet.ac_ascending : sheet.ac_descending}</span></span>

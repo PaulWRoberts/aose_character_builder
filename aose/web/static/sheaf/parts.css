@@ -106,7 +106,7 @@
 }
 
 /* ── companion mini sheets: an index card laid over the sheaf ─────────── */
-.overlay.modal.mini-sheet{width:min(460px,94vw)}
+.overlay.modal.mini-sheet{width:min(520px,94vw)}
 .overlay.mini-sheet.on .ov-card{animation:lay-down .52s cubic-bezier(.15,.75,.3,1) both}
 @keyframes lay-down{
   0%{transform:translate(54%,-12px) rotate(2.4deg);opacity:0}
@@ -131,6 +131,31 @@
 .mini-sheet .mgear{margin:0 0 8px}
 .mini-sheet .mctl{display:flex;flex-direction:column;gap:8px;border-top:1.5px solid var(--rule);padding-top:10px}
 .mini-sheet .mctl .inline-form{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:0}
+/* what an animal or vehicle carries: Possessions' own ledger pane, on the card */
+.mini-sheet .mhold{margin:4px 0 10px}
+.mini-sheet .mhold .inv-pane > summary.inv-pane-head{position:static;cursor:default;pointer-events:none}
+.mini-sheet .mhold .hint{margin:6px 0 0}
+.mini-sheet .mbard{margin:0 0 10px}
+.mini-sheet .mremove .gbtn[disabled]{opacity:.45;cursor:not-allowed}
+.mini-sheet .mfull{align-self:flex-start}
+/* Company at a glance (from the Record's Combat heading) */
+.company-glance .cg{list-style:none;margin:0;padding:0}
+.company-glance .cg-row{display:grid;grid-template-columns:minmax(0,1fr) auto auto;grid-template-rows:auto auto;column-gap:14px;
+  align-items:center;border-bottom:1.5px solid var(--rule);padding:6px 2px}
+.company-glance .cg-row.down .cg-name{color:var(--rubric);text-decoration:line-through}
+.company-glance .cg-name{grid-column:1;grid-row:1;background:none;border:0;padding:0;text-align:left;cursor:pointer;
+  font-family:var(--body);font-size:17px;font-weight:400;text-transform:none;letter-spacing:0;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.company-glance .cg-name em{font-family:var(--sc);font-style:normal;font-size:13px;color:var(--mute);text-transform:none;letter-spacing:.02em}
+.company-glance .cg-name:hover{color:var(--rubric)}
+.company-glance .cg-note{grid-column:1;grid-row:2;font-family:var(--sc);font-size:13px;color:var(--mute)}
+.company-glance .cg-note.low{color:var(--rubric)}
+.company-glance .cg-ac{grid-column:2;grid-row:1 / span 2;white-space:nowrap}
+.company-glance .cg-ac .num{font-weight:800;font-size:16px}
+.company-glance .cg-step{grid-column:3;grid-row:1 / span 2;display:grid;grid-template-columns:auto 64px auto;align-items:center;
+  column-gap:6px;margin:0;text-align:center}
+.company-glance .cg-step .cap{grid-column:1 / -1;font-size:10px}
+.company-glance .cg-hp{font-weight:800;font-size:19px;justify-self:center}
+.company-glance .cg-hp small{font-size:12px;color:var(--mute);font-weight:500}
 
 /* the small gem action (Fell small-caps label after a gem), usable on any page.
    Action labels are never Uncial: its letterforms mislead on short verbs ("Hire" reads "Dire"). */

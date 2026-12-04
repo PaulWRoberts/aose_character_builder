@@ -16,6 +16,12 @@ class OverlayState {
 export const overlay = new OverlayState();
 
 let lastTrigger = null;
+// A card that stays open across its own actions (a companion mini sheet,
+// [data-keep-open]) can open another overlay from inside itself — an item on
+// the mule. Still one surface at a time: the card is put away while the child
+// is up, and laid back down when the child closes (×, Esc, scrim, or after
+// the child's form succeeds). Leaving the page or the sheet drops it.
+let parent = null;
 
 /** Attach structured data to a trigger element: {@attach payload({...})}. */
 export function payload(data) {
@@ -55,6 +61,11 @@ export function kindOf(el) {
 export function openOverlay(id, kind, trigger = null) {
   const panel = document.getElementById(id);
   if (!panel) return;
+  const host = trigger?.closest?.('.overlay') ?? null;
+  if (!host) parent = null;
+  else if (host.id === overlay.id && host.id !== id && host.hasAttribute('data-keep-open')) {
+    parent = { id: host.id, kind: overlay.kind, trigger: lastTrigger };
+  }
   overlay.id = null;
   lastTrigger = trigger;
   overlay.payload = collect(trigger);
@@ -67,10 +78,18 @@ export function openOverlay(id, kind, trigger = null) {
   }
 }
 
-export function closeOverlay({ restoreFocus = true } = {}) {
+export function closeOverlay({ restoreFocus = true, back = true } = {}) {
   if (overlay.id === null) return;
+  const closing = overlay.id;
+  const ret = parent;
+  parent = null;
   overlay.id = null;
   overlay.kind = null;
+  if (back && ret && ret.id !== closing && document.getElementById(ret.id)) {
+    openOverlay(ret.id, ret.kind, null);
+    lastTrigger = ret.trigger;
+    return;
+  }
   if (restoreFocus && lastTrigger && lastTrigger.isConnected) {
     try { lastTrigger.focus({ preventScroll: true }); } catch { /* ignore */ }
   }
@@ -85,6 +104,7 @@ export function dropOrphanOverlay() {
 }
 
 export function resetOverlay() {
+  parent = null;
   overlay.id = null;
   overlay.kind = null;
   overlay.payload = {};

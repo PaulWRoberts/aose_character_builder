@@ -6,7 +6,7 @@
   import StackActions from './StackActions.svelte';
   import { int } from '../../lib/format.js';
 
-  let { row, invPrefix, state, equipped = false, showRemove = true, srcId = '' } = $props();
+  let { row, invPrefix, state, equipped = false, showRemove = true, srcId = '', movable = true } = $props();
   const inv = getContext('inv');
 
   const cat = $derived(row.category ?? 'item');
@@ -66,7 +66,7 @@
   </form>
 {/if}
 
-{#if inv.move_targets !== undefined}
+{#if movable && inv.move_targets !== undefined}
   {#if cat === 'enchanted'}
     <StackActions moveUrl={inv.inv_move_url} ref={{ category: cat, id: row.instance_id }}
                   curKind={moveSrc} curId={srcId} count={qty}

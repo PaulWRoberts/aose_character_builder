@@ -18,13 +18,46 @@
   import SheetModals from './sheet/SheetModals.svelte';
   import InventoryModals from './sheet/InventoryModals.svelte';
   import CompanionSheets from './sheet/CompanionSheets.svelte';
+  import RetainerSheet from './sheet/RetainerSheet.svelte';
 
   let { data } = $props();
   const sheet = $derived(data.sheet);
   const cid = $derived(data.character_id);
   const base = $derived(`/character/${cid}`);
 
+  // A retainer's own sheaf, laid in place of the PC's. Client-side view state:
+  // every retainer action 303s to this same page, which re-renders without a
+  // remount, so the view survives its own posts. It pushes a history entry so
+  // the browser's Back returns to the PC; a dismissed retainer drops the view.
+  let retainerId = $state(null);
+  let startLeaf = $state(null);
+  const retainer = $derived(retainerId ? sheet.companions?.retainers.find((r) => r.id === retainerId) ?? null : null);
+  function openRetainer(rid) {
+    retainerId = rid;
+    window.history.pushState({ aoseRetainer: rid }, '');
+    window.scrollTo(0, 0);
+  }
+  function closeRetainer() {
+    if (window.history.state?.aoseRetainer) window.history.back();
+    else { retainerId = null; startLeaf = 'sheet-3'; }
+  }
+  setContext('companion-view', { open: openRetainer });
+  onMount(() => {
+    const onPop = (event) => {
+      const rid = event.state?.aoseRetainer ?? null;
+      if (!rid && retainerId) startLeaf = 'sheet-3';
+      retainerId = rid;
+    };
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  });
+
   setContext('inv', {
+    // animals a loose piece of barding (catalog id) fits and could be put on
+    bardingFor(catalogId) {
+      return (sheet.companions?.animals ?? [])
+        .filter((a) => (a.armor_options ?? []).some(([aid]) => aid === catalogId));
+    },
     get move_targets() { return data.move_targets; },
     get inv_move_url() { return data.inv_move_url; },
     get ammo_url_prefix() { return data.ammo_url_prefix; },
@@ -50,7 +83,9 @@
     shareInput?.select();
     if (navigator.clipboard) navigator.clipboard.writeText(shareInput.value);
   }
+  // a retainer's purse is theirs: Wealth lists only the PC's own locations
   const wealthRows = $derived(sheet.inventory_groups
+    .filter((g) => g.kind !== 'retainer')
     .filter((g) => g.coins.length || g.treasure_gems.length || g.treasure_jewellery.length)
     .map((g) => ({
       label: g.label,
@@ -62,14 +97,18 @@
 
 <svelte:head><title>{sheet.name} — Character Sheet</title></svelte:head>
 
-<Sheaf {leaves} key={cid}>
-  {#snippet page(leaf)}
-    {#if leaf.id === 'sheet-1'}<RecordSheet {data} />
-    {:else if leaf.id === 'sheet-2'}<ParticularsSheet {data} />
-    {:else if leaf.id === 'sheet-3'}<PossessionsSheet {data} />
-    {:else}<GrimoireSheet {data} />{/if}
-  {/snippet}
-</Sheaf>
+{#if retainer}
+  {#key retainer.id}<RetainerSheet {data} {retainer} onback={closeRetainer} />{/key}
+{:else}
+  <Sheaf {leaves} key={cid} start={startLeaf}>
+    {#snippet page(leaf)}
+      {#if leaf.id === 'sheet-1'}<RecordSheet {data} />
+      {:else if leaf.id === 'sheet-2'}<ParticularsSheet {data} />
+      {:else if leaf.id === 'sheet-3'}<PossessionsSheet {data} />
+      {:else}<GrimoireSheet {data} />{/if}
+    {/snippet}
+  </Sheaf>
+{/if}
 
 <Overlay id="drawer-equip" kind="drawer" tag="aside" label="Manage equipment">
   <div class="ov-head">

@@ -7,8 +7,11 @@
   import InvRowActions from './InvRowActions.svelte';
   import { md } from '../../lib/format.js';
 
-  let { row, state, idPrefix, urlPrefix, loadOptions = null, attack = null, srcId = '' } = $props();
+  let { row, state, idPrefix, urlPrefix, loadOptions = null, attack = null, srcId = '', movable = true } = $props();
   const inv = getContext('inv');
+  // barding in the pack: put it straight on an animal it fits
+  const steeds = $derived(state === 'carried' ? (inv?.bardingFor?.(row.id) ?? []) : []);
+  const charBase = $derived(inv?.character_id ? `/character/${inv.character_id}` : '');
 
   const rid = $derived(row.instance_id || row.id);
   // /inventory prefix: strip a trailing /equipment (sheet) or use as-is (retainer).
@@ -43,7 +46,20 @@
         </form>
       </div>
     {/if}
+    {#if steeds.length && charBase}
+      <div class="ov-section">
+        <h4>Barding</h4>
+        <div class="row-actions">
+          {#each steeds as a (a.instance_id)}
+            <form method="post" action="{charBase}/animal/{a.instance_id}/armor" class="inline-form">
+              <input type="hidden" name="armor_id" value={row.id}>
+              <button class="btn" type="submit">Put on {a.name}{#if a.armor_id} (swap){/if}</button>
+            </form>
+          {/each}
+        </div>
+      </div>
+    {/if}
     <div class="row-actions"><InvRowActions {row} {invPrefix} {state} equipped={state === 'equipped'}
-      showRemove={state === 'carried' || state === 'stashed'} {srcId} /></div>
+      showRemove={state === 'carried' || state === 'stashed'} {srcId} {movable} /></div>
   </div>
 </Overlay>

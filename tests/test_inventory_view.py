@@ -191,7 +191,7 @@ def test_animal_barding_in_equipped_worn(data):
         instance_id="a1", catalog_id="war_dog", armor_id="dog_armour")])
     animal = next(g for g in build_inventory_groups(spec, data) if g.kind == "animal")
     assert animal.equipped_worn, "animal barding should appear as a worn row"
-    assert any(getattr(r, "item_id", None) == "dog_armour" for r in animal.equipped_worn)
+    assert any(r.item_id == "a1_barding" and r.catalog_id == "dog_armour" for r in animal.equipped_worn)
 
 
 # ── per-instance row tests ───────────────────────────────────────────────────

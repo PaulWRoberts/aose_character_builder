@@ -621,8 +621,10 @@ Illusionist/Magic-user/Thief). New languages: `hephaestan`, `language_of_wolves`
   a loose Container string to a `ContainerInstance`. The box renders as a collapsible
   accordion (one `<details class="inv-pane">` per group, Carried open by default).
   Spells / Mental Powers / Innate Abilities in a full-width `.spells-fullwidth` grid
-  below. Companions cards no longer hold storage UI — all carrier/retainer inventory
-  is visible in the accordion. All container/item/pointer-type moves go through the
+  below. The Possessions accordion lists the PC's own locations only (Carried,
+  Stashed, each animal/vehicle — carriers always, even empty, with a `card ☞`
+  header link); a retainer's group renders on their own sheet instead (see
+  Companions & Holdings). All container/item/pointer-type moves go through the
   single route `POST /inventory/move`. Retainer containers are handled via
   `_find_container_anywhere` (searches `spec.containers` then all
   `retainer.spec.containers`). Per-item modals (`pages/sheet/ItemModal.svelte`)
@@ -631,7 +633,7 @@ Illusionist/Magic-user/Thief). New languages: `hephaestan`, `language_of_wolves`
   equip only.
 - **Coin / gem / jewellery modals** — coin stacks, gem stacks, and jewellery pieces
   in the box are **clickable → per-stack modals** (`CoinModal` / `GemModal` /
-  `JewelleryModal` in `pages/sheet/`), rendered per non-retainer group by
+  `JewelleryModal` in `pages/sheet/`), rendered for every group (a retainer's too) by
   `InventoryModals.svelte`. Coin modal: Convert ▾ (`/coins/convert`), Move ▾ (`/inventory/move`),
   Adjust / Drop-all (`/coins/add`, signed). Gem modal: Sell one / Sell all
   (`/gems/sell`, `/gems/sell-all`), ±1 (`/gems/adjust`), Move ▾ (`/inventory/move`),
@@ -642,8 +644,9 @@ Illusionist/Magic-user/Thief). New languages: `hephaestan`, `language_of_wolves`
   also gain Move ▾ for unequipped/stowed items. Coin weight still appears only for
   Carried; the pane summary bar shows a `count denom` inline tally. The wizard box
   passes `manageTreasure={false}` to `InvPane.svelte` (no draft-scoped treasure routes), so
-  its treasure rows stay non-clickable. Retainer treasure stays display-only (lives in
-  `retainer.spec`, no PC-scoped route).
+  its treasure rows stay non-clickable. A retainer's treasure (in `retainer.spec`)
+  uses the same routes: `loc_kind="retainer"` / the gem's own id resolve to their
+  world (see Retainers engine).
 - **Action dispatcher** — `aose/engine/inventory_actions.py` is the single code path
   for equip/unequip/sell/charge/note across all three item substrates (`item` plain,
   `enchanted`, `magic`). The five POST routes `/inventory/{equip,unequip,sell,charge,note}`
@@ -963,8 +966,9 @@ Illusionist/Magic-user/Thief). New languages: `hephaestan`, `language_of_wolves`
   go single-column and list areas cap at six rows; `ScrollArea` measures the cap
   (`capState`) and offers "… n more ☞", which opens the list full-screen (`.sa.open`).
   **Company** (Possessions) is `pages/sheet/CompanyList.svelte`; each row lays a companion
-  mini sheet (`pages/sheet/CompanionSheets.svelte`, `modal-companion-{id}`, `data-keep-open`
-  so its HP/hull steppers post without closing it). Hiring is `modal-hire` (`HireRetainer bare`).
+  card (`pages/sheet/CompanionSheets.svelte`, `modal-companion-{id}`, `data-keep-open`
+  so its own forms post without closing it). Hiring is `modal-hire` (`HireRetainer bare`).
+  A retainer's full sheet replaces the PC's sheaf in place — see Companions & Holdings.
 - **Design system** — one language, the sheaf: stylesheets under
   `aose/web/static/sheaf/` (`components.css`, `tokens.css`, `chrome.css`, `parts.css`,
   `sheet.css`, `pages.css`, `ledger.css`), fonts self-hosted under
@@ -1329,24 +1333,51 @@ path. `equipment_buy` dispatches on item type — `Animal` → `buy_animal`,
 `Vehicle` → `buy_vehicle` — creating a roster instance instead of an inventory id
 (alongside the existing `Ammunition`/`Container` branches). Without that dispatch
 a purchased carrier would fall through to `shop_buy` and land in carried
-inventory. Dedicated `POST /character/{id}/animal/{buy,remove,rename,hp,armor,load,unload}`
+inventory. Dedicated `POST /character/{id}/animal/{buy,remove,rename,hp,armor,unequip}`
 routes and the parallel vehicle set (hull, extra-animals toggle) handle play-state
 mutation. All follow the standard `_load_spec_or_404` → mutate → `save_character`
-→ 303 pattern.
+→ 303 pattern. **Removal invariant:** `animal/remove` and `vehicle/remove` refuse
+(400) while `storage.holdings_count(spec, loc) > 0` — anything left would be
+stranded at a location that no longer exists; worn barding is returned to Carried
+(`clear_armor`) before an animal is removed.
 
-**Sheet UI** (`frontend/src/pages/sheet/Companions.svelte`, rendered by `Sheet.svelte`):
-a zine `group full` ("Companions & Holdings" inked bar) rendered as a **collapsed
-ledger** — one `<details class="crow">` row per retainer/animal/vehicle, ordered
-Retainers → Animals → Vehicles (most-consulted first). The whole collapsed
-`<summary>` shows only at-a-glance fields (name, descriptor/species/kind, loyalty
-[red ≤ 4 via `.crow-loy-v.low`], and an HP/Hull stepper); the full stat block
-(AC, THAC0, all five saves, movement, morale, traits/gear, controls) lives in the
-`.crow-body` revealed on expand. The stepper `<form>` stops click propagation so +/− submits without toggling the
-disclosure. The component keeps which rows are open in `localStorage`
-(`aose:companions:open`), so they survive a visit to another page. Ledger CSS (`.crow*`, `.cstat*`,
-`.csave*`, `.csubbar`) lives above the `LEGACY` banner in `sheet.css`; the old
-`.companion-*` card rules were removed. Print sheet includes a static text block
-in `sheet_print.html`.
+**Sheet UI** — whose gear is whose: the PC's Possessions list shows everything the
+PC owns wherever it is stored (animals and vehicles included); a companion's card
+or sheet shows what that companion carries. Retainers' gear is theirs, so it is
+not in the PC's list (nor the Wealth modal's rows).
+- **Company list** (`CompanyList.svelte`, Possessions) — Retainers → Animals →
+  Vehicles, one ruled row each; the Hire tool reads "at Charisma limit" when full.
+- **Animal / vehicle card** (`CompanionSheets.svelte`, `modal-companion-{id}`,
+  `data-keep-open`): stats, HP/hull stepper, barding select / double-team toggle,
+  rename (`InlineEdit` → `…/rename`), what it carries (the same `InvPane` as
+  Possessions, wrapped in `.sheaf` for the ledger styles), and Sell / Refund /
+  Release (`…/remove` modes; disabled while `holds > 0`). An item opened from the
+  card returns to the card when it closes (`lib/overlay.svelte.js` `parent`).
+  **Barding** is handled from the item: a carried `AnimalArmor` row's modal offers
+  *Put on {animal}* for each animal it fits (`inv.bardingFor`, from each card's
+  `armor_options`) → `animal/{id}/armor`; worn barding shows in the animal's
+  Equipped (row id `{animal}_barding`) and its modal's Unequip → `animal/{id}/unequip`
+  (no Move: `ItemModal movable={false}`).
+  View model: `AnimalCard`/`VehicleCard` add `custom_name`, `cost_gp`, `holds`.
+- **Company at a glance** (`modal-company`, `data-keep-open`) — the Record's
+  Combat heading has a *Company* button: every companion's AC and HP/hull
+  stepper in one card; a name opens that companion's card (which returns here).
+- **Retainer card** — the at-a-glance play card (HP stepper, AC, THAC0, saves,
+  loyalty, worn gear) with **Full sheet ☞**.
+- **Retainer sheet** (`RetainerSheet.svelte`) — a client-side view, not a route:
+  `Sheet.svelte` holds `retainerId` and swaps its `Sheaf` for the retainer's own
+  two-leaf sheaf (Record: class/race/alignment, role and loyalty inline edits, XP
+  bar, Grant (½) → `retainer/{rid}/xp`, Level up → `…/levelup` when `can_level`,
+  Promote for a normal human, abilities, saves, AC, HP stepper, weapons, movement;
+  Possessions: their `InvPane` group, give/take guidance, Dismiss). Retainer routes
+  303 to the PC's sheet; the re-render keeps `pageKey`, so the view survives its
+  own posts. Opening pushes a same-URL history entry (`{aoseRetainer: id}`) so
+  Back returns to the PC (on Possessions, via `Sheaf`'s `start` prop); same-URL
+  `replaceState` in `commit()` preserves that state. Data: `RetainerCard.sheet` is
+  the retainer's `build_sheet` dump minus `_RETAINER_SHEET_EXCLUDE` in `view.py`.
+- **Hire** (`HireRetainer.svelte`) offers only the class's allowed alignments
+  (`retainer_class_options[].alignments`; `retainer/add` re-checks).
+Print sheet includes a static text block in `sheet_print.html`.
 
 ### Phase B — Retainers
 
@@ -1386,8 +1417,16 @@ real class at L1 (keeping accumulated XP).
   then delegates to `leveling.grant_xp`.
 - `promote_normal_human(retainer, new_class_id, data)` — replaces the normal_human
   ClassEntry in-place, re-rolls HP, reassigns kit.
-- `transfer_to_retainer` / `transfer_to_pc` — move a single item id between the
-  PC's `inventory` and the retainer's `spec.inventory`.
+- Giving and taking is `storage.move_thing` (`/inventory/move`) to/from
+  `StorageLocation(kind="retainer", id=rid)`; there are no retainer-specific
+  transfer helpers. **Worlds:** a retainer's things live in `retainer.spec` at
+  `kind="carried"`; `storage.world_location(spec, loc)` maps any PC-scoped
+  location to (owning spec, location inside it) and every coin/gem/jewellery
+  move, grant, drop and convert goes through it, from either side.
+  `storage.treasure_world` finds whose record holds a gem/jewellery piece; the
+  gem/jewellery routes act there, so selling a retainer's gem pays the retainer.
+  `Retainer`'s after-validator moves any stray `kind="retainer"` entries inside
+  a retainer's spec (left by the pre-2026-12-04 coin/gem move) back to Carried.
 
 **Hiring follows the PC's edition and content rules:**
 - **Basic** (`separate_race_class` off): all classes offered including race-as-class
@@ -1415,9 +1454,9 @@ gains `race_id`, `retainer_class_options: list[dict]`, and
 `retainer_race_options: list[dict]` (non-empty in Advanced only; drives the
 race `<select>` in the hire form).
 
-**Routes**: 12 POST routes under `/character/{id}/retainer/` — `add`, `{rid}/remove`,
+**Routes**: 10 POST routes under `/character/{id}/retainer/` — `add`, `{rid}/remove`,
 `{rid}/hp`, `{rid}/loyalty`, `{rid}/role`, `{rid}/xp`, `{rid}/levelup`, `{rid}/promote`,
-`{rid}/give`, `{rid}/take`, `{rid}/equip`, `{rid}/unequip`. `{rid}/hp` adjusts the
+`{rid}/equip`, `{rid}/unequip`. `{rid}/hp` adjusts the
 retainer spec's `damage_taken` via the `hp` engine (the ledger HP stepper); `delta`
 is signed (−1 damage, +1 heal), clamped to `[0, max_hp]`.
 

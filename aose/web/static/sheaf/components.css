@@ -236,6 +236,7 @@ textarea{
 .dtable .child td:first-child::before{ content:"↳ "; }
 .search{ width:100%; margin-bottom:10px; padding:8px 10px; font-size:14px; border:1.5px solid var(--ink); background:#fff; }
 .shop-cat{ font-family:var(--display); font-weight:600; font-size:11px; letter-spacing:.06em; text-transform:uppercase; color:#f7f5ed; background:var(--ink); padding:4px 8px; margin:14px 0 4px; }
+.shop-cat .shop-cat-note{ text-transform:none; letter-spacing:0; font-weight:400; opacity:.8; }
 .out td{ color:var(--faint); }
 .hint{ font-size:12px; color:var(--faint); font-style:italic; margin:2px 0 10px; }
 .matrix .cells{ display:grid; grid-template-columns:repeat(10,1fr); border:1.5px solid var(--ink); margin-top:8px; }

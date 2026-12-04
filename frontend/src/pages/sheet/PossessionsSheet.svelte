@@ -12,6 +12,10 @@
   const cid = $derived(data.character_id);
   const base = $derived(`/character/${cid}`);
   const groupPrefix = (g) => (g.kind === 'carried' || g.kind === 'stashed' ? g.kind : `${g.kind}-${g.id}`);
+  // Everything the PC owns, wherever it is stored. A retainer's gear is theirs:
+  // it lives on their own sheet (Company ☞ Full sheet), not in this list.
+  const ownGroups = $derived(sheet.inventory_groups.filter((g) => g.kind !== 'retainer'));
+  const isCarrier = (g) => g.kind === 'animal' || g.kind === 'vehicle';
 
   const DENOMS = ['pp', 'gp', 'ep', 'sp', 'cp'];
   const carried = $derived(sheet.inventory_groups.find((g) => g.kind === 'carried'));
@@ -45,8 +49,9 @@
     </Ribbon>
     <ScrollArea style="flex:1" label="Equipment by location">
       <div class="inv-accordion">
-        {#each sheet.inventory_groups as group (`${group.kind}:${group.id ?? ''}`)}
-          <InvPane {group} prefix={groupPrefix(group)} open={true} meta={sheet.item_meta ?? {}} pursed hideEmpty />
+        {#each ownGroups as group (`${group.kind}:${group.id ?? ''}`)}
+          <InvPane {group} prefix={groupPrefix(group)} open={true} meta={sheet.item_meta ?? {}} pursed
+                   hideEmpty={!isCarrier(group)} card={isCarrier(group) ? `modal-companion-${group.id}` : null} />
         {/each}
         <details class="inv-pane" data-pane-kind="other" open>
           <summary class="inv-pane-head">
@@ -102,8 +107,12 @@
     {#if sheet.companions}
       <Ribbon text="Company" style="margin-top:10px">
         {#snippet tools()}
-          {#if sheet.retainer_class_options?.length && sheet.companions.retainers.length < sheet.companions.max_retainers}
-            <button type="button" class="mini" data-modal="modal-hire"><span class="gem"></span>Hire</button>
+          {#if sheet.retainer_class_options?.length}
+            {#if sheet.companions.retainers.length < sheet.companions.max_retainers}
+              <button type="button" class="mini" data-modal="modal-hire"><span class="gem"></span>Hire</button>
+            {:else}
+              <span class="mini muted" title="Charisma {sheet.abilities.find((a) => a.ability === 'CHA')?.score} allows {sheet.companions.max_retainers} retainer{sheet.companions.max_retainers === 1 ? '' : 's'}">Hire · at Charisma limit</span>
+            {/if}
           {/if}
         {/snippet}
       </Ribbon>
