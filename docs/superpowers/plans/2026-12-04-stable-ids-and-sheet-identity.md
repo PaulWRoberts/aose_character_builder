@@ -93,7 +93,7 @@
   - `test_disable_then_enable_same_url`: disable → anonymous redirected to login; enable → 200 again at the same URL.
   - `test_share_token_route_gone`: GET `/share/anything` → 404.
 - [ ] **Step 3: Run** those tests — expect FAIL.
-- [ ] **Step 4: Implement migration** `_migrate(conn)` called first in `Database.__init__`'s transaction, only when `slug` is in `PRAGMA table_info(characters)`. Order (foreign keys must be off for the swap; `PRAGMA foreign_keys` is a no-op inside a transaction, so run the migration on its own connection before the normal init transaction):
+- [ ] **Step 4: Implement migration** `_migrate_characters(path)` called at the top of `Database.__init__` on its own connection (before the normal init transaction), only when `slug` is in `PRAGMA table_info(characters)`. Order (foreign keys must be off for the swap, and `PRAGMA foreign_keys` is a no-op inside a transaction):
   ```
   PRAGMA foreign_keys=OFF; BEGIN;
   CREATE TABLE characters_new(id TEXT PRIMARY KEY, owner_uid TEXT NOT NULL, spec TEXT NOT NULL,
@@ -106,7 +106,7 @@
   -- PRAGMA foreign_key_check must return no rows, else ROLLBACK and raise
   COMMIT; PRAGMA foreign_keys=ON;
   ```
-  Fresh DBs get `shared` in the Task 1 DDL directly.
+  Also add the `shared` column to the fresh-DB `characters` DDL from Task 1.
 - [ ] **Step 5: Implement sharing.** `shares.py` per Interfaces. Middleware: add `_SHAREABLE = re.compile(r"^/character/[^/]+$")`; when auth is on, method is GET, path matches and there is no session uid, skip the login redirect and workspace resolution and call the route. In `character_sheet`: if `request.state` has no `characters_dir` (anonymous) or the owner `load_character` raises `FileNotFoundError`: `spec = shares.load_shared(db, character_id)`; if found → `HTMLResponse(render_print_sheet(build_sheet(spec, data), auto_print=False, shared_view=True, identity=...))` with `Cache-Control: private, no-store` (`identity` arrives in Task 3 — pass nothing until then); if not found → anonymous: `RedirectResponse("/login", 303)`, signed-in: `_GONE_HTML` 404 (move `_GONE_HTML` to `share_routes.py` exports and import it). Auth off: unchanged 404. Share popover: shows `{origin}/character/{character_id}` with Copy, and an on/off toggle posting to `share/enable|disable`.
 - [ ] **Step 6:** Delete obsolete tests in `tests/test_shares.py` for tokens/registry; replace with `set_shared`/`is_shared`/`shared_character_ids`/`load_shared` unit tests (including `set_shared` on a foreign id raises `FileNotFoundError`).
 - [ ] **Step 7: Run full suite + `npm --prefix frontend run build`** — expect PASS.
