@@ -22,6 +22,45 @@ os.environ.setdefault("AOSE_SSR", "1")
 os.environ["AOSE_STATE_DIR"] = tempfile.mkdtemp(prefix="aose-test-state-")
 
 
+def _cache_game_data_loads() -> None:
+    """Parse each data directory once per process; hand every caller a fresh copy.
+
+    create_app() and most ``data`` fixtures call GameData.load, ~1200 times a
+    run -- over half the suite's time. Unpickling a cached snapshot is ~10x
+    cheaper than a load (and ~2x cheaper than copy.deepcopy), and gives every
+    caller its own objects, so tests that add or replace catalog entries stay
+    isolated. The key fingerprints every file under the directory (path,
+    mtime, size), so a test that writes its own YAML still gets a real load.
+    """
+    import pickle
+    from pathlib import Path
+
+    from aose.data.loader import GameData
+
+    original = GameData.load.__func__
+    cache: dict = {}
+
+    def fingerprint(data_dir) -> tuple:
+        root = Path(data_dir).resolve()
+        files = []
+        for path in root.rglob("*"):
+            if path.is_file():
+                stat = path.stat()
+                files.append((str(path.relative_to(root)), stat.st_mtime_ns, stat.st_size))
+        return str(root), tuple(sorted(files))
+
+    def load(cls, data_dir):
+        key = (cls, fingerprint(data_dir))
+        if key not in cache:
+            cache[key] = pickle.dumps(original(cls, data_dir), pickle.HIGHEST_PROTOCOL)
+        return pickle.loads(cache[key])
+
+    GameData.load = classmethod(load)
+
+
+_cache_game_data_loads()
+
+
 def pytest_sessionstart(session):
     if os.environ.get("AOSE_SSR") != "1":
         return
