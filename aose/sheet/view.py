@@ -1471,8 +1471,11 @@ def _level_choice_extras(spec: CharacterSpec, data: GameData) -> dict:
 def _retainer_class_options(spec: CharacterSpec, data: GameData) -> list[dict]:
     from aose.engine.retainers import retainer_class_ids
     ids = retainer_class_ids(spec, data)
+    from aose.engine.alignment import allowed_alignments
+    order = ["law", "neutral", "chaos"]
     return [
-        {"id": c.id, "name": c.name}
+        {"id": c.id, "name": c.name,
+         "alignments": [a for a in order if a in allowed_alignments([c])]}
         for c in data.classes.values()
         if c.id in ids
     ]
@@ -1502,6 +1505,17 @@ def _retainer_race_options(spec: CharacterSpec, data: GameData) -> list[dict]:
     return result
 
 
+# Parts of a retainer's own CharacterSheet the retainer view never reads: its
+# inventory lives in the PC's inventory_groups (kind "retainer"), it hires no
+# retainers of its own, and it has no shop or level-choice pickers.
+_RETAINER_SHEET_EXCLUDE = {
+    "inventory_groups", "companions", "retainer_class_options",
+    "retainer_race_options", "inventory", "valuables", "spell_sources",
+    "talent_options", "proficiency_weapon_options", "level_up_modals",
+    "encumbrance_table", "ammo_load_options",
+}
+
+
 def _retainer_cards(spec: CharacterSpec, data: GameData) -> list:
     from collections import Counter
     from aose.sheet.companions_view import RetainerCard
@@ -1527,7 +1541,8 @@ def _retainer_cards(spec: CharacterSpec, data: GameData) -> list:
             hp_current=rs.current_hp, hp_max=rs.max_hp, thac0=rs.thac0,
             saves={s.name: s.modified for s in rs.saves},
             equipped=equipped_names,
-            loyalty=r.loyalty, role=r.role, inventory=inv_rows, xp=entry.xp))
+            loyalty=r.loyalty, role=r.role, inventory=inv_rows, xp=entry.xp,
+            sheet=rs.model_dump(exclude=_RETAINER_SHEET_EXCLUDE)))
     return cards
 
 
@@ -1854,7 +1869,7 @@ def build_inventory_groups(spec: CharacterSpec, data: GameData) -> list[TopLevel
             EquippedRow(slot=inst.equip,
                         item_name=(data.items[inst.catalog_id].name
                                    if inst.catalog_id in data.items else inst.catalog_id),
-                        item_id=inst.catalog_id)
+                        item_id=inst.instance_id, catalog_id=inst.catalog_id)
             for inst in ret_items
             if inst.equip is not None and inst.equip not in _WEAPON_SLOTS
         ]
@@ -1867,7 +1882,8 @@ def build_inventory_groups(spec: CharacterSpec, data: GameData) -> list[TopLevel
         )
         ret_all_ammo, _ = ammo_view(retainer.spec, data)
         ret_ammo_by_iid = {r.instance_id: r for r in ret_all_ammo}
-        ret_plain_carried = _plain_items_at(ret_items, "carried")
+        # worn/wielded gear is listed once, under Equipped
+        ret_plain_carried = [i for i in _plain_items_at(ret_items, "carried") if i.equip is None]
         ret_loose = sorted([_build_row(i.catalog_id, i.count, data).model_copy(
                                 update={"instance_id": i.instance_id, "category": "item"})
                             for i in ret_plain_carried], key=lambda r: r.name)

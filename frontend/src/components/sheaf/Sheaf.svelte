@@ -7,8 +7,9 @@
   import { overlay, closeOverlay } from '../../lib/overlay.svelte.js';
   import InkRail from './InkRail.svelte';
 
-  /** leaves: [{ id, label, dot? }] in reading order; page(leaf, i) renders a sheet body. */
-  let { leaves, page, key = 'sheaf' } = $props();
+  /** leaves: [{ id, label, dot? }] in reading order; page(leaf, i) renders a sheet body.
+   *  start: the leaf to lay on top when mounted (else #sheet-n, else the first). */
+  let { leaves, page, key = 'sheaf', start: startLeaf = null } = $props();
 
   const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI'];
   // each depth has its own lie on the desk: sheet.css keys it off data-depth
@@ -42,7 +43,7 @@
 
   export function go(id, out) {
     if (busy || order[0] === id || !ids.includes(id)) return;
-    if (overlay.id) closeOverlay({ restoreFocus: false });
+    if (overlay.id) closeOverlay({ restoreFocus: false, back: false });
     const el = els[id];
     if (reduce || !el?.animate) { layNow(id); return; }
     busy = true;
@@ -80,7 +81,8 @@
   onMount(() => {
     reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
     phone = matchMedia('(max-width: 900px)');
-    const start = sheetFromHash(window.location.hash, ids);
+    const start = (startLeaf && ids.includes(startLeaf) ? startLeaf : null)
+      ?? sheetFromHash(window.location.hash, ids);
     if (start) layNow(start);
     const fit = () => {
       const plaque = document.querySelector('.plaque')?.getBoundingClientRect().bottom ?? 60;

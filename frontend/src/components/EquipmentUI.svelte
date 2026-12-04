@@ -98,7 +98,7 @@
           {@render table()}
         </details>
       {:else}
-        <div class="shop-cat" data-shop-category={category.id} style:display={shown ? null : 'none'}>{category.name}</div>
+        <div class="shop-cat" data-shop-category={category.id} style:display={shown ? null : 'none'}>{category.name}{#if category.id === 'animals' || category.id === 'vehicles'} <span class="shop-cat-note">— joins your Company, and carries its own load</span>{/if}</div>
         {@render table()}
       {/if}
     {/each}

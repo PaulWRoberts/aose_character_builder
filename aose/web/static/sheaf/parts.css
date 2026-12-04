@@ -106,7 +106,7 @@
 }
 
 /* ── companion mini sheets: an index card laid over the sheaf ─────────── */
-.overlay.modal.mini-sheet{width:min(460px,94vw)}
+.overlay.modal.mini-sheet{width:min(520px,94vw)}
 .overlay.mini-sheet.on .ov-card{animation:lay-down .52s cubic-bezier(.15,.75,.3,1) both}
 @keyframes lay-down{
   0%{transform:translate(54%,-12px) rotate(2.4deg);opacity:0}
@@ -131,6 +131,13 @@
 .mini-sheet .mgear{margin:0 0 8px}
 .mini-sheet .mctl{display:flex;flex-direction:column;gap:8px;border-top:1.5px solid var(--rule);padding-top:10px}
 .mini-sheet .mctl .inline-form{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:0}
+/* what an animal or vehicle carries: Possessions' own ledger pane, on the card */
+.mini-sheet .mhold{margin:4px 0 10px}
+.mini-sheet .mhold .inv-pane > summary.inv-pane-head{position:static;cursor:default;pointer-events:none}
+.mini-sheet .mhold .hint{margin:6px 0 0}
+.mini-sheet .mbard{margin:0 0 10px}
+.mini-sheet .mremove .gbtn[disabled]{opacity:.45;cursor:not-allowed}
+.mini-sheet .mfull{align-self:flex-start}
 
 /* the small gem action (Fell small-caps label after a gem), usable on any page.
    Action labels are never Uncial: its letterforms mislead on short verbs ("Hire" reads "Dire"). */

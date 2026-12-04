@@ -97,6 +97,9 @@ To add an overlay:
    closes and a drawer stays open (tab and scroll kept). A modal marked `data-keep-open`
    (the companion mini sheets) also stays open. Add `data-reset` when the
    form's inputs have static defaults that should clear after submitting.
+   An overlay opened from *inside* a `data-keep-open` card (an item on the mule)
+   returns to that card when it closes — still one surface at a time. Pass
+   `closeOverlay({ back: false })` when leaving for somewhere else entirely.
 
 **Templated detail modal:** `modal-feature` renders from the opening trigger's
 `data-title` / `data-text` (or structured data attached with

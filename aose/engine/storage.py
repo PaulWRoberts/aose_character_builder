@@ -138,6 +138,23 @@ def items_at(spec: CharacterSpec, loc: StorageLocation) -> list:
     return [i for i in spec.items if i.location == loc]
 
 
+def holdings_count(spec: CharacterSpec, loc: StorageLocation) -> int:
+    """How many owned things sit directly at ``loc`` (items, containers, magic
+    items, spell sources, coin stacks, gems, jewellery). Worn tack is not
+    counted: it is the carrier's own equipment, not cargo. Used to refuse
+    selling or releasing a carrier that still holds something, which would
+    otherwise strand those things at a location that no longer exists."""
+    return (
+        sum(1 for i in spec.items if i.location == loc and i.equip is None)
+        + sum(1 for c in spec.containers if c.location == loc)
+        + sum(1 for m in spec.magic_items if m.location == loc)
+        + sum(1 for s in spec.spell_sources if s.location == loc)
+        + sum(1 for c in spec.coins if c.location == loc and c.count > 0)
+        + sum(1 for g in spec.gems if g.location == loc)
+        + sum(1 for j in spec.jewellery if j.location == loc)
+    )
+
+
 # ---------------------------------------------------------------------------
 # Encumbrance at a location
 # ---------------------------------------------------------------------------

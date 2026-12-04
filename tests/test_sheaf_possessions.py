@@ -82,12 +82,22 @@ def test_carried_coins_live_only_in_the_purse(tmp_path):
     assert 'data-modal="modal-coin-stashed--sp"' in _equipment(s3)
 
 
-def test_empty_location_hidden_but_still_a_move_destination(tmp_path):
+def test_empty_carrier_still_listed_with_its_card(tmp_path):
+    # An animal or vehicle keeps its section when it carries nothing (its card
+    # says "listed under its name"), with a ☞ that opens that card.
     html, s3 = _sheet3(tmp_path, _spec())
     eq = _equipment(s3)
-    assert 'data-pane-kind="animal"' not in eq      # Biscuit carries nothing
+    assert re.search(r'data-pane-kind="animal".*?Biscuit</span>\s*<button[^>]*data-modal="modal-companion-mu"', eq, re.S)
     assert 'data-pane-kind="stashed"' in eq          # stashed has the silver
     assert re.search(r'<option[^>]*data-kind="animal"[^>]*>Biscuit', html)
+
+
+def test_empty_person_location_hidden(tmp_path):
+    spec = _spec()
+    spec.coins = [c for c in spec.coins if c.location.kind != "stashed"]
+    spec.items = [i for i in spec.items if i.location.kind != "stashed"]
+    _, s3 = _sheet3(tmp_path, spec)
+    assert 'data-pane-kind="stashed"' not in _equipment(s3)
 
 
 def test_location_header_reads_carried_count(tmp_path):

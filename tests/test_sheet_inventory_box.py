@@ -69,8 +69,10 @@ def test_inventory_box_renders_all_panes(tmp_path):
     assert 'data-pane-kind="carried"' in body
     # Animal pane present
     assert 'data-pane-kind="animal"' in body
-    # Retainer pane present
-    assert 'data-pane-kind="retainer"' in body
+    # A retainer's gear is theirs: it lives on their own sheet (a client-side
+    # view), not in the PC's location list — but they stay a Move destination.
+    assert 'data-pane-kind="retainer"' not in body
+    assert 'data-kind="retainer"' in body
 
 
 def test_inventory_box_carried_shows_equipped_attacks(tmp_path):

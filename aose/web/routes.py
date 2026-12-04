@@ -1593,6 +1593,21 @@ async def sheet_campaign_set(request: Request, character_id: str, campaign: str 
 
 # ── Companions & Holdings: animals ─────────────────────────────────────────
 
+def _refuse_loaded_carrier(spec: CharacterSpec, kind: str, instance_id: str, data) -> None:
+    """Selling or releasing an animal/vehicle that still holds things would strand
+    them at a location that no longer exists: refuse, naming what to do."""
+    from aose.engine.storage import holdings_count
+    n = holdings_count(spec, _SL(kind=kind, id=instance_id))
+    if n:
+        roster = spec.animals if kind == "animal" else spec.vehicles
+        inst = next((x for x in roster if x.instance_id == instance_id), None)
+        cat = data.items.get(inst.catalog_id) if inst else None
+        label = (inst.name if inst and inst.name else (cat.name if cat else kind))
+        raise HTTPException(
+            400, f"{label} still carries {n} thing{'s' if n != 1 else ''} — "
+                 f"move them off first.")
+
+
 @router.post("/character/{character_id}/animal/buy")
 async def animal_buy(request: Request, character_id: str, item_id: str = Form(...)):
     spec = _load_spec_or_404(request, character_id)
@@ -1612,7 +1627,11 @@ async def animal_remove(request: Request, character_id: str,
                         instance_id: str = Form(...), mode: str = Form(...)):
     spec = _load_spec_or_404(request, character_id)
     data = request.app.state.game_data
+    _refuse_loaded_carrier(spec, "animal", instance_id, data)
     try:
+        # Worn barding comes back to the PC rather than leaving with the animal.
+        spec.items, spec.animals = companions_engine.clear_armor(
+            spec.items, spec.animals, instance_id, data)
         spec.animals, new_gold = companions_engine.remove_animal(
             spec.animals, _get_gold(spec), instance_id, mode, data)
         _set_gold(spec, new_gold)
@@ -1700,6 +1719,7 @@ async def vehicle_remove(request: Request, character_id: str,
                          instance_id: str = Form(...), mode: str = Form(...)):
     spec = _load_spec_or_404(request, character_id)
     data = request.app.state.game_data
+    _refuse_loaded_carrier(spec, "vehicle", instance_id, data)
     try:
         spec.vehicles, new_gold = companions_engine.remove_vehicle(
             spec.vehicles, _get_gold(spec), instance_id, mode, data)
@@ -1764,6 +1784,10 @@ async def retainer_add(request: Request, character_id: str,
 
     if class_id not in retainers_engine.retainer_class_ids(spec, data):
         raise HTTPException(400, f"{class_id!r} is not available to hire")
+    from aose.engine.alignment import allowed_alignments
+    if alignment not in allowed_alignments([data.classes[class_id]]):
+        raise HTTPException(
+            400, f"A {data.classes[class_id].name} may not be of {alignment} alignment")
 
     if rs.separate_race_class and class_id != "normal_human":
         race = data.races.get(race_id)

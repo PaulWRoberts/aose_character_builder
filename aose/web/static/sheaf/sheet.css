@@ -462,3 +462,25 @@
   .sheaf .leaf:not(.top) .ltab:hover{translate:0 4px}
 }
 .sheaf .lines .loy.low{color:var(--rubric)}
+
+/* ── a retainer's own sheaf (RetainerSheet.svelte), laid in place of the PC's ── */
+.sheaf .ret-strip .of b{font-size:18px}
+.sheaf .ret-id .f4{margin-top:0}
+.sheaf .ret-id .v .inline-edit{font:inherit;color:inherit}
+.sheaf .loy-low{color:var(--rubric)}
+.sheaf .xp-track .ret-lvl{grid-column:2;grid-row:1 / span 2;align-self:center;margin:0}
+.sheaf .ret-promote select{font-family:var(--body);font-size:14px}
+.sheaf .ret-hp{display:flex;flex-direction:column;align-items:center;gap:4px;margin:0}
+.sheaf .ret-hp-row{display:flex;align-items:center;gap:8px}
+.sheaf .ret-hp .mstep-b{width:28px;height:28px;border-radius:50%;border:1.5px solid var(--ink);background:rgba(255,250,230,.4);
+  font-family:var(--num);font-weight:800;font-size:17px;line-height:1;cursor:pointer;color:var(--ink)}
+.sheaf .ret-hp .mstep-b:hover{border-color:var(--rubric);color:var(--rubric)}
+.sheaf .ret-note{font-size:15.5px;line-height:1.45}
+.sheaf .ret-note p{margin:0 0 8px}
+.sheaf .ret-note form{margin-top:6px}
+
+/* Possessions: an animal's or vehicle's header opens its companion card */
+.sheaf .inv-pane-head .inv-pane-card{background:none;border:0;padding:0 2px;cursor:pointer;pointer-events:auto;
+  font:inherit;letter-spacing:.06em;color:var(--mute);text-transform:none;font-family:var(--sc);font-size:13px}
+.sheaf .inv-pane-head .inv-pane-card:hover{color:var(--rubric)}
+.sheaf .rib-row .mini.muted{opacity:.6;cursor:default}

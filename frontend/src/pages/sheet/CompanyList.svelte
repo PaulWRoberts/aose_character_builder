@@ -1,6 +1,7 @@
 <script>
   // Company on Possessions: retainers, animals and vehicles as ruled lines.
-  // Each row lays that companion's mini sheet over the sheaf.
+  // Each row lays that companion's card over the sheaf; a retainer's card
+  // opens their full sheet, an animal's or vehicle's carries its load.
   let { sheet } = $props();
   const comp = $derived(sheet.companions);
   const nR = $derived(comp.retainers.length);
@@ -9,14 +10,14 @@
 <ul class="lines company">
   {#if nR || sheet.retainer_class_options?.length}
     <li class="grp"><span class="cap">Retainers</span>
-      <span class="w">{nR} of {comp.max_retainers}{#if nR > comp.max_retainers} · over CHA limit{/if}</span></li>
+      <span class="w">{nR} of {comp.max_retainers}{#if nR > comp.max_retainers} · over Charisma limit{:else if nR === comp.max_retainers} · Charisma limit{/if}</span></li>
     {#each comp.retainers as r (r.id)}
       <li data-modal="modal-companion-{r.id}" data-kind="retainer" data-id={r.id}>
         {r.name} <em>{r.descriptor}</em>
-        <span class="w">{r.hp_current}/{r.hp_max} hp · <span class={['loy', r.loyalty <= 4 && 'low']}>loyalty {r.loyalty}</span></span>
+        <span class="w">{r.hp_current}/{r.hp_max} hp · <span class={['loy', r.loyalty <= 4 && 'low']}>loyalty {r.loyalty}</span> ☞</span>
       </li>
     {:else}
-      <li class="empty">none sworn</li>
+      <li class="empty">none sworn — Hire ☝ to take one on</li>
     {/each}
   {/if}
   {#if comp.animals.length}
@@ -38,6 +39,6 @@
     {/each}
   {/if}
   {#if !nR && !sheet.retainer_class_options?.length && !comp.animals.length && !comp.vehicles.length}
-    <li class="empty">no company yet</li>
+    <li class="empty">no company yet — animals and vehicles come from the Shop</li>
   {/if}
 </ul>

@@ -17,6 +17,12 @@
   const classId = $derived(classes.some((c) => c.id === classPick) ? classPick : (classes[0]?.id ?? ''));
   const cap = $derived(race?.caps?.[classId] ?? null);
   const levelValue = $derived(cap && level > cap ? cap : level);
+  // a class may restrict alignment (a paladin is lawful): offer only what it allows
+  const ALIGN = { law: 'Lawful', neutral: 'Neutral', chaos: 'Chaotic' };
+  let alignPick = $state('neutral');
+  const aligns = $derived((sheet.retainer_class_options ?? []).find((c) => c.id === classId)?.alignments
+    ?? ['law', 'neutral', 'chaos']);
+  const alignment = $derived(aligns.includes(alignPick) ? alignPick : aligns[0]);
 </script>
 
 {#snippet hireForm()}
@@ -35,7 +41,10 @@
         {/each}
       </select>
     {/if}
-    <input type="hidden" name="alignment" value="neutral">
+    <select name="alignment" value={alignment} aria-label="Alignment"
+            onchange={(e) => { alignPick = e.currentTarget.value; }}>
+      {#each aligns as a (a)}<option value={a}>{ALIGN[a] ?? a}</option>{/each}
+    </select>
     <button class={bare ? 'gbtn' : 'btn solid'} type="submit">{#if bare}<span class="gem"></span>{/if}Hire</button>
     {#if !bare}<button class="btn" type="button" onclick={() => { open = false; }}>Cancel</button>{/if}
   </form>

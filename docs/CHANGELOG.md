@@ -8,6 +8,7 @@ For the living architecture (how the subsystems fit together *now*), see
 
 | Date | Feature | Branch | Spec/Plan slug |
 |---|---|---|---|
+| 2026-12-04 | Companion UX: animal/vehicle cards carry their own load (shared `InvPane`, item overlays return to the card), rename, sell/refund/release (refused while loaded; barding returned); retainers get a full sheet view (XP, level up, promote, loyalty/role, their gear, dismiss) and leave the PC's Possessions list; hire alignment choice; shop/hire hints | claude/peaceful-planck-27hi3n | 2026-12-04-companion-ux-design |
 | 2026-12-04 | Unidentified magic items: referee-awarded magic arrives unidentified (optional appearance, or "Identified" per grant); bonuses apply but name/charges/powers are disguised server-side on every player/peer surface, receipts and export; referee identifies from the campaign sheet (logged `identify` operation) | feat/unidentified-magic-items | 2026-12-04-unidentified-magic-items |
 | 2026-12-04 | Local hosted testing: `python -m aose.devserver` (launch config `aose-app-auth`) runs signed-in mode on `.devstate/` with a seeded campaign; localhost-only `GET /dev/login?as=<Name>` replaces Google/emulator sign-in; `.claude/launch.json` now tracked | main | — (tooling) |
 | 2026-12-04 | UI fixes: `InlineEdit` styles moved site-wide (components.css) so the campaign roster name is no longer drawn as a boxed button; sheet Class/Level/Race/Align. row wraps instead of widening under the meta block on long race names | claude/inline-edit-header-fixes | — (bugfix) |

@@ -1,17 +1,39 @@
 <script>
-  // Companion mini sheets: one small torn card per retainer, animal and vehicle,
-  // laid over the sheaf from its Company row. They carry what the companions
-  // payload provides today, and every existing control and route.
+  // Companion cards, laid over the sheaf from their Company row.
+  //  • Animals and vehicles: the whole companion on one card — stats, what it
+  //    carries (the same InvPane and item overlays as Possessions; an item
+  //    opened here returns to this card when it closes), rename, sell/release.
+  //  • Retainers: the at-a-glance card for play (HP, AC, THAC0, saves,
+  //    loyalty); "Full sheet ☞" opens the retainer's own sheet in place of the
+  //    PC's (Sheet.svelte owns that view).
+  import { getContext } from 'svelte';
   import Overlay from '../../components/Overlay.svelte';
+  import InlineEdit from '../../components/sheaf/InlineEdit.svelte';
   import { signed } from '../../lib/format.js';
   import { app } from '../../lib/state.svelte.js';
+  import { closeOverlay } from '../../lib/overlay.svelte.js';
   import HireRetainer from './HireRetainer.svelte';
+  import InvPane from './InvPane.svelte';
 
   let { sheet, characterId } = $props();
   const comp = $derived(sheet.companions);
   const base = $derived(`/character/${characterId}`);
+  const view = getContext('companion-view');
   const autoSubmit = (event) => event.currentTarget.form?.requestSubmit();
   const canHire = $derived(sheet.retainer_class_options?.length && comp.retainers.length < comp.max_retainers);
+  const groupOf = (kind, id) => sheet.inventory_groups.find((g) => g.kind === kind && g.id === id);
+  const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+
+  function openFull(rid) {
+    closeOverlay({ restoreFocus: false, back: false });
+    view?.open(rid);
+  }
+  // Selling or releasing is permanent; the server also refuses a loaded carrier.
+  function confirmRemove(event, name) {
+    const mode = event.submitter?.value;
+    const verb = mode === 'drop' ? 'Release' : mode === 'refund' ? 'Refund' : 'Sell';
+    if (!confirm(`${verb} ${name}? This cannot be undone.`)) event.preventDefault();
+  }
 </script>
 
 {#snippet stat(label, value)}
@@ -32,6 +54,27 @@
     <span class="cap mstep-k">{label}</span>
   </form>
 {/snippet}
+{#snippet hold(kind, id, name)}
+  {@const group = groupOf(kind, id)}
+  <div class="sheaf mhold">
+    {#if group}
+      <InvPane {group} prefix="{kind}-{id}" open={true} meta={sheet.item_meta ?? {}} />
+    {/if}
+    <p class="hint">To load {name}, open any item and <i>Move</i> it to {name}.</p>
+  </div>
+{/snippet}
+{#snippet remove(kind, c, name)}
+  <form method="post" action="{base}/{kind}/remove" class="inline-form mremove" onsubmit={(e) => confirmRemove(e, name)}>
+    <input type="hidden" name="instance_id" value={c.instance_id}>
+    <button class="gbtn plain" name="mode" value="sell" disabled={c.holds > 0}
+            title="Sell at half price">Sell · +{Math.floor(c.cost_gp / 2)} gp</button>
+    <button class="gbtn plain" name="mode" value="refund" disabled={c.holds > 0}
+            title="Undo a purchase: full price back">Refund · +{c.cost_gp} gp</button>
+    <button class="gbtn danger" name="mode" value="drop" disabled={c.holds > 0}
+            title="Let it go — no gold back"><span class="gem"></span>Release</button>
+  </form>
+  {#if c.holds > 0}<p class="hint">Unload {name} first — it still carries {plural(c.holds, 'thing')}.</p>{/if}
+{/snippet}
 
 {#each comp.retainers as r (r.id)}
   <Overlay id="modal-companion-{r.id}" class="mini-sheet" data-keep-open label="{r.name} — retainer">
@@ -49,27 +92,8 @@
         <p class="mgear"><span class="cap">Gear</span> {Object.values(r.equipped).join(' · ')}</p>
       {/if}
       <div class="mctl">
-        <form method="post" action="{base}/retainer/{r.id}/loyalty" class="inline-form">
-          <label class="ctl-label">Loyalty <input type="number" name="value" value={r.loyalty} style="width:3.5rem"></label>
-          <button class="gbtn plain">Set</button>
-        </form>
-        <form method="post" action="{base}/retainer/{r.id}/role" class="inline-form">
-          <label class="ctl-label">Role <input type="text" name="role" value={r.role} placeholder="role"></label>
-          <button class="gbtn plain">Save</button>
-        </form>
-        {#if r.is_normal_human && sheet.retainer_class_options?.length}
-          <form method="post" action="{base}/retainer/{r.id}/promote" class="inline-form">
-            <label class="ctl-label">Promote
-              <select name="class_id">
-                {#each sheet.retainer_class_options.filter((c) => c.id !== 'normal_human') as c (c.id)}<option value={c.id}>{c.name}</option>{/each}
-              </select>
-            </label>
-            <button class="gbtn plain">Promote</button>
-          </form>
-        {/if}
-        <form method="post" action="{base}/retainer/{r.id}/remove" class="inline-form">
-          <button class="gbtn danger"><span class="gem"></span>Dismiss</button>
-        </form>
+        <button type="button" class="gbtn mfull" onclick={() => openFull(r.id)}><span class="gem"></span>Full sheet ☞</button>
+        <p class="hint">Experience, levels, loyalty, role and everything {r.name} carries are on the full sheet.</p>
       </div>
     </div>
   </Overlay>
@@ -78,7 +102,10 @@
 {#each comp.animals as a (a.instance_id)}
   {@const optionIds = (a.armor_options ?? []).map((o) => o[0])}
   <Overlay id="modal-companion-{a.instance_id}" class="mini-sheet" data-keep-open label="{a.name} — animal">
-    <div class="ov-head"><h3>{a.name}</h3><button class="x" data-close>×</button></div>
+    <div class="ov-head">
+      <h3><InlineEdit action="{base}/animal/{a.instance_id}/rename" name="name" value={a.custom_name || a.name} label="name of this {a.species.toLowerCase()}">{a.name}</InlineEdit></h3>
+      <button class="x" data-close>×</button>
+    </div>
     <div class="ov-body">
       <p class="mdesc"><i>{a.species}</i> · load {a.load_used}{#if a.load_capacity} / {a.load_capacity}{/if} cn</p>
       <div class="mrow">
@@ -90,27 +117,33 @@
       </div>
       {@render saves(a.saves)}
       {#if a.traits?.length}<p class="mgear"><span class="cap">Traits</span> {a.traits.join(' · ')}</p>{/if}
-      <p class="hint">What it carries is listed under its name on Possessions.</p>
       {#if a.armor_options?.length || a.armor_id}
-        <div class="mctl">
-          <form method="post" action="{base}/animal/{a.instance_id}/armor" class="inline-form">
-            <label class="ctl-label">Barding
-              <select name="armor_id" value={a.armor_id ?? ''} onchange={autoSubmit}>
-                <option value="">— none —</option>
-                {#each a.armor_options ?? [] as [aid, aname] (aid)}<option value={aid}>{aname}</option>{/each}
-                {#if a.armor_id && !optionIds.includes(a.armor_id)}<option value={a.armor_id}>{a.armor_id} (worn)</option>{/if}
-              </select>
-            </label>
-          </form>
-        </div>
+        <form method="post" action="{base}/animal/{a.instance_id}/armor" class="inline-form mbard">
+          <label class="ctl-label">Barding
+            <select name="armor_id" value={a.armor_id ?? ''} onchange={autoSubmit}>
+              <option value="">— none —</option>
+              {#each a.armor_options ?? [] as [aid, aname] (aid)}<option value={aid}>{aname}</option>{/each}
+              {#if a.armor_id && !optionIds.includes(a.armor_id)}<option value={a.armor_id}>{a.armor_id} (worn)</option>{/if}
+            </select>
+          </label>
+        </form>
       {/if}
+      {#if a.load_capacity}
+        {@render hold('animal', a.instance_id, a.name)}
+      {:else}
+        <p class="hint">{a.species}s carry no load.</p>
+      {/if}
+      <div class="mctl">{@render remove('animal', a, a.name)}</div>
     </div>
   </Overlay>
 {/each}
 
 {#each comp.vehicles as v (v.instance_id)}
   <Overlay id="modal-companion-{v.instance_id}" class="mini-sheet" data-keep-open label="{v.name} — vehicle">
-    <div class="ov-head"><h3>{v.name}</h3><button class="x" data-close>×</button></div>
+    <div class="ov-head">
+      <h3><InlineEdit action="{base}/vehicle/{v.instance_id}/rename" name="name" value={v.custom_name || v.name} label="name of this {v.kind.toLowerCase()}">{v.name}</InlineEdit></h3>
+      <button class="x" data-close>×</button>
+    </div>
     <div class="ov-body">
       <p class="mdesc"><i>{v.kind}</i> · cargo {v.cargo_used} / {v.cargo_capacity} cn</p>
       <div class="mrow">
@@ -119,14 +152,13 @@
         {@render stat('Cargo', `${v.cargo_capacity} cn`)}
         {#if v.required_animals}{@render stat('Draft team', v.required_animals)}{/if}
       </div>
-      <p class="hint">What it carries is listed under its name on Possessions.</p>
       {#if v.has_extra}
-        <div class="mctl">
-          <form method="post" action="{base}/vehicle/{v.instance_id}/extra-animals" class="inline-form">
-            <label class="ctl-label"><input type="checkbox" name="on" value="true" checked={!!v.extra_animals} onchange={autoSubmit}> Double draft team</label>
-          </form>
-        </div>
+        <form method="post" action="{base}/vehicle/{v.instance_id}/extra-animals" class="inline-form mbard">
+          <label class="ctl-label"><input type="checkbox" name="on" value="true" checked={!!v.extra_animals} onchange={autoSubmit}> Double draft team</label>
+        </form>
       {/if}
+      {@render hold('vehicle', v.instance_id, v.name)}
+      <div class="mctl">{@render remove('vehicle', v, v.name)}</div>
     </div>
   </Overlay>
 {/each}
