@@ -10,11 +10,6 @@ DEFAULT_CHARACTERS_DIR = Path("characters")
 CharacterStorage = Path | HostedCharacters
 
 
-def slugify(name: str) -> str:
-    slug = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")
-    return slug or "character"
-
-
 _CHARACTER_ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,128}$")
 
 
@@ -29,7 +24,7 @@ class CharacterRulesConflict(ValueError):
 def safe_character_id(character_id: str) -> str:
     """Return ``character_id`` if it is a path-safe token, else raise ``InvalidCharacterId``.
 
-    Ids are normally slugs from :func:`slugify`, but they also arrive from URL
+    Ids are normally minted by :func:`new_character_id`, but they also arrive from URL
     path params and from the share registry — both untrusted. Validating here,
     at the one place paths are built, means no call site can forget.
 
@@ -52,29 +47,19 @@ def _character_path(character_id: str, characters_dir: Path) -> Path:
     return characters_dir / f"{safe_character_id(character_id)}.json"
 
 
-def unique_character_id(base: str, characters_dir: CharacterStorage = DEFAULT_CHARACTERS_DIR) -> str:
-    if isinstance(characters_dir, HostedCharacters):
-        safe_character_id(base)
-        existing = set(list_character_ids(characters_dir))
-        if base not in existing:
-            return base
-        i = 2
-        while f"{base}-{i}" in existing:
-            i += 1
-        return f"{base}-{i}"
-    if not _character_path(base, characters_dir).exists():
-        return base
-    i = 2
-    while _character_path(f"{base}-{i}", characters_dir).exists():
-        i += 1
-    return f"{base}-{i}"
+def new_character_id() -> str:
+    """A permanent, random, path-safe id for a newly created character.
+
+    Never derived from the name, so renaming a character keeps its URL.
+    """
+    return uuid.uuid4().hex
 
 
 def list_character_ids(characters_dir: CharacterStorage = DEFAULT_CHARACTERS_DIR) -> list[str]:
     if isinstance(characters_dir, HostedCharacters):
         with characters_dir.database.connect() as conn:
             return [row[0] for row in conn.execute(
-                "SELECT slug FROM characters WHERE owner_uid = ? ORDER BY slug", (characters_dir.uid,))]
+                "SELECT id FROM characters WHERE owner_uid = ? ORDER BY id", (characters_dir.uid,))]
     if not characters_dir.exists():
         return []
     return sorted(p.stem for p in characters_dir.glob("*.json"))
@@ -112,7 +97,7 @@ def save_character(
                 assigned = conn.execute("""SELECT c.spec, p.ruleset AS campaign_rules, a.grandfathered_items FROM characters c
                     JOIN assignments a ON a.character_id = c.id
                     JOIN campaigns p ON p.id = a.campaign_id
-                    WHERE c.owner_uid = ? AND c.slug = ?""",
+                    WHERE c.owner_uid = ? AND c.id = ?""",
                     (characters_dir.uid, character_id)).fetchone()
                 if assigned:
                     before = CharacterSpec.model_validate_json(assigned["spec"])
@@ -129,10 +114,12 @@ def save_character(
                             before, spec, before.ruleset, characters_dir.game_data,
                             canonical_rules=RuleSet.model_validate_json(assigned["campaign_rules"]),
                             grandfathered_items=json.loads(assigned["grandfathered_items"]))
-            conn.execute("""INSERT INTO characters(id, owner_uid, slug, spec, revision)
-                VALUES (?, ?, ?, ?, 1) ON CONFLICT(owner_uid, slug) DO UPDATE
-                SET spec = excluded.spec, revision = characters.revision + 1""",
-                (uuid.uuid4().hex, characters_dir.uid, character_id, spec.model_dump_json()))
+            # A foreign owner's id matches no update row, so row() below raises.
+            conn.execute("""INSERT INTO characters(id, owner_uid, spec, revision)
+                VALUES (?, ?, ?, 1) ON CONFLICT(id) DO UPDATE
+                SET spec = excluded.spec, revision = characters.revision + 1
+                WHERE characters.owner_uid = excluded.owner_uid""",
+                (character_id, characters_dir.uid, spec.model_dump_json()))
             row = characters_dir.row(character_id)
             characters_dir.loaded_revisions[character_id] = row["revision"]
             characters_dir.loaded_identities[character_id] = row["id"]
@@ -150,7 +137,7 @@ def delete_character(
     if isinstance(characters_dir, HostedCharacters):
         safe_character_id(character_id)
         with characters_dir.database.transaction() as conn:
-            conn.execute("DELETE FROM characters WHERE owner_uid = ? AND slug = ?",
+            conn.execute("DELETE FROM characters WHERE owner_uid = ? AND id = ?",
                          (characters_dir.uid, character_id))
         return
     path = _character_path(character_id, characters_dir)

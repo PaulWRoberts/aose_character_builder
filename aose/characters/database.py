@@ -43,9 +43,9 @@ class Database:
         self._key = str(self.path.resolve())
         with self.transaction() as conn:
             conn.execute("""CREATE TABLE IF NOT EXISTS characters (
-                id TEXT PRIMARY KEY, owner_uid TEXT NOT NULL, slug TEXT NOT NULL,
-                spec TEXT NOT NULL, revision INTEGER NOT NULL DEFAULT 1,
-                UNIQUE(owner_uid, slug))""")
+                id TEXT PRIMARY KEY, owner_uid TEXT NOT NULL,
+                spec TEXT NOT NULL, revision INTEGER NOT NULL DEFAULT 1)""")
+            conn.execute("CREATE INDEX IF NOT EXISTS characters_owner ON characters(owner_uid)")
             conn.execute("""CREATE TABLE IF NOT EXISTS public_shares (
                 token TEXT PRIMARY KEY, character_id TEXT NOT NULL UNIQUE
                 REFERENCES characters(id) ON DELETE CASCADE)""")
@@ -113,14 +113,14 @@ class HostedCharacters:
     loaded_revisions: dict[str, int] = field(default_factory=dict, compare=False, repr=False)
     loaded_identities: dict[str, str] = field(default_factory=dict, compare=False, repr=False)
 
-    def row(self, slug: str, *, identity: str | None = None):
-        """Return fresh immutable identity/revision metadata for an owner slug."""
+    def row(self, character_id: str, *, identity: str | None = None):
+        """Return fresh identity/revision metadata for one of this owner's characters."""
         with self.database.connect() as conn:
-            row = conn.execute("SELECT * FROM characters WHERE owner_uid = ? AND slug = ?",
-                               (self.uid, slug)).fetchone()
+            row = conn.execute("SELECT * FROM characters WHERE owner_uid = ? AND id = ?",
+                               (self.uid, character_id)).fetchone()
         if row is None or (identity is not None and row["id"] != identity):
-            raise FileNotFoundError(f"Character '{slug}' not found")
+            raise FileNotFoundError(f"Character '{character_id}' not found")
         return row
 
-    def revision(self, slug: str) -> int:
-        return self.row(slug)["revision"]
+    def revision(self, character_id: str) -> int:
+        return self.row(character_id)["revision"]

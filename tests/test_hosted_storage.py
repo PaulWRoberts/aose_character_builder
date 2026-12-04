@@ -1,5 +1,6 @@
 """Hosted persistence must never fall back to an owner's legacy JSON files."""
 from pathlib import Path
+import re
 import uuid
 import sqlite3
 from concurrent.futures import ThreadPoolExecutor
@@ -9,7 +10,9 @@ import pytest
 from fastapi.testclient import TestClient
 
 from aose.characters import shares
-from aose.characters.storage import delete_character, list_character_ids, load_character, save_character
+from aose.characters.storage import (
+    delete_character, list_character_ids, load_character, new_character_id, save_character,
+)
 
 
 def _repository(tmp_path, uid="alice"):
@@ -22,18 +25,50 @@ def _example():
     return load_character(sorted(examples.glob("*.json"))[0].stem, examples)
 
 
-def test_owners_can_reuse_slug_without_sharing_identity_or_state(tmp_path):
+def test_new_character_id_is_uuid_hex():
+    first, second = new_character_id(), new_character_id()
+    assert re.fullmatch(r"[0-9a-f]{32}", first)
+    assert re.fullmatch(r"[0-9a-f]{32}", second)
+    assert first != second
+
+
+def test_same_name_two_characters_distinct_ids(tmp_path):
+    db, _, handle = _repository(tmp_path)
+    owner = handle(db, "alice")
+    for _ in range(2):
+        spec = _example()
+        spec.name = "Bob"
+        save_character(new_character_id(), spec, owner)
+    ids = list_character_ids(owner)
+    assert len(ids) == 2 and len(set(ids)) == 2
+
+
+def test_foreign_owner_cannot_overwrite(tmp_path):
+    db, _, handle = _repository(tmp_path)
+    alice, bob = handle(db, "a"), handle(db, "b")
+    save_character("x", _example(), alice)
+    before = load_character("x", alice).model_dump()
+    intruder = _example()
+    intruder.name = "Intruder"
+    with pytest.raises(FileNotFoundError):
+        save_character("x", intruder, bob)
+    assert load_character("x", alice).model_dump() == before
+
+
+def test_owners_never_see_each_others_characters(tmp_path):
     db, _, handle = _repository(tmp_path)
     alice, bob = handle(db, "alice"), handle(db, "bob")
-    save_character("hero", _example(), alice)
+    alice_id, bob_id = new_character_id(), new_character_id()
+    save_character(alice_id, _example(), alice)
     other = _example()
     other.name = "Bob's hero"
-    save_character("hero", other, bob)
-    assert load_character("hero", alice).name != "Bob's hero"
-    assert load_character("hero", bob).name == "Bob's hero"
-    with db.connect() as conn:
-        rows = conn.execute("SELECT id FROM characters").fetchall()
-    assert len({uuid.UUID(row["id"]) for row in rows}) == 2
+    save_character(bob_id, other, bob)
+    assert load_character(alice_id, alice).name != "Bob's hero"
+    assert load_character(bob_id, bob).name == "Bob's hero"
+    assert list_character_ids(alice) == [alice_id]
+    assert list_character_ids(bob) == [bob_id]
+    with pytest.raises(FileNotFoundError):
+        load_character(bob_id, alice)
     with pytest.raises(FileNotFoundError):
         load_character("missing", alice)
 
@@ -51,7 +86,7 @@ def test_nested_storage_writes_roll_back_with_the_unit_of_work(tmp_path):
     assert list_character_ids(owner) == []
 
 
-def test_revisions_increment_and_slug_reuse_does_not_revive_a_share(tmp_path):
+def test_revisions_increment_and_reimport_does_not_revive_a_share(tmp_path):
     db, _, handle = _repository(tmp_path)
     owner = handle(db, "alice")
     save_character("hero", _example(), owner)
@@ -64,7 +99,7 @@ def test_revisions_increment_and_slug_reuse_does_not_revive_a_share(tmp_path):
     with db.connect() as conn:
         assert conn.execute("SELECT revision FROM characters").fetchone()[0] == old["revision"] + 1
     delete_character("hero", owner)
-    save_character("hero", _example(), owner)
+    save_character(new_character_id(), _example(), owner)
     assert shares.resolve(db, token) is None
     with db.connect() as conn:
         assert conn.execute("SELECT id FROM characters").fetchone()[0] != old["id"]
@@ -163,7 +198,7 @@ def test_owner_post_rolls_back_writes_when_the_handler_fails(tmp_path):
     assert owner.revision(slug) == 1
 
 
-def test_share_read_cannot_follow_a_slug_reused_during_resolution(tmp_path, monkeypatch):
+def test_share_read_cannot_follow_a_replacement_made_during_resolution(tmp_path, monkeypatch):
     from tests.test_share_routes import _make
     from aose.characters.database import HostedCharacters
     app, client = _make(tmp_path)
@@ -177,10 +212,10 @@ def test_share_read_cannot_follow_a_slug_reused_during_resolution(tmp_path, monk
         delete_character(character_id, storage)
         spec = _example()
         spec.name = "Private replacement"
-        save_character(character_id, spec, storage)
+        save_character(new_character_id(), spec, storage)
         return original_load(character_id, storage, **kwargs)
 
-    # Simulate the dangerous gap between checking identity and loading by slug.
+    # Simulate the gap between resolving the token and loading the character.
     monkeypatch.setattr("aose.web.share_routes.load_character", race_after_identity_check)
     response = TestClient(app).get(f"/share/{token}")
     assert "Private replacement" not in response.text
@@ -210,7 +245,7 @@ def test_form_revision_matches_the_character_that_was_rendered(tmp_path):
     assert owner.revision(slug) == 2
 
 
-def test_old_owner_form_cannot_mutate_a_reimported_character_with_same_slug(tmp_path):
+def test_old_owner_form_cannot_mutate_a_reimported_character(tmp_path):
     from tests.test_share_routes import _make
     from aose.characters.database import HostedCharacters
     app, client = _make(tmp_path)
@@ -220,12 +255,13 @@ def test_old_owner_form_cannot_mutate_a_reimported_character_with_same_slug(tmp_
     old_id = owner.row(slug)["id"]
     old_spec = load_character(slug, owner)
     delete_character(slug, owner)
-    save_character(slug, old_spec, owner)
+    reimported = new_character_id()
+    save_character(reimported, old_spec, owner)
     response = client.post(f"/character/{slug}/gold", data={
         "amount": 100, "revision": 1, "character_identity": old_id,
     }, follow_redirects=False)
-    assert response.status_code == 409
-    assert load_character(slug, owner).model_dump() == old_spec.model_dump()
+    assert response.status_code in (404, 409)
+    assert load_character(reimported, owner).model_dump() == old_spec.model_dump()
 
 
 def test_hosted_wizard_completion_writes_database_and_keeps_local_files_out(tmp_path):
@@ -242,9 +278,10 @@ def test_hosted_wizard_completion_writes_database_and_keeps_local_files_out(tmp_
     }, drafts)
     response = client.post("/wizard/ready/finalize", follow_redirects=False)
     assert response.status_code == 303
-    assert response.headers["location"] == "/character/new-hero"
+    assert re.fullmatch(r"/character/[0-9a-f]{32}", response.headers["location"])
     owner = HostedCharacters(app.state.database, "uid-alice")
-    assert load_character("new-hero", owner).name == "New Hero"
+    new_id = response.headers["location"].rsplit("/", 1)[1]
+    assert load_character(new_id, owner).name == "New Hero"
     assert not (drafts / "ready.json").exists()
     assert not (tmp_path / "users/uid-alice/characters").exists()
 
@@ -274,10 +311,13 @@ def test_failed_hosted_finalize_commit_preserves_the_draft_for_retry(tmp_path):
         assert response.status_code == 503
         assert draft_path.exists()
         reader.rollback()
-    assert "finalize-hero" not in list_character_ids(owner)
+    before = set(list_character_ids(owner))
     retry = client.post("/wizard/ready/finalize", follow_redirects=False)
     assert retry.status_code == 303
-    assert load_character("finalize-hero", owner).name == "Finalize Hero"
+    new_id = retry.headers["location"].rsplit("/", 1)[1]
+    assert new_id not in before
+    assert set(list_character_ids(owner)) == before | {new_id}
+    assert load_character(new_id, owner).name == "Finalize Hero"
     assert not draft_path.exists()
 
 
@@ -296,14 +336,16 @@ def test_finalize_cleanup_failure_and_retries_never_duplicate_the_character(tmp_
     monkeypatch.setattr("aose.web.wizard.delete_draft", blocked_cleanup)
     first = client.post("/wizard/ready/finalize", follow_redirects=False)
     assert first.status_code == 303
+    assert re.fullmatch(r"/character/[0-9a-f]{32}", first.headers["location"])
     assert draft_path.exists()
-    assert "finalize-hero" in list_character_ids(owner)
+    new_id = first.headers["location"].rsplit("/", 1)[1]
+    ids_after_first = list_character_ids(owner)
+    assert new_id in ids_after_first
     monkeypatch.setattr("aose.web.wizard.delete_draft", delete_draft)
     second = client.post("/wizard/ready/finalize", follow_redirects=False)
     assert second.status_code == 303
     assert second.headers["location"] == first.headers["location"]
-    assert list_character_ids(owner).count("finalize-hero") == 1
-    assert "finalize-hero-2" not in list_character_ids(owner)
+    assert list_character_ids(owner) == ids_after_first
     assert not draft_path.exists()
     # A retry arriving after successful cleanup is idempotent as well.
     assert client.post("/wizard/ready/finalize", follow_redirects=False).headers["location"] == first.headers["location"]
@@ -330,15 +372,19 @@ def test_finalize_retry_never_targets_a_reimported_character(tmp_path, monkeypat
     _ready_hosted_draft(app, tmp_path)
     owner = HostedCharacters(app.state.database, "uid-alice")
     monkeypatch.setattr("aose.web.wizard.delete_draft", lambda *args: None)
-    assert client.post("/wizard/ready/finalize", follow_redirects=False).status_code == 303
-    delete_character("finalize-hero", owner)
+    first = client.post("/wizard/ready/finalize", follow_redirects=False)
+    assert first.status_code == 303
+    finalized = first.headers["location"].rsplit("/", 1)[1]
+    delete_character(finalized, owner)
     replacement = _example()
     replacement.name = "Private replacement"
-    save_character("finalize-hero", replacement, owner)
+    replacement_id = new_character_id()
+    save_character(replacement_id, replacement, owner)
+    ids = list_character_ids(owner)
     response = client.post("/wizard/ready/finalize", follow_redirects=False)
     assert response.status_code == 409
-    assert load_character("finalize-hero", owner).name == "Private replacement"
-    assert "finalize-hero-2" not in list_character_ids(owner)
+    assert load_character(replacement_id, owner).name == "Private replacement"
+    assert list_character_ids(owner) == ids
 
 
 def test_new_hosted_draft_cannot_reuse_a_completed_draft_id(tmp_path, monkeypatch):

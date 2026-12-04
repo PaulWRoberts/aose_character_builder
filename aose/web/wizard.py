@@ -11,11 +11,10 @@ from aose.characters import (
     delete_draft,
     load_draft,
     load_settings,
+    new_character_id,
     new_draft_id,
     save_character,
     save_draft,
-    slugify,
-    unique_character_id,
 )
 from aose.engine.ability_mods import (
     ability_modifier,
@@ -2407,14 +2406,14 @@ async def post_finalize(request: Request, draft_id: str):
         # Persist the result before removing the file. A failed commit keeps
         # the draft; a failed cleanup or response retry reuses the same UUID.
         with characters_dir.database.transaction() as conn:
-            previous = conn.execute("""SELECT f.character_id, c.slug
+            previous = conn.execute("""SELECT f.character_id, c.id AS live
                 FROM hosted_finalizations f LEFT JOIN characters c ON c.id = f.character_id
                 WHERE f.owner_uid = ? AND f.draft_id = ?""",
                 (characters_dir.uid, draft_id)).fetchone()
             if previous:
-                if previous["slug"] is None:
+                if previous["live"] is None:
                     raise HTTPException(409, "The character created from this draft has been deleted.")
-                char_id = previous["slug"]
+                char_id = previous["character_id"]
             else:
                 draft = _load(request, draft_id)
                 spec = _draft_to_spec(draft, request.app.state.game_data)
@@ -2424,7 +2423,7 @@ async def post_finalize(request: Request, draft_id: str):
                         validate_campaign_creation(spec, _ruleset_of(draft), request.app.state.game_data)
                     except CampaignContentError as exc:
                         raise HTTPException(403, str(exc))
-                char_id = unique_character_id(slugify(spec.name), characters_dir)
+                char_id = new_character_id()
                 immutable_id = save_character(char_id, spec, characters_dir)
                 if draft.get("campaign_id"):
                     from aose.campaigns.service import CampaignError, CampaignService
@@ -2441,7 +2440,7 @@ async def post_finalize(request: Request, draft_id: str):
         return _redirect(f"/character/{char_id}")
     draft = _load(request, draft_id)
     spec = _draft_to_spec(draft, request.app.state.game_data)
-    char_id = unique_character_id(slugify(spec.name), characters_dir)
+    char_id = new_character_id()
     save_character(char_id, spec, characters_dir)
     delete_draft(draft_id, _drafts_dir(request))
     return _redirect(f"/character/{char_id}")

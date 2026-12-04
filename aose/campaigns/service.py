@@ -77,7 +77,7 @@ def _invalidate(conn, campaign_id):
 
 def _assignment(conn, campaign_id, assignment_id):
     row = conn.execute(
-        'SELECT a.*, ch.owner_uid, ch.slug, ch.spec, ch.revision '
+        'SELECT a.*, ch.owner_uid, ch.spec, ch.revision '
         'FROM assignments a JOIN characters ch ON ch.id=a.character_id '
         'WHERE a.id=? AND a.campaign_id=?', (assignment_id, campaign_id),
     ).fetchone()
@@ -253,13 +253,14 @@ class CampaignService:
 
     def own_characters(self, uid):
         with self.database.connect() as conn:
-            return [
-                {'id': row['id'], 'slug': row['slug'], 'name': CharacterSpec.model_validate_json(row['spec']).name,
+            characters = [
+                {'id': row['id'], 'name': CharacterSpec.model_validate_json(row['spec']).name,
                  'revision': row['revision'], 'assigned': row['assignment_id'] is not None}
                 for row in conn.execute('SELECT ch.*,a.id AS assignment_id FROM characters ch '
-                                        'LEFT JOIN assignments a ON a.character_id=ch.id WHERE ch.owner_uid=? '
-                                        'ORDER BY ch.slug', (uid,))
+                                        'LEFT JOIN assignments a ON a.character_id=ch.id WHERE ch.owner_uid=?',
+                                        (uid,))
             ]
+        return sorted(characters, key=lambda c: (c['name'].casefold(), c['id']))
 
     def invite(self, campaign_id, uid):
         token = secrets.token_urlsafe(32)
@@ -320,7 +321,7 @@ class CampaignService:
                 _bump(conn, campaign_id)
             return {'id': request_id, 'status': status}
 
-    def assign(self, campaign_id, uid, slug):
+    def assign(self, campaign_id, uid, character_id):
         """Existing characters cannot join a campaign; use its creation wizard."""
         with read_snapshot(self.database) as conn:
             require_active(require_campaign(conn, campaign_id, uid))

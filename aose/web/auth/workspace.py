@@ -7,7 +7,7 @@ from starlette.requests import Request
 
 from aose.web.auth.identity import safe_uid
 from aose.characters.database import HostedCharacters
-from aose.characters.storage import load_character, save_character
+from aose.characters.storage import load_character, new_character_id, save_character
 
 
 @dataclass(frozen=True)
@@ -58,7 +58,7 @@ def seed_user_workspace(user_base: Path, characters_dir: Path | HostedCharacters
                 return
             if examples_dir is not None and Path(examples_dir).exists():
                 for example in sorted(Path(examples_dir).glob("*.json")):
-                    save_character(example.stem, load_character(example.stem, Path(examples_dir)), characters_dir)
+                    save_character(new_character_id(), load_character(example.stem, Path(examples_dir)), characters_dir)
             conn.execute("INSERT INTO hosted_users(uid) VALUES (?)", (characters_dir.uid,))
         return
     if user_base.exists():

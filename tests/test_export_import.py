@@ -1,4 +1,5 @@
 from pathlib import Path
+import re
 
 from fastapi.testclient import TestClient
 
@@ -33,7 +34,15 @@ def test_import_roundtrip(tmp_path):
         follow_redirects=False,
     )
     assert resp.status_code == 303
+    assert re.fullmatch(r"/character/[0-9a-f]{32}", resp.headers["location"])
     assert "Thorin" in client.get("/").text
+    again = client.post(
+        "/import",
+        files={"file": ("thorin.json", payload, "application/json")},
+        follow_redirects=False,
+    )
+    assert re.fullmatch(r"/character/[0-9a-f]{32}", again.headers["location"])
+    assert again.headers["location"] != resp.headers["location"]
 
 
 def test_import_rejects_invalid_json(tmp_path):

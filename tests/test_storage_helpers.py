@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from aose.characters.storage import slugify, unique_character_id
+from aose.characters.storage import new_character_id, safe_character_id
 from aose.data.loader import GameData
 from aose.engine import storage
 from aose.models import CharacterSpec, ClassEntry, CoinStack, GemStack, ContainerInstance, ItemInstance
@@ -21,37 +21,12 @@ def _spec(**kw):
     return CharacterSpec(**base)
 
 
-def test_slugify_basic():
-    assert slugify("Thorin Oakenshield") == "thorin-oakenshield"
-
-
-def test_slugify_strips_punctuation():
-    assert slugify("Bilbo, the Brave!") == "bilbo-the-brave"
-
-
-def test_slugify_collapses_separators():
-    assert slugify("foo___bar  baz") == "foo-bar-baz"
-
-
-def test_slugify_empty_returns_fallback():
-    assert slugify("!!!") == "character"
-    assert slugify("") == "character"
-
-
-def test_unique_id_no_collision(tmp_path):
-    assert unique_character_id("thorin", tmp_path) == "thorin"
-
-
-def test_unique_id_appends_counter(tmp_path):
-    (tmp_path / "thorin.json").write_text("{}")
-    assert unique_character_id("thorin", tmp_path) == "thorin-2"
-
-
-def test_unique_id_skips_existing_counters(tmp_path):
-    (tmp_path / "thorin.json").write_text("{}")
-    (tmp_path / "thorin-2.json").write_text("{}")
-    (tmp_path / "thorin-3.json").write_text("{}")
-    assert unique_character_id("thorin", tmp_path) == "thorin-4"
+def test_new_character_id_is_path_safe_and_random():
+    import re
+    first, second = new_character_id(), new_character_id()
+    assert re.fullmatch(r"[0-9a-f]{32}", first)
+    assert safe_character_id(first) == first
+    assert first != second
 
 
 # ── location_load_cn ─────────────────────────────────────────────────────────

@@ -8,6 +8,7 @@ from starlette.types import Scope
 
 from aose.data.loader import GameData
 from aose.characters.database import Database
+from aose.characters.storage import new_character_id
 from aose.paths import PROJECT_ROOT, state_dir
 
 from .auth.config import AuthConfig
@@ -52,8 +53,8 @@ def _bootstrap_characters(characters_dir: Path, examples_dir: Path) -> None:
         return
     if not examples_dir.exists():
         return
-    for example in examples_dir.glob("*.json"):
-        (characters_dir / example.name).write_bytes(example.read_bytes())
+    for example in sorted(examples_dir.glob("*.json")):
+        (characters_dir / f"{new_character_id()}.json").write_bytes(example.read_bytes())
 
 
 def create_app(

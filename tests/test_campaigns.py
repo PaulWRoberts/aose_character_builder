@@ -37,12 +37,14 @@ def service(tmp_path, game_data):
 
 
 def save(service, uid="player", slug="thorin", spec=None):
+    """Store a character under a fresh id; ``slug`` is a test-local handle for ``complete``."""
     from uuid import uuid4
     spec = spec or character()
     identity = uuid4().hex
     with service.database.transaction() as conn:
-        conn.execute("INSERT INTO characters(id,owner_uid,slug,spec,revision) VALUES(?,?,?,?,1)",
-                     (identity, uid, slug, spec.model_dump_json()))
+        conn.execute("INSERT INTO characters(id,owner_uid,spec,revision) VALUES(?,?,?,1)",
+                     (identity, uid, spec.model_dump_json()))
+    service.__dict__.setdefault("_test_handles", {})[(uid, slug)] = identity
     return identity
 
 
@@ -50,8 +52,8 @@ def complete(service, campaign_id, uid, slug):
     """Simulate the wizard's internal finalization, never an HTTP join path."""
     rules = service.creation_rules(campaign_id, uid)
     with service.database.transaction() as conn:
-        row = conn.execute('SELECT id FROM characters WHERE owner_uid=? AND slug=?', (uid, slug)).fetchone()
-        return service.complete_creation(conn, campaign_id, uid, row['id'], rules['rules_revision'])
+        identity = service._test_handles[(uid, slug)]
+        return service.complete_creation(conn, campaign_id, uid, identity, rules['rules_revision'])
 
 
 def join(service, campaign_id, uid="player", name="Player"):

@@ -7,7 +7,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from aose.web.spa import page
 
 from aose.characters import shares
-from aose.characters.storage import InvalidCharacterId, delete_character, list_character_ids, load_character, save_character, slugify, unique_character_id
+from aose.characters.storage import InvalidCharacterId, delete_character, list_character_ids, load_character, new_character_id, save_character
 from aose.web.auth.workspace import current_uid
 from aose.models import Ammunition, CharacterSpec, ItemInstance
 from aose.engine import currency as _currency, dice, hp, spells as spell_engine
@@ -121,11 +121,11 @@ def _campaign_assignments(request):
     CampaignService(request.app.state.database)
     with request.app.state.database.connect() as conn:
         rows = conn.execute(
-            'SELECT ch.slug,a.id,a.campaign_id,a.peer_shared,c.name,c.ruleset AS campaign_ruleset FROM assignments a '
+            'SELECT ch.id AS character_id,a.id,a.campaign_id,a.peer_shared,c.name,c.ruleset AS campaign_ruleset FROM assignments a '
             'JOIN characters ch ON ch.id=a.character_id JOIN campaigns c ON c.id=a.campaign_id '
             "WHERE ch.owner_uid=? AND c.status='active'", (uid,),
         ).fetchall()
-    return {r['slug']: dict(r) for r in rows}
+    return {r['character_id']: dict(r) for r in rows}
 
 
 def _enchant_choices(game_data, ruleset=None):
@@ -376,7 +376,7 @@ async def character_import(request: Request, file: UploadFile = File(...)):
     except (json.JSONDecodeError, ValueError) as exc:
         raise HTTPException(status_code=400, detail=f"Invalid character file: {exc}")
     characters_dir = request.state.characters_dir
-    cid = unique_character_id(slugify(spec.name), characters_dir)
+    cid = new_character_id()
     save_character(cid, spec, characters_dir)
     return RedirectResponse(url=f"/character/{cid}", status_code=303)
 

@@ -232,7 +232,7 @@ def test_another_signed_in_user_cannot_read_or_write_the_owners_character(tmp_pa
 
     bob = TestClient(app)
     bob.post("/login/session", json={"idToken": "tok-bob"})
-    bob.post(f"/character/{cid}/xp", data=_owner_form(app, cid, "uid-bob", amount="5000"))
+    bob.post(f"/character/{cid}/xp", data=_owner_form(app, cid, amount="5000"))
 
     assert load_character(cid, owner).model_dump() == before
 
@@ -245,7 +245,7 @@ def test_bob_cannot_revoke_alices_share(tmp_path):
 
     bob = TestClient(app)
     bob.post("/login/session", json={"idToken": "tok-bob"})
-    bob.post(f"/character/{cid}/share/disable", data=_owner_form(app, cid, "uid-bob"))
+    bob.post(f"/character/{cid}/share/disable", data=_owner_form(app, cid))
 
     assert shares.resolve(app.state.shares_path, token) is not None
 

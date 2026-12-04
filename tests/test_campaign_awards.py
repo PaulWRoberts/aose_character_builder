@@ -47,7 +47,7 @@ def party(tmp_path, data):
             conn.execute("INSERT INTO members(id,campaign_id,uid,display_name) VALUES (?,?,?,?)", ("member-" + uid, "camp", uid, uid.title()))
         for uid, name in (("alice", "Ada"), ("bob", "Bram")):
             spec = make_spec(name, multiclass=uid == "alice")
-            conn.execute("INSERT INTO characters(id,owner_uid,slug,spec,revision) VALUES (?,?,?,?,?)", ("char-" + uid, uid, name.lower(), spec.model_dump_json(), 1))
+            conn.execute("INSERT INTO characters(id,owner_uid,spec,revision) VALUES (?,?,?,?)", ("char-" + uid, uid, spec.model_dump_json(), 1))
             conn.execute("INSERT INTO assignments(id,campaign_id,character_id,peer_shared) VALUES (?,?,?,?)", ("pc-" + uid, "camp", "char-" + uid, 1))
     return database, service
 

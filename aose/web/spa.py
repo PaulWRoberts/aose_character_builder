@@ -60,13 +60,13 @@ def _session(request: Request) -> dict[str, Any]:
 def _versions(request: Request) -> dict[str, dict[str, Any]]:
     """Hosted owner characters loaded while building this page, with the
     revision the page was built from. The app sends these back on every
-    ``/character/{slug}/…`` POST — the same optimistic-concurrency contract the
+    ``/character/{character_id}/…`` POST — the same optimistic-concurrency contract the
     auth middleware used to stamp into server-rendered forms."""
     owner = getattr(request.state, "characters_dir", None)
     revisions = getattr(owner, "loaded_revisions", None) or {}
     identities = getattr(owner, "loaded_identities", None) or {}
-    return {slug: {"revision": rev, "identity": identities[slug]}
-            for slug, rev in revisions.items() if slug in identities}
+    return {character_id: {"revision": rev, "identity": identities[character_id]}
+            for character_id, rev in revisions.items() if character_id in identities}
 
 
 def build_payload(request: Request, name: str, context: dict[str, Any] | None) -> dict[str, Any]:

@@ -15,9 +15,8 @@ from .storage import (
     delete_character,
     list_character_ids,
     load_character,
+    new_character_id,
     save_character,
-    slugify,
-    unique_character_id,
 )
 
 __all__ = [
@@ -26,8 +25,7 @@ __all__ = [
     "load_character",
     "save_character",
     "delete_character",
-    "slugify",
-    "unique_character_id",
+    "new_character_id",
     "DEFAULT_DRAFTS_DIR",
     "new_draft_id",
     "load_draft",

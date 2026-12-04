@@ -43,6 +43,14 @@ def create_campaign(client):
     return response.headers['location']
 
 
+def seeded_id(app, uid, name='Thorin'):
+    """The random id the hosted seed gave an example character."""
+    from aose.characters.database import HostedCharacters
+    from aose.characters.storage import list_character_ids, load_character
+    owner = HostedCharacters(app.state.database, uid)
+    return next(cid for cid in list_character_ids(owner) if load_character(cid, owner).name == name)
+
+
 def complete_created_character(app, campaign_id, uid, slug):
     """Fixture seam for the internal, transactional wizard completion hook."""
     from aose.campaigns.service import CampaignService
@@ -82,6 +90,7 @@ def test_invitation_get_does_not_admit_and_full_award_workflow(hosted):
     from aose.characters.storage import load_character, save_character
 
     app, clients = hosted
+    thorin = seeded_id(app, 'uid-bob')
     alice, bob = clients['alice'], clients['bob']
     campaign = create_campaign(alice)
     response = alice.post(campaign + '/invitations', data={'csrf': csrf(alice)})
@@ -96,11 +105,11 @@ def test_invitation_get_does_not_admit_and_full_award_workflow(hosted):
     assert alice.post(campaign + f'/requests/{request_id}/approve',
                       data={'csrf': csrf(alice)}).status_code == 303
     bob_store = HostedCharacters(app.state.database, 'uid-bob')
-    spec = load_character('thorin', bob_store)
+    spec = load_character(thorin, bob_store)
     spec.notes = 'SECRET PERSONAL DIARY'
-    save_character('thorin', spec, bob_store)
-    assert bob.post(campaign + '/assign', data={'csrf': csrf(bob), 'slug': 'thorin'}).status_code == 404
-    complete_created_character(app, campaign.rsplit('/', 1)[-1], 'uid-bob', 'thorin')
+    save_character(thorin, spec, bob_store)
+    assert bob.post(campaign + '/assign', data={'csrf': csrf(bob), 'slug': thorin}).status_code == 404
+    complete_created_character(app, campaign.rsplit('/', 1)[-1], 'uid-bob', thorin)
     roster = alice.get(campaign).text
     assignment_id = re.search(r'/characters/([^/" ]+)"', roster).group(1)
     sheet = alice.get(campaign + '/characters/' + assignment_id)
@@ -127,10 +136,10 @@ def test_invitation_get_does_not_admit_and_full_award_workflow(hosted):
     receipt_url = response.headers['location']
     assert alice.get(receipt_url).status_code == 200
     assert bob.get(receipt_url).status_code == 200
-    after = load_character('thorin', bob_store)
+    after = load_character(thorin, bob_store)
     assert sum(c.count for c in after.coins if c.denom == 'gp') >= 12
     assert alice.post(campaign + f'/awards/{op}/confirm', data={'csrf': csrf(alice)}).status_code == 303
-    assert load_character('thorin', bob_store) == after
+    assert load_character(thorin, bob_store) == after
     assert bob.post(campaign + '/leave', data={'csrf': csrf(bob), 'confirm_exit': 'yes'}).status_code == 303
     assert bob.get(campaign).status_code == 404
     assert bob.get(receipt_url).status_code == 200
@@ -138,12 +147,13 @@ def test_invitation_get_does_not_admit_and_full_award_workflow(hosted):
 
 def test_party_xp_requires_explicit_remainder(hosted):
     app, clients = hosted
+    thorin = seeded_id(app, 'uid-alice')
     alice = clients['alice']
     campaign = create_campaign(alice)
     from aose.characters.database import HostedCharacters
     from aose.characters.storage import list_character_ids, load_character, save_character
     owner = HostedCharacters(app.state.database, 'uid-alice')
-    second = load_character('thorin', owner)
+    second = load_character(thorin, owner)
     second.name = 'Second Adventurer'
     save_character('second', second, owner)
     slugs = list_character_ids(owner)[:2]
@@ -164,29 +174,31 @@ def test_referee_hp_is_versioned_and_deduplicated(hosted):
     from aose.characters.database import HostedCharacters
     from aose.characters.storage import load_character
     app, clients = hosted
+    thorin = seeded_id(app, 'uid-alice')
     alice = clients['alice']
     service = CampaignService(app.state.database)
     campaign = service.create('uid-alice', 'Health test', 'Referee')['id']
-    assignment = complete_created_character(app, campaign, 'uid-alice', 'thorin')['id']
+    assignment = complete_created_character(app, campaign, 'uid-alice', thorin)['id']
     owner = HostedCharacters(app.state.database, 'uid-alice')
-    revision = owner.revision('thorin')
+    revision = owner.revision(thorin)
     data = {'csrf': csrf(alice), 'action': 'damage', 'amount': '2',
             'revision': revision, 'operation_id': uuid.uuid4().hex}
     target = f'/campaigns/{campaign}/characters/{assignment}/hp'
     response = alice.post(target, data=data)
     assert response.status_code == 303
     assert 'Health receipt' in alice.get(response.headers['location']).text
-    assert load_character('thorin', owner).damage_taken == 2
+    assert load_character(thorin, owner).damage_taken == 2
     assert alice.post(target, data=data).status_code == 303
-    assert load_character('thorin', owner).damage_taken == 2
+    assert load_character(thorin, owner).damage_taken == 2
     data['operation_id'] = uuid.uuid4().hex
     assert alice.post(target, data=data).status_code == 409
-    assert load_character('thorin', owner).damage_taken == 2
+    assert load_character(thorin, owner).damage_taken == 2
 
 
 def test_peer_view_and_index_sharing_are_owner_controlled(hosted):
     from aose.campaigns.service import CampaignService
     app, clients = hosted
+    thorin = seeded_id(app, 'uid-bob')
     alice, bob, eve = (clients[name] for name in ('alice', 'bob', 'eve'))
     service = CampaignService(app.state.database)
     cid = service.create('uid-alice', 'Privacy test', 'Referee')['id']
@@ -194,7 +206,7 @@ def test_peer_view_and_index_sharing_are_owner_controlled(hosted):
     for name in ('bob', 'eve'):
         request = service.request_join(token, f'uid-{name}', name.capitalize())
         service.review_join(cid, 'uid-alice', request['id'], True)
-    aid = complete_created_character(app, cid, 'uid-bob', 'thorin')['id']
+    aid = complete_created_character(app, cid, 'uid-bob', thorin)['id']
     url = f'/campaigns/{cid}/characters/{aid}'
     assert eve.get(url).status_code == 403
     assert 'Private' in eve.get('/campaigns/' + cid).text
@@ -215,12 +227,13 @@ def test_award_item_bundle_form_and_reversal(hosted):
     from aose.characters.database import HostedCharacters
     from aose.characters.storage import load_character
     app, clients = hosted
+    thorin = seeded_id(app, 'uid-alice')
     alice = clients['alice']
     service = CampaignService(app.state.database)
     cid = service.create('uid-alice', 'Treasure', 'Referee')['id']
-    aid = complete_created_character(app, cid, 'uid-alice', 'thorin')['id']
+    aid = complete_created_character(app, cid, 'uid-alice', thorin)['id']
     owner = HostedCharacters(app.state.database, 'uid-alice')
-    before = load_character('thorin', owner)
+    before = load_character(thorin, owner)
     item = next(i for i in app.state.game_data.items.values()
                 if i.item_type == 'ammunition' and getattr(i, 'bundle_count', 1) > 1)
     prefix = f'grant_{aid}_'
@@ -235,7 +248,7 @@ def test_award_item_bundle_form_and_reversal(hosted):
     operation_id = response.headers['location'].rsplit('/', 1)[-1]
     confirmed = alice.post(f'/campaigns/{cid}/awards/{operation_id}/confirm', data={'csrf': csrf(alice)})
     assert confirmed.status_code == 303
-    after = load_character('thorin', owner)
+    after = load_character(thorin, owner)
     count = lambda spec: sum(i.count for i in spec.items if i.catalog_id == item.id)
     assert count(after) - count(before) == 2 * item.bundle_count
     html = alice.get(confirmed.headers['location']).text
@@ -244,17 +257,18 @@ def test_award_item_bundle_form_and_reversal(hosted):
         'csrf': csrf(alice), 'reversal_id': reversal_id,
     })
     assert reversed_award.status_code == 303, reversed_award.text
-    assert load_character('thorin', owner) == before
+    assert load_character(thorin, owner) == before
 
 
 def test_preview_displays_resolved_charges_values_and_scroll_contents(hosted):
     from aose.campaigns.service import CampaignService
     from aose.campaigns.awards import AwardsService
     app, clients = hosted
+    thorin = seeded_id(app, 'uid-alice')
     alice = clients['alice']
     service = CampaignService(app.state.database)
     cid = service.create('uid-alice', 'Exact preview', 'Referee')['id']
-    aid = complete_created_character(app, cid, 'uid-alice', 'thorin')['id']
+    aid = complete_created_character(app, cid, 'uid-alice', thorin)['id']
     data = app.state.game_data
     wand = next(i for i in data.items.values() if getattr(i, 'charge_dice', None))
     spell = next(s for s in data.spells.values() if s.level > 0 and any(

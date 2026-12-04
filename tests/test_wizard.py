@@ -1,4 +1,5 @@
 from pathlib import Path
+import re
 
 import pytest
 from fastapi.testclient import TestClient
@@ -124,8 +125,9 @@ def test_per_die_results_not_persisted_to_character(client, tmp_path):
     client.post(f"/wizard/{draft_id}/hp/roll")
     client.post(f"/wizard/{draft_id}/hp")
     client.post(f"/wizard/{draft_id}/identity", data={"name": "Thorin", "alignment": "law"})
-    client.post(f"/wizard/{draft_id}/finalize")
-    char_text = (tmp_path / "characters" / "thorin.json").read_text()
+    r = client.post(f"/wizard/{draft_id}/finalize")
+    char_id = r.headers["location"].rsplit("/", 1)[1]
+    char_text = (tmp_path / "characters" / f"{char_id}.json").read_text()
     assert "ability_dice" not in char_text
 
 
@@ -263,18 +265,18 @@ def test_full_wizard_flow_creates_character(client, tmp_path):
     # Finalize
     r = client.post(f"/wizard/{draft_id}/finalize")
     assert r.status_code == 303
-    assert r.headers["location"] == "/character/thorin"
+    assert re.fullmatch(r"/character/[0-9a-f]{32}", r.headers["location"])
+    char_id = r.headers["location"].rsplit("/", 1)[1]
 
     # Draft is gone, character file exists
-    char_path = tmp_path / "characters" / "thorin.json"
+    char_path = tmp_path / "characters" / f"{char_id}.json"
     assert char_path.exists()
     draft_path = tmp_path / "drafts" / f"{draft_id}.json"
     assert not draft_path.exists()
 
 
-def test_unique_id_on_name_collision(client, tmp_path):
-    # Pre-existing character with the same slug
-    # (the fixture's create_app already created characters/ during bootstrap)
+def test_same_name_gets_a_fresh_random_id(client, tmp_path):
+    # A pre-existing character file whose id looks name-derived is never reused.
     (tmp_path / "characters").mkdir(exist_ok=True)
     (tmp_path / "characters" / "thorin.json").write_text("{}")
 
@@ -290,7 +292,8 @@ def test_unique_id_on_name_collision(client, tmp_path):
     client.post(f"/wizard/{draft_id}/hp")
     client.post(f"/wizard/{draft_id}/identity", data={"name": "Thorin", "alignment": "law"})
     r = client.post(f"/wizard/{draft_id}/finalize")
-    assert r.headers["location"] == "/character/thorin-2"
+    assert re.fullmatch(r"/character/[0-9a-f]{32}", r.headers["location"])
+    assert (tmp_path / "characters" / "thorin.json").read_text() == "{}"
 
 
 def test_race_rejected_if_abilities_too_low(client, tmp_path):
@@ -338,7 +341,10 @@ def test_bootstrap_seeds_from_examples(tmp_path):
         drafts_dir=tmp_path / "drafts",
         examples_dir=examples_dir,
     )
-    assert (characters_dir / "sample.json").exists()
+    seeded = list(characters_dir.glob("*.json"))
+    assert len(seeded) == 1
+    assert re.fullmatch(r"[0-9a-f]{32}", seeded[0].stem)
+    assert seeded[0].read_text() == '{"name": "Sample"}'
 
 
 def _advance_to_equipment(client, tmp_path, draft_id):

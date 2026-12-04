@@ -140,24 +140,28 @@ def test_campaign_completion_attaches_atomically_and_old_retries_do_not_reattach
     _ready(tmp_path, draft_id)
     response = client.post(f"/wizard/{draft_id}/finalize", follow_redirects=False)
     assert response.status_code == 303, response.text
-    spec = load_character("campaign-hero", owner)
+    hero = response.headers["location"].rsplit("/", 1)[1]
+    spec = load_character(hero, owner)
     assert spec.ruleset == rules
+    ids = list_character_ids(owner)
     assignment = service.detail(campaign_id, "uid-alice")["assignments"][0]
     service.withdraw(campaign_id, "uid-alice", assignment["id"])
     retry = client.post(f"/wizard/{draft_id}/finalize", follow_redirects=False)
     assert retry.status_code == 303
     assert service.detail(campaign_id, "uid-alice")["assignments"] == []
-    assert list_character_ids(owner).count("campaign-hero") == 1
+    assert retry.headers["location"] == response.headers["location"]
+    assert list_character_ids(owner) == ids
 
 
 def test_policy_changes_invalidate_in_progress_campaign_drafts(campaign_setup, tmp_path):
     app, client, service, campaign_id, rules, owner = campaign_setup
     draft_id = _start(client, campaign_id)
     _ready(tmp_path, draft_id)
+    before = list_character_ids(owner)
     service.update_rules(campaign_id, "uid-alice", RuleSet(ascending_ac=False))
     assert client.get(f"/wizard/{draft_id}/abilities").status_code == 409
     assert client.post(f"/wizard/{draft_id}/finalize", follow_redirects=False).status_code == 409
-    assert "campaign-hero" not in list_character_ids(owner)
+    assert list_character_ids(owner) == before
     assert service.detail(campaign_id, "uid-alice")["assignments"] == []
 
 
@@ -165,21 +169,24 @@ def test_departure_invalidates_campaign_draft_access(campaign_setup, tmp_path):
     app, client, service, campaign_id, rules, owner = campaign_setup
     draft_id = _start(client, campaign_id)
     _ready(tmp_path, draft_id)
+    before = list_character_ids(owner)
     service.archive(campaign_id, "uid-alice")
     assert client.post(f"/wizard/{draft_id}/finalize", follow_redirects=False).status_code == 409
-    assert "campaign-hero" not in list_character_ids(owner)
+    assert list_character_ids(owner) == before
 
 
 def test_assigned_character_owner_cannot_override_effective_gm_rules(campaign_setup, tmp_path):
     app, client, service, campaign_id, rules, owner = campaign_setup
     draft_id = _start(client, campaign_id)
     _ready(tmp_path, draft_id)
-    assert client.post(f"/wizard/{draft_id}/finalize", follow_redirects=False).status_code == 303
-    spec = load_character("campaign-hero", owner)
+    response = client.post(f"/wizard/{draft_id}/finalize", follow_redirects=False)
+    assert response.status_code == 303
+    hero = response.headers["location"].rsplit("/", 1)[1]
+    spec = load_character(hero, owner)
     spec.ruleset.ascending_ac = False
     with pytest.raises(ValueError, match="campaign|GM"):
-        save_character("campaign-hero", spec, owner)
-    assert load_character("campaign-hero", owner).ruleset == rules
+        save_character(hero, spec, owner)
+    assert load_character(hero, owner).ruleset == rules
 
 
 def test_assigned_repository_rejects_new_items_from_disabled_sources(tmp_path, game_data):
@@ -241,8 +248,9 @@ def test_campaign_wizard_rejects_disabled_equipment_on_add_and_finalize(campaign
     draft["items"] = [item.model_dump(mode="json") for item in spec.items]
     draft["containers"] = [item.model_dump(mode="json") for item in spec.containers]
     save_draft(draft_id, draft, tmp_path / "users/uid-alice/drafts")
+    before = list_character_ids(owner)
     assert client.post(f"/wizard/{draft_id}/finalize", follow_redirects=False).status_code == 403
-    assert "campaign-hero" not in list_character_ids(owner)
+    assert list_character_ids(owner) == before
 
 
 def test_campaign_owner_post_cannot_add_disabled_catalog_content(campaign_setup, tmp_path):
@@ -252,8 +260,10 @@ def test_campaign_owner_post_cannot_add_disabled_catalog_content(campaign_setup,
     service.update_rules(campaign_id, "uid-alice", rules)
     draft_id = _start(client, campaign_id)
     _ready(tmp_path, draft_id)
-    assert client.post(f"/wizard/{draft_id}/finalize", follow_redirects=False).status_code == 303
-    response = client.post("/character/campaign-hero/equipment/add",
-                           data=_owner_form(app, "campaign-hero", item_id="barrel"), follow_redirects=False)
+    finalized = client.post(f"/wizard/{draft_id}/finalize", follow_redirects=False)
+    assert finalized.status_code == 303
+    hero = finalized.headers["location"].rsplit("/", 1)[1]
+    response = client.post(f"/character/{hero}/equipment/add",
+                           data=_owner_form(app, hero, item_id="barrel"), follow_redirects=False)
     assert response.status_code == 403
-    assert not load_character("campaign-hero", owner).containers
+    assert not load_character(hero, owner).containers

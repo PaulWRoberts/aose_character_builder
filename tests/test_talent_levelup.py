@@ -4,7 +4,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from aose.characters import save_settings
-from aose.characters.storage import load_character, save_character, slugify, unique_character_id
+from aose.characters.storage import load_character, new_character_id, save_character
 from aose.models import CharacterSpec, ClassEntry, RuleSet
 from aose.web.app import create_app
 
@@ -40,7 +40,7 @@ def _save(client, level=5, picked=("cleave",)):
         alignment="neutral", ruleset=RuleSet(combat_talents=True),
         feature_choices={"combat_talents": list(picked)},
     )
-    cid = unique_character_id(slugify(spec.name), client._characters_dir)
+    cid = new_character_id()
     save_character(cid, spec, client._characters_dir)
     return cid
 

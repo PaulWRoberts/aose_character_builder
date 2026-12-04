@@ -27,7 +27,7 @@ _TOKEN_BYTES = 32
 
 @dataclass(frozen=True)
 class ShareTarget:
-    """Owner slug plus the hosted immutable identity the token authorizes."""
+    """Owner character id plus the hosted identity the token authorizes."""
 
     uid: str
     character_id: str
@@ -79,7 +79,7 @@ def token_for(registry_path: Path, uid: str, character_id: str) -> str | None:
         with registry_path.connect() as conn:
             row = conn.execute("""SELECT p.token FROM public_shares p
                 JOIN characters c ON c.id = p.character_id
-                WHERE c.owner_uid = ? AND c.slug = ?""", (uid, character_id)).fetchone()
+                WHERE c.owner_uid = ? AND c.id = ?""", (uid, character_id)).fetchone()
             return row[0] if row else None
     for token, entry in _read(registry_path).items():
         if _matches(entry, uid, character_id):
@@ -117,7 +117,7 @@ def revoke(registry_path: Path, uid: str, character_id: str) -> None:
     if isinstance(registry_path, Database):
         with registry_path.transaction() as conn:
             conn.execute("""DELETE FROM public_shares WHERE character_id IN (
-                SELECT id FROM characters WHERE owner_uid = ? AND slug = ?)""", (uid, character_id))
+                SELECT id FROM characters WHERE owner_uid = ? AND id = ?)""", (uid, character_id))
         return
     shares = _read(registry_path)
     remaining = {t: e for t, e in shares.items() if not _matches(e, uid, character_id)}
@@ -141,7 +141,7 @@ def resolve(registry_path: Path, token: str) -> ShareTarget | None:
     callers must not distinguish them to a viewer."""
     if isinstance(registry_path, Database):
         with registry_path.connect() as conn:
-            row = conn.execute("""SELECT c.owner_uid, c.slug, c.id FROM public_shares p
+            row = conn.execute("""SELECT c.owner_uid, c.id, c.id FROM public_shares p
                 JOIN characters c ON c.id = p.character_id WHERE p.token = ?""", (token,)).fetchone()
             return ShareTarget(row[0], row[1], row[2]) if row else None
     entry = _read(registry_path).get(token)
@@ -160,7 +160,7 @@ def shared_character_ids(registry_path: Path, uid: str) -> frozenset[str]:
     """
     if isinstance(registry_path, Database):
         with registry_path.connect() as conn:
-            return frozenset(row[0] for row in conn.execute("""SELECT c.slug
+            return frozenset(row[0] for row in conn.execute("""SELECT c.id
                 FROM public_shares p JOIN characters c ON c.id = p.character_id
                 WHERE c.owner_uid = ?""", (uid,)))
     return frozenset(

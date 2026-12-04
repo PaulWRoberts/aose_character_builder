@@ -78,17 +78,18 @@ async def _owner_response(request, call_next):
         target = _CHARACTER_PATH.match(unescape(action[2])) if action else None
         if not target:
             return opening
-        slug = target[1]
-        if slug not in versions:
+        character_id = target[1]
+        if character_id not in versions:
             try:
-                if slug in owner.loaded_revisions:
-                    versions[slug] = (owner.loaded_identities[slug], owner.loaded_revisions[slug])
+                if character_id in owner.loaded_revisions:
+                    versions[character_id] = (owner.loaded_identities[character_id],
+                                              owner.loaded_revisions[character_id])
                 else:
-                    row = owner.row(slug)
-                    versions[slug] = (row["id"], row["revision"])
+                    row = owner.row(character_id)
+                    versions[character_id] = (row["id"], row["revision"])
             except FileNotFoundError:
                 return opening
-        identity, revision = versions[slug]
+        identity, revision = versions[character_id]
         return (opening + f'<input type="hidden" name="revision" value="{revision}">'
                 + f'<input type="hidden" name="character_identity" value="{identity}">')
 
