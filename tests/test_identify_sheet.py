@@ -81,3 +81,16 @@ def test_export_route_disguises(tmp_path):
     assert "Sword +1" not in page
     printed = client.get("/character/ada/print").text
     assert "Ring of Protection" not in printed
+
+
+def test_unidentified_rows_hide_bonus_summary(data):
+    """Bonuses apply to the totals, but the item row doesn't spell them out."""
+    sheet = build_sheet(armed_spec(), data)
+    rows = [m for g in sheet.inventory_groups
+            for m in [*g.equipped_magic, *g.magic_items, *g.enchanted]
+            if m.instance_id in ("ring1", "sw1")]
+    assert {m.instance_id for m in rows} == {"ring1", "sw1"}
+    assert all(m.modifier_summary == [] for m in rows)
+    revealed = build_sheet(armed_spec(), data, reveal=True)
+    assert any(m.modifier_summary for g in revealed.inventory_groups
+               for m in [*g.equipped_magic, *g.magic_items, *g.enchanted] if m.instance_id == "ring1")
