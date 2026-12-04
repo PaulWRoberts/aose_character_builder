@@ -231,7 +231,7 @@ textarea{
 .dtable{ width:100%; border-collapse:collapse; font-size:13px; margin-bottom:10px; }
 .dtable th{ font-family:var(--display); font-weight:600; font-size:9px; letter-spacing:.06em; text-transform:uppercase; color:var(--gray); text-align:left; padding:4px 6px; border-bottom:1.5px solid var(--ink); }
 .dtable td{ padding:5px 6px; border-bottom:1px solid var(--hair); vertical-align:middle; }
-.dtable td.n{ text-align:right; font-variant-numeric:lining-nums tabular-nums; }
+.dtable td.n, .dtable th.n{ text-align:right; font-variant-numeric:lining-nums tabular-nums; }
 .dtable .child td:first-child{ padding-left:22px; color:var(--gray); }
 .dtable .child td:first-child::before{ content:"↳ "; }
 .search{ width:100%; margin-bottom:10px; padding:8px 10px; font-size:14px; border:1.5px solid var(--ink); background:#fff; }

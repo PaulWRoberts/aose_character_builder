@@ -9,6 +9,7 @@
   import Identity from './wizard/Identity.svelte';
   import Equipment from './wizard/Equipment.svelte';
   import Review from './wizard/Review.svelte';
+  import Overlay from '../components/Overlay.svelte';
 
   const STEPS = {
     rules: Rules, abilities: Abilities, race: Race, class: Class, adjust: Adjust,
@@ -54,8 +55,17 @@
     {#key data.current_step}<Step {data} />{/key}
   </section>
   <footer class="wiz-foot">
-    <form method="post" action="/wizard/{data.draft_id}/cancel">
-      <button type="submit" class="mini danger"><span class="gem"></span>Cancel and discard draft</button>
-    </form>
+    <button type="button" class="mini danger" data-modal="modal-discard-draft"><span class="gem"></span>Cancel and discard draft</button>
   </footer>
 </div>
+
+<Overlay id="modal-discard-draft" label="Discard this draft">
+  <div class="ov-head"><h3>Discard This Draft?</h3><button class="x" data-close>×</button></div>
+  <div class="ov-body">
+    <p>Everything chosen and rolled so far will be lost. This cannot be undone.</p>
+    <form method="post" action="/wizard/{data.draft_id}/cancel" class="inline-form">
+      <button type="button" class="gbtn" data-close><span class="gem"></span>Keep writing</button>
+      <button type="submit" class="gbtn danger"><span class="gem"></span>Discard draft</button>
+    </form>
+  </div>
+</Overlay>

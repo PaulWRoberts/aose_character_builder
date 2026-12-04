@@ -33,7 +33,7 @@
 .sheaf .ltab{position:absolute;z-index:0;left:calc(100% - 8px);top:var(--t);width:54px;height:150px;padding:12px 0 0 8px;
   border-radius:0 14px 14px 0;background:linear-gradient(90deg,#c9ad74 0,var(--paper) 30%,var(--paper-hi) 70%,var(--paper) 100%);
   box-shadow:inset -3px 0 6px rgba(70,35,8,.35),inset 0 0 0 1px rgba(60,30,5,.25);
-  writing-mode:vertical-rl;font-family:var(--unc);font-size:17px;color:var(--ink);display:flex;align-items:center;gap:6px;transition:translate .15s}
+  writing-mode:vertical-rl;font-family:var(--sc);font-size:17px;color:var(--ink);display:flex;align-items:center;gap:6px;transition:translate .15s}
 .sheaf .ltab b{writing-mode:horizontal-tb;font-family:var(--sc);font-weight:400;font-size:16px;color:var(--rubric)}
 .sheaf .ltab .dot{width:8px;height:8px;border-radius:50%;background:var(--rubric);box-shadow:0 0 0 2px rgba(163,22,13,.2)}
 .sheaf .leaf:not(.top) .ltab{filter:brightness(.88)}

@@ -34,9 +34,9 @@ raw hex, except inside gem/seal gradients.
 
 | Use | Face | Token |
 |---|---|---|
-| Headings, titles, names, banners, sheet divider tabs | Uncial Antiqua | `--unc` |
+| Headings, titles, names, banners | Uncial Antiqua | `--unc` |
 | Prose and values | IM Fell English (+ italic) | `--body` |
-| Small-caps keys; **every clickable label** (gem buttons, wizard/ledger buttons, nav, wizard step tabs, footer prev/next) | IM Fell English SC | `--sc` |
+| Small-caps keys; **every clickable label** (gem buttons, wizard/ledger buttons, nav, wizard step tabs, sheet divider tabs, footer prev/next) | IM Fell English SC | `--sc` |
 | Tiny uppercase captions, table heads | Alegreya Sans SC | `--cap` |
 | Numbers | Alegreya (lining figures) | `--num` |
 
@@ -46,8 +46,8 @@ to Alegreya under the IM Fell and IM Fell SC names. Set numbers in `--num` (`cla
 **No Uncial on anything you click** (owner review, 2026-12-02). Its letterforms mislead on
 short words: "Hire" reads "Dire", "Settings" reads "Sectings". Action labels and nav are
 IM Fell English SC: a plain serif in the same period voice as the body, and kept apart from
-`--cap`, which marks non-interactive captions. Sheet divider tabs keep Uncial: each echoes its
-sheet's Uncial heading, is one of four fixed words at 17px, and carries a roman numeral. A test
+`--cap`, which marks non-interactive captions. Sheet divider tabs follow the rule too (tester
+report, 2026-12-03: "Particulars" read "Darciculars" and overflowed its tab). A test
 (`test_action_labels_are_set_in_fell_small_caps_not_uncial`) guards this.
 
 ## 4. Primitives (reuse; don't reinvent)

@@ -273,10 +273,10 @@ def _all_rules():
     return out
 
 
-# Plaque/campaign nav and wizard step tabs are click targets too (and "Settings" read
-# "Sectings" in Uncial); the sheet divider tabs keep Uncial, echoing each sheet's heading.
+# Plaque/campaign nav, wizard step tabs and sheet divider tabs are click targets too
+# ("Settings" read "Sectings" and "Particulars" read "Darciculars" in Uncial).
 ACTION = re.compile(r"\.mini\b|\.gbtn\b|\.btn\b|button\.primary|\.button\.primary|\.levelup\b"
-                    r"|\.plaque nav a\b|\.campaign-nav\b|\.wizard-steps\b")
+                    r"|\.plaque nav a\b|\.campaign-nav\b|\.wizard-steps\b|\.ltab\b")
 
 
 def test_action_labels_are_set_in_fell_small_caps_not_uncial():
@@ -285,7 +285,7 @@ def test_action_labels_are_set_in_fell_small_caps_not_uncial():
     for name, sel, body in _all_rules():
         if ACTION.search(sel) and "font-family:" in body:
             assert "font-family:var(--unc)" not in body, f"{name}: `{sel}` sets an action in Uncial"
-    for want in (r"(^|,)\.mini$", r"(^|,)\.gbtn$", r"\.sheaf \.mini$", r"\.ledger \.btn$"):
+    for want in (r"(^|,)\.mini$", r"(^|,)\.gbtn$", r"\.sheaf \.mini$", r"\.ledger \.btn$", r"\.sheaf \.ltab$"):
         bodies = [b for _, s, b in _all_rules() if re.search(want, s.split(",")[-1].strip()) or re.search(want, s)]
         assert any("font-family:var(--sc)" in b for b in bodies), want
 

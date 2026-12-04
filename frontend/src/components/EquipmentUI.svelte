@@ -64,7 +64,7 @@
                   onclick={(e) => toggleDetail(e, uid)}>
                 <td>{item.name}{#if item.bundle_count > 1} <span class="tag faint">buys {item.bundle_count}</span>{/if}</td>
                 <td class="n">{#if item.magic}—{:else}{int(item.cost_gp)} gp{/if}</td>
-                <td class="n">{item.weight_cn}</td>
+                <td class="n">{item.weight_cn > 0 ? item.weight_cn : ''}</td>
                 <td class="n">
                   {#if !item.magic}
                     <form method="post" action="{prefix}/buy" class="inline-form">

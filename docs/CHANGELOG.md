@@ -8,6 +8,7 @@ For the living architecture (how the subsystems fit together *now*), see
 
 | Date | Feature | Branch | Spec/Plan slug |
 |---|---|---|---|
+| 2026-12-03 | Tester fixes: sheet divider tabs in IM Fell SC (Uncial overflowed and misread); "Cancel and discard draft" asks to confirm; shop Cost/Wt headers right-aligned; unspecified (0) shop weights left blank | main | — (bug fix) |
 | 2026-12-03 | Deployment script: `deploy/deploy.sh` (on-box pull → backup → rebuild → healthcheck, auto-rollback to the previous image/commit) and `deploy/deploy.ps1` (push check + run over SSH) | main | — (tooling) |
 | 2026-12-03 | Wizard picks saved as made (`POST /picks/{step}`: Class Setup spells/proficiencies/features survive an HP roll; Identity name/alignment/languages/skill); every Next disabled until its step is complete; spell cards' stray visible checkbox removed | sheaf-ux-glowup | — (bug fix) |
 | 2026-12-03 | Player-thrown extra dice: HP rolled a set per press (Blessed's second set its own press; 1s & 2s shown and re-rolled by the player until clean); secondary skill d100 thrown, "roll for two" rolled out press by press (repeats re-rolled) | sheaf-ux-glowup | 2026-12-03-3d-dice-roller(-design) |
