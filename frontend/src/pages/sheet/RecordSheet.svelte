@@ -3,6 +3,7 @@
   import { payload } from '../../lib/overlay.svelte.js';
   import { signed } from '../../lib/format.js';
   import { toHitRow } from '../../lib/sheaf.js';
+  import InlineEdit from '../../components/sheaf/InlineEdit.svelte';
 
   let { data } = $props();
   const sheet = $derived(data.sheet);
@@ -49,7 +50,7 @@
 {/snippet}
 
 <div class="idrow">
-    <div class="namebox"><h1 class="cname" style="--len:{[...sheet.name].length}"><span>{sheet.name.charAt(0)}</span>{sheet.name.slice(1)}</h1></div>
+    <div class="namebox"><h1 class="cname" style="--len:{[...sheet.name].length}"><InlineEdit action="{base}/name" name="name" value={sheet.name} label="Character name"><span>{sheet.name.charAt(0)}</span>{sheet.name.slice(1)}</InlineEdit></h1></div>
     <div class="f4">
       <div class="f"><span class="k">Class:</span><span class="v">{sheet.advancement.map((a) => a.name).join(' / ')}</span></div>
       <div class="f"><span class="k">Level:</span><span class="v num">{sheet.advancement.map((a) => a.current_level).join(' / ')}</span></div>
@@ -110,7 +111,7 @@
       <div class="f"><span class="k">Campaign:</span><span class="v"><a href="/campaigns/{data.identity.campaign_id}">{data.identity.campaign} ☞</a></span></div>
       <div class="f"><span class="k"></span><span class="v small"><a href="/campaigns/{data.identity.campaign_id}/rules">GM rules &amp; grandfathered choices</a></span></div>
     {:else}
-      <div class="f"><span class="k">Campaign:</span><span class="v campaign-free">{data.identity.campaign}</span></div>
+      <div class="f"><span class="k">Campaign:</span><span class="v campaign-free"><InlineEdit action="{base}/campaign" name="campaign" value={data.identity.campaign} label="Campaign" /></span></div>
     {/if}
     <button type="button" class="f hot" data-modal="modal-rules">
       <span class="k">Rules:</span>

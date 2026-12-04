@@ -338,3 +338,34 @@ def test_campaign_identity_marks_referee(hosted):
         assert campaign_identity(conn, thorin, 'uid-alice')['is_referee'] is True
         assert campaign_identity(conn, thorin, 'uid-bob')['is_referee'] is False
         assert campaign_identity(conn, 'nope', 'uid-bob') is None
+
+
+def test_free_text_campaign_rejected_when_assigned(hosted):
+    app, clients = hosted
+    thorin, cid = _assigned_character(app, clients)
+    payload = clients['bob'].get(f'/character/{thorin}', headers={'X-AOSE-SPA': '1', 'Accept': 'application/json'}).json()
+    version = payload['versions'][thorin]
+    stamp = {'revision': version['revision'], 'character_identity': version['identity']}
+    response = clients['bob'].post(f'/character/{thorin}/campaign', data={'campaign': 'Elsewhere', **stamp})
+    assert response.status_code == 409
+    assert 'comes from there' in response.text
+    # the sheet offers no free-text edit while assigned
+    assert 'action="/character/' + thorin + '/campaign"' not in clients['bob'].get(f'/character/{thorin}').text
+
+
+def test_hosted_rename_with_client_stamped_version(hosted):
+    """InlineEdit builds its form on click, so the server never stamps it; the
+    app stamps the revision from the payload's versions (stampVersion)."""
+    from aose.characters.database import HostedCharacters
+    from aose.characters.storage import load_character
+    app, clients = hosted
+    thorin = seeded_id(app, 'uid-bob')
+    payload = clients['bob'].get(f'/character/{thorin}', headers={'X-AOSE-SPA': '1', 'Accept': 'application/json'}).json()
+    version = payload['versions'][thorin]
+    url = f'/character/{thorin}/name'
+    assert clients['bob'].post(url, data={'name': 'Thráin'}).status_code == 409
+    response = clients['bob'].post(url, data={'name': 'Thráin', 'revision': version['revision'],
+                                              'character_identity': version['identity']})
+    assert response.status_code == 303
+    assert response.headers['location'] == f'/character/{thorin}'
+    assert load_character(thorin, HostedCharacters(app.state.database, 'uid-bob')).name == 'Thráin'

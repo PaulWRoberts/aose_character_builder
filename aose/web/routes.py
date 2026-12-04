@@ -1554,6 +1554,33 @@ async def sheet_notes_set(request: Request, character_id: str,
     return RedirectResponse(f"/character/{character_id}", status_code=303)
 
 
+NAME_MAX = 80
+
+
+@router.post("/character/{character_id}/name")
+async def sheet_name_set(request: Request, character_id: str, name: str = Form("")):
+    spec = _load_spec_or_404(request, character_id)
+    name = name.strip()
+    if not name or len(name) > NAME_MAX:
+        raise HTTPException(400, f"A name must contain between 1 and {NAME_MAX} characters.")
+    spec.name = name
+    save_character(character_id, spec, request.state.characters_dir)
+    return RedirectResponse(f"/character/{character_id}", status_code=303)
+
+
+@router.post("/character/{character_id}/campaign")
+async def sheet_campaign_set(request: Request, character_id: str, campaign: str = Form("")):
+    spec = _load_spec_or_404(request, character_id)
+    campaign = campaign.strip()
+    if len(campaign) > NAME_MAX:
+        raise HTTPException(400, f"A campaign name may be at most {NAME_MAX} characters.")
+    if sheet_identity(request, character_id, spec, current_uid(request))["assigned"]:
+        raise HTTPException(409, "This character is in a campaign; its campaign name comes from there.")
+    spec.campaign = campaign
+    save_character(character_id, spec, request.state.characters_dir)
+    return RedirectResponse(f"/character/{character_id}", status_code=303)
+
+
 # ── Companions & Holdings: animals ─────────────────────────────────────────
 
 @router.post("/character/{character_id}/animal/buy")

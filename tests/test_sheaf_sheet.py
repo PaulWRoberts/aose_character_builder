@@ -439,3 +439,49 @@ def test_free_text_campaign_shown(tmp_path):
     app = create_app(data_dir=DATA_DIR, characters_dir=chars,
                      drafts_dir=tmp_path / "drafts", examples_dir=tmp_path / "examples")
     assert "Barrows" in TestClient(app).get("/character/thorin").text
+
+
+def _load(tmp_path, cid="thorin"):
+    from aose.characters.storage import load_character
+    return load_character(cid, tmp_path / "characters")
+
+
+def test_rename_character_keeps_url(client, tmp_path):
+    response = client.post("/character/thorin/name", data={"name": "  Thorin Oakenshield "})
+    assert response.status_code == 303
+    assert response.headers["location"] == "/character/thorin"
+    assert _load(tmp_path).name == "Thorin Oakenshield"
+    assert "horin Oakenshield" in client.get("/character/thorin").text
+
+
+def test_rename_empty_rejected(client, tmp_path):
+    assert client.post("/character/thorin/name", data={"name": "   "}).status_code == 400
+    assert _load(tmp_path).name == "Thorin"
+
+
+def test_rename_too_long_rejected(client, tmp_path):
+    assert client.post("/character/thorin/name", data={"name": "x" * 81}).status_code == 400
+    assert _load(tmp_path).name == "Thorin"
+    assert client.post("/character/thorin/name", data={"name": "x" * 80}).status_code == 303
+
+
+def test_set_free_text_campaign(client, tmp_path):
+    response = client.post("/character/thorin/campaign", data={"campaign": " Barrows "})
+    assert response.status_code == 303
+    assert response.headers["location"] == "/character/thorin"
+    assert _load(tmp_path).campaign == "Barrows"
+    assert "Barrows" in client.get("/character/thorin").text
+    assert client.post("/character/thorin/campaign", data={"campaign": ""}).status_code == 303
+    assert _load(tmp_path).campaign == ""
+    assert client.post("/character/thorin/campaign", data={"campaign": "y" * 81}).status_code == 400
+
+
+def test_owner_sheet_offers_inline_edits_for_name_and_campaign(client):
+    html = client.get("/character/thorin").text
+    idrow = html[html.index('class="idrow"'):html.index('class="hr"')]
+    # name keeps its drop cap inside the edit button; Player is never editable
+    assert re.search(r'<button[^>]*class="hot[^"]*"[^>]*>.*?<h1 class="cname"', idrow, re.S) \
+        or re.search(r'<h1 class="cname"[^>]*>\s*<button[^>]*class="hot', idrow, re.S)
+    assert idrow.count('class="hot') == 2
+    player = idrow[idrow.index("Player:"):idrow.index("Campaign:")]
+    assert "hot" not in player and "<button" not in player
