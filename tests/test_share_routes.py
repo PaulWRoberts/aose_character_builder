@@ -212,7 +212,8 @@ def test_deleted_shared_character_is_no_longer_readable(tmp_path):
 def test_share_token_route_gone(tmp_path):
     app, client, cid = _alice_with_a_character(tmp_path)
     _share(app, client, cid)
-    assert TestClient(app).get("/share/anything", follow_redirects=False).status_code != 200
+    anon = TestClient(app, follow_redirects=False).get("/share/anything")
+    assert anon.status_code == 303 and anon.headers["location"] == "/login"
     assert client.get("/share/anything").status_code == 404
 
 

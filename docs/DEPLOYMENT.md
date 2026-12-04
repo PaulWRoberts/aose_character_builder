@@ -223,7 +223,7 @@ machine get confirmed for real:
 
 Campaign management uses a fresh hosted SQLite store. Existing hosted character
 JSON and `shares.json` are left untouched but are not imported or read as a
-fallback; old public links are inactive. New logins seed examples once per user
+fallback. New logins seed examples once per user
 in the database. Local auth-off JSON characters are unaffected. Export/import
 remains the portable character format, without campaign membership or share
 state. Campaigns are available only with `AOSE_AUTH=1`.
@@ -233,8 +233,9 @@ characters by a stable id, run `deploy/backup.sh` by hand on the box and check
 the archive exists — do not rely on the deploy script's backup alone. The first
 start migrates `aose.sqlite3` in place: the per-owner slug column goes, and the
 `public_shares` table becomes a `shared` flag on each character. Later starts
-skip the migration. Old `/share/<token>` links stop working; a shared character
-is now read at its own `/character/<id>` address, so owners re-send that.
+skip the migration. Old public share links (`/share/<token>`) no longer work; a
+shared character is read at its own `/character/<id>` address, so owners
+re-send that.
 
 No registry, no CI — the box builds from its own checkout. `deploy/deploy.sh`
 does the whole update: checks `.env` and `deploy/data` ownership, refuses a

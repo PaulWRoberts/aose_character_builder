@@ -48,7 +48,8 @@ def _migrate_characters(path: Path) -> None:
     Runs on its own connection before normal initialisation, and only when the
     old ``slug`` column is present, so it is a no-op on every later open. The
     table swap needs foreign keys off, and ``PRAGMA foreign_keys`` is ignored
-    inside a transaction, so it is toggled around the transaction.
+    inside a transaction, so it is set before it. The connection is closed
+    straight after, so there is nothing to switch back on.
     """
     conn = sqlite3.connect(path, timeout=5, isolation_level=None)
     try:
@@ -58,6 +59,11 @@ def _migrate_characters(path: Path) -> None:
         conn.execute("PRAGMA foreign_keys = OFF")
         conn.execute("BEGIN IMMEDIATE")
         try:
+            # Re-check under the write lock: a concurrent opener may have
+            # migrated already, and redoing it would reset every share to 0.
+            if "slug" not in {row[1] for row in conn.execute("PRAGMA table_info(characters)")}:
+                conn.execute("COMMIT")
+                return
             has_shares = conn.execute("""SELECT 1 FROM sqlite_master
                 WHERE type = 'table' AND name = 'public_shares'""").fetchone()
             shared = ("EXISTS(SELECT 1 FROM public_shares p WHERE p.character_id = c.id)"
@@ -77,7 +83,6 @@ def _migrate_characters(path: Path) -> None:
             conn.execute("ROLLBACK")
             raise
         conn.execute("COMMIT")
-        conn.execute("PRAGMA foreign_keys = ON")
         log.info("Migrated hosted characters table to stable ids at %s", path)
     finally:
         conn.close()

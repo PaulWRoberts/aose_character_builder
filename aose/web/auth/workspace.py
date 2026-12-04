@@ -47,7 +47,7 @@ def resolve_workspace(request: Request) -> Workspace:
 
 
 def seed_user_workspace(user_base: Path, characters: HostedCharacters, examples_dir) -> None:
-    """Seed hosted examples once per database uid; preserve legacy files."""
+    """Seed hosted examples once per database uid."""
     (user_base / "drafts").mkdir(parents=True, exist_ok=True)
     with characters.database.connect() as conn:
         if conn.execute("SELECT 1 FROM hosted_users WHERE uid = ?", (characters.uid,)).fetchone():

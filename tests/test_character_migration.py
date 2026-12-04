@@ -104,3 +104,47 @@ def test_fresh_database_has_shared_column_and_no_public_shares(tmp_path):
         tables = {row[0] for row in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
     assert "shared" in columns and "slug" not in columns
     assert "public_shares" not in tables
+
+
+def test_migrate_on_an_already_migrated_db_keeps_shares(tmp_path):
+    """A second opener that lost the race must not reset shared flags."""
+    from aose.characters.database import _migrate_characters
+
+    path = tmp_path / "aose.sqlite3"
+    _old_database(path)
+    Database(path)
+    _migrate_characters(path)
+    conn = sqlite3.connect(path)
+    assert conn.execute("SELECT shared FROM characters WHERE id = ?", (SHARED,)).fetchone()[0] == 1
+    conn.close()
+
+
+def test_migration_rechecks_under_the_write_lock(tmp_path, monkeypatch):
+    """If slug disappears between the unlocked check and BEGIN, do nothing."""
+    import aose.characters.database as database
+
+    path = tmp_path / "aose.sqlite3"
+    _old_database(path)
+    Database(path)
+    before = _snapshot(path)
+    real_connect = sqlite3.connect
+
+    class StaleFirstCheck:
+        """Report the old shape once (the pre-lock check), then defer to the DB."""
+        def __init__(self, conn):
+            self.conn, self.first = conn, True
+
+        def execute(self, sql, *args):
+            if self.first and sql.startswith("PRAGMA table_info"):
+                self.first = False
+                return [(0, "slug")]
+            return self.conn.execute(sql, *args)
+
+        def close(self):
+            self.conn.close()
+
+    monkeypatch.setattr(database.sqlite3, "connect",
+                        lambda *a, **k: StaleFirstCheck(real_connect(*a, **k)))
+    database._migrate_characters(path)
+    monkeypatch.undo()
+    assert _snapshot(path) == before
