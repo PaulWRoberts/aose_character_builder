@@ -29,6 +29,7 @@ from aose.engine.features import is_race_as_class, open_doors_category_bonus, se
 from aose.engine.initiative import initiative_detail
 from aose.engine.innate import innate_abilities as _innate_abilities
 from aose.engine.magic import active_modifiers, apply_modifiers, effective_abilities
+from aose.engine.identify import is_disguised_id
 from aose.models import Ability, Ammunition, CharacterSpec, MagicItem, MagicItemInstance, RuleSet
 
 ABILITY_ORDER = [Ability.STR, Ability.INT, Ability.WIS, Ability.DEX, Ability.CON, Ability.CHA]
@@ -615,6 +616,8 @@ def magic_items_view(
         summary = (
             [_summarize_modifier(m) for m in catalog.modifiers] if is_magic else []
         ) + [_summarize_modifier(m) for m in inst.extra_modifiers]
+        if is_disguised_id(inst.catalog_id):
+            summary = []   # disguised: bonuses apply, but the row doesn't spell them out
         views.append(MagicItemView(
             instance_id=inst.instance_id,
             catalog_id=inst.catalog_id,
@@ -696,6 +699,8 @@ def enchanted_items_view(enchanted, data: GameData,
         if ench is not None:
             summary += [_summarize_modifier(m) for m in ench.modifiers]
         summary += [_summarize_modifier(m) for m in inst.extra_modifiers]
+        if is_disguised_id(inst.enchantment_id):
+            summary = []   # disguised: bonuses apply, but the row doesn't spell them out
         views.append(MagicItemView(
             instance_id=inst.instance_id,
             catalog_id=inst.catalog_id,
@@ -1503,7 +1508,7 @@ def _retainer_cards(spec: CharacterSpec, data: GameData) -> list:
     from aose.engine.shop import _build_row
     cards = []
     for r in spec.retainers:
-        rs = build_sheet(r.spec, data)   # recursive; bounded (retainer.spec.retainers is empty)
+        rs = build_sheet(r.spec, data, reveal=True)   # already disguised above; recursive; bounded (retainer.spec.retainers is empty)
         entry = r.spec.classes[0]
         cls = data.classes.get(entry.class_id)
         is_nh = entry.class_id == "normal_human"
@@ -1889,7 +1894,12 @@ def build_inventory_groups(spec: CharacterSpec, data: GameData) -> list[TopLevel
     return groups
 
 
-def build_sheet(spec: CharacterSpec, data: GameData) -> CharacterSheet:
+def build_sheet(spec: CharacterSpec, data: GameData, *, reveal: bool = False) -> CharacterSheet:
+    """Assemble the live sheet.  Unidentified magic items are disguised unless
+    ``reveal`` (the referee's campaign view) — see ``aose/engine/identify.py``."""
+    if not reveal:
+        from aose.engine.identify import disguise
+        spec, data = disguise(spec, data)
     race = data.races[spec.race_id]
 
     eff = effective_abilities(spec, data)

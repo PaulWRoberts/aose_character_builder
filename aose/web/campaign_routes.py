@@ -272,18 +272,38 @@ def _withdraw_target(request, campaign_id, assignment_id):
 
 @router.get('/{campaign_id}/characters/{assignment_id}', response_class=HTMLResponse)
 async def character(request: Request, campaign_id: str, assignment_id: str):
-    service, _ = services(request)
+    service, awards = services(request)
     result = service.sheet(campaign_id, current_uid(request), assignment_id)
+    referee = result['assignment']['can_manage']
     # Build only from the allowlisted projection; private fields never reach Jinja.
-    sheet = build_sheet(result['spec'], request.app.state.game_data)
+    # Only the referee sees unidentified magic items for what they are.
+    sheet = build_sheet(result['spec'], request.app.state.game_data, reveal=referee)
+    projected = result['spec']
+    if not referee:
+        from aose.engine.identify import disguise
+        projected, _ = disguise(projected, request.app.state.game_data)
     if request.query_params.get('print') == '1':
         return HTMLResponse(render_print_sheet(sheet, auto_print=False, campaign_view=True,
-                                              projected_spec=result['spec']))
+                                              projected_spec=projected))
     readonly_html = render_print_sheet(sheet, auto_print=False, campaign_view=True,
-                                      projected_spec=result['spec'])
+                                      projected_spec=projected)
+    unidentified = (awards.unidentified(campaign_id, current_uid(request), assignment_id)
+                    if referee else [])
+    for item in unidentified:   # one single-use operation per Identify form
+        item['operation_id'] = uuid.uuid4().hex
     return render(request, 'campaigns/character', {'campaign_id': campaign_id,
         'character': result['character'], 'assignment_id': assignment_id,
-        'sheet_html': readonly_html})
+        'sheet_html': readonly_html, 'is_referee': referee, 'unidentified': unidentified})
+
+
+@router.post('/{campaign_id}/characters/{assignment_id}/identify')
+async def identify(request: Request, campaign_id: str, assignment_id: str):
+    _, awards = services(request)
+    form = await request.form()
+    result = awards.identify(campaign_id, current_uid(request), assignment_id,
+        str(form.get('instance_id', '')), integer(form.get('revision'), 'Revision', minimum=1),
+        str(form.get('operation_id', '')), reason=str(form.get('reason', '')))
+    return redirect('/campaigns/receipts/' + result['id'])
 
 
 @router.post('/{campaign_id}/characters/{assignment_id}/hp')
@@ -435,7 +455,8 @@ def _allocations(request, form, rows):
             raise CampaignError(400, f'Assign all {amount % count} remaining {denom.upper()} coins.')
     allocations = []
     fields = ('kind', 'catalog_id', 'quantity', 'unit', 'base_id', 'enchantment_id', 'source_kind',
-              'caster_type', 'spell_ids', 'name', 'language', 'value', 'label', 'text')
+              'caster_type', 'spell_ids', 'name', 'language', 'value', 'label', 'text',
+              'appearance', 'identified')
     for row in rows:
         aid = row['id']
         values = {field: form.getlist(f'grant_{aid}_{field}') for field in fields}
@@ -464,6 +485,12 @@ def _allocations(request, form, rows):
                 grant = {'kind': kind, 'text': grant['text'], 'quantity': quantity}
             else:
                 raise CampaignError(400, 'Unknown grant type.')
+            if kind in ('item', 'magic_item', 'enchanted'):
+                # Magic arrives unidentified unless the referee chose "Identified".
+                identified = values['identified'][index] if index < len(values['identified']) else ''
+                appearance = values['appearance'][index] if index < len(values['appearance']) else ''
+                grant['identified'] = str(identified) == '1'
+                grant['appearance'] = str(appearance)
             grants.append(grant)
         allocations.append({'assignment_id': aid, 'xp': xp[aid], 'coins': coins[aid], 'grants': grants})
     return allocations

@@ -236,6 +236,21 @@ kineticist Mental Defence (`mental_powers` +2), knight Strength of Will
   Nonwearable charged items expose use controls while carried; wearable powers
   expose them while equipped. Manual `Reset uses (GM)` restores the stored
   ceiling; it does not imply daily rest recovery or finite-item recharging.
+- **Unidentified magic** (`aose/engine/identify.py`). `ItemInstance` and
+  `MagicItemInstance` carry `identified` (default True) + `appearance`. The spec
+  always keeps the truth and every derivation uses it, so bonuses apply while
+  unidentified. Presentation is disguised at one chokepoint:
+  `build_sheet(spec, data, reveal=False)` calls `disguise()`, which swaps each
+  unidentified instance onto a synthetic per-instance overlay entry
+  (`unid:<instance_id>` item or enchantment) with the same modifiers/bonuses, a
+  disguised name ("Unidentified ring", "Unidentified Sword", or
+  "<appearance> (unidentified)"), a generic description and no charges. Only the
+  referee's campaign view passes `reveal=True`. Charge use/reset is refused while
+  unidentified; unidentified stacks never merge with identified ones
+  (`storage._merge_target` keys on both fields); JSON export goes through
+  `export_spec` (enchanted → plain base, other magic → a possession line).
+  `identify()` clears the appearance and folds an identified stackable into a
+  matching known stack at the same location (equippables never merge).
 
 ### Enchantment composition
 
@@ -1186,7 +1201,15 @@ editing uses `frontend/src/components/sheaf/InlineEdit.svelte` against
   Operation IDs deduplicate retries across restart. Stale previews return 409.
   Referees see campaign history; players see only their own entries, including
   personal receipts after departure. Mixed receipts never include other
-  owners' entries or aggregate awards. Conservative reversal requires all
+  owners' entries or aggregate awards. Magic grants (`item`/`magic_item` with
+  a magic catalog entry, `enchanted`) arrive unidentified unless the grant sets
+  `identified`, with an optional referee `appearance`; non-referee receipt
+  readers get disguised names with catalog/enchantment ids and charges
+  stripped. `AwardsService.identify` (referee-only, revision + single-use
+  operation id per Identify form, optional reason, kind `identify`, not
+  reversible) is driven from the campaign character page, which lists
+  unidentified items for the referee and renders
+  peers a disguised sheet. Conservative reversal requires all
   assignments active and every target still at its exact post-award revision;
   it restores stored pre-award state atomically and appends a linked reversal.
   Reads use coherent deferred snapshots, avoiding unnecessary writer locks.

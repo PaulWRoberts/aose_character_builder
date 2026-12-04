@@ -15,6 +15,8 @@ here.)
 """
 from __future__ import annotations
 
+import re
+
 from aose.data.loader import GameData
 from aose.engine import equip as _equip_eng
 from aose.engine import enchant as _enchant
@@ -59,16 +61,39 @@ def equip_thing(spec, category, instance_id, *, data: GameData, owner=None,
                 gargantua_1h_2h=False, allowed_weapons="all",
                 allowed_armor="all", allow_shields=True) -> None:
     target = _owning_spec(spec, owner)
-    if category in ITEM_CATEGORIES:
-        _equip_eng.equip(
-            target, instance_id, data=data, slot=slot,
-            two_weapon=two_weapon, eligible=eligible,
-            gargantua_1h_2h=gargantua_1h_2h, allowed_weapons=allowed_weapons,
-            allowed_armor=allowed_armor, allow_shields=allow_shields)
-    elif category == "magic":
-        target.magic_items = _magic.equip_magic(target.magic_items, instance_id, data)
+    try:
+        if category in ITEM_CATEGORIES:
+            _equip_eng.equip(
+                target, instance_id, data=data, slot=slot,
+                two_weapon=two_weapon, eligible=eligible,
+                gargantua_1h_2h=gargantua_1h_2h, allowed_weapons=allowed_weapons,
+                allowed_armor=allowed_armor, allow_shields=allow_shields)
+        elif category == "magic":
+            target.magic_items = _magic.equip_magic(target.magic_items, instance_id, data)
+        else:
+            raise InventoryActionError(f"unknown category {category!r}")
+    except ValueError as error:
+        raise _disguise_error(error, target, instance_id, data) from None
+
+
+def _disguise_error(error, target, instance_id, data):
+    """Equip errors name the item; for an unidentified one, name its disguise."""
+    from aose.engine import enchant as _enchant_eng
+    from aose.engine import identify as _identify
+    inst = next((i for i in [*target.items, *target.magic_items]
+                 if i.instance_id == instance_id), None)
+    if inst is None or not _identify.is_unidentified(inst):
+        return error
+    if getattr(inst, "enchantment_id", None):   # the base item is no secret
+        resolved = _enchant_eng.resolve_instance(inst, data)
+        secrets = [inst.enchantment_id, getattr(resolved, "name", "")]
     else:
-        raise InventoryActionError(f"unknown category {category!r}")
+        secrets = [inst.catalog_id, getattr(data.items.get(inst.catalog_id), "name", "")]
+    secrets = sorted(filter(None, secrets), key=len, reverse=True)
+    if not secrets:
+        return error
+    pattern = "|".join(re.escape(secret) for secret in secrets)
+    return type(error)(re.sub(pattern, _identify.disguised_name(inst, data), str(error)))
 
 
 def unequip_thing(spec, category, instance_id, *, owner=None) -> None:
@@ -98,8 +123,17 @@ def sell_thing(spec, category, instance_id, mode: str, data: GameData,
         raise InventoryActionError(f"unknown category {category!r}")
 
 
+def _refuse_unidentified(target, category, instance_id) -> None:
+    """Charges are an action the item grants: hidden until identified."""
+    pool = target.items if category == "enchanted" else target.magic_items
+    inst = next((i for i in pool if i.instance_id == instance_id), None)
+    if inst is not None and not inst.identified:
+        raise InventoryActionError("This item has not been identified.")
+
+
 def use_charge_thing(spec, category, instance_id, *, owner=None) -> None:
     target = _owning_spec(spec, owner)
+    _refuse_unidentified(target, category, instance_id)
     if category == "enchanted":
         target.items = _enchant.use_charge(target.items, instance_id)
     elif category == "magic":
@@ -110,6 +144,7 @@ def use_charge_thing(spec, category, instance_id, *, owner=None) -> None:
 
 def reset_charges_thing(spec, category, instance_id, *, owner=None) -> None:
     target = _owning_spec(spec, owner)
+    _refuse_unidentified(target, category, instance_id)
     if category == "enchanted":
         target.items = _enchant.reset_charges(target.items, instance_id)
     elif category == "magic":
