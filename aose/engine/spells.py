@@ -236,6 +236,27 @@ def beginning_spell_count(entry: ClassEntry, cls: CharClass, int_score: int,
     return sum(memorizable_slots(entry, cls).values())
 
 
+def starting_spells_left(entry: ClassEntry, cls: CharClass, data: GameData,
+                         ruleset: RuleSet, int_score: int,
+                         cantrip: bool = False) -> int:
+    """Advanced spell books: how many more beginning spells (or, with
+    ``cantrip``, beginning cantrips) an arcane caster's book may take freely.
+
+    The wizard fills a PC's book with exactly its beginning spells; a caster made
+    any other way (a hired retainer) starts with an empty book and picks them on
+    the sheet. Once the count is reached, new spells come only by copying from a
+    source. 0 for non-arcane casters and under the standard rules (whose per-level
+    caps already govern free learning)."""
+    if not ruleset.advanced_spell_books or caster_type_of(cls, data) != "arcane":
+        return 0
+    levels = [data.spells[s].level for s in entry.spellbook if s in data.spells]
+    if cantrip:
+        have = sum(1 for lv in levels if lv == 0)
+        return max(0, beginning_cantrip_count(entry, cls, data, ruleset) - have)
+    have = sum(1 for lv in levels if lv > 0)
+    return max(0, beginning_spell_count(entry, cls, int_score, ruleset) - have)
+
+
 # ── Mutators (return a new ClassEntry; raise SpellError on violation) ───────
 
 def _require_spell(data: GameData, spell_id: str) -> Spell:
@@ -246,12 +267,14 @@ def _require_spell(data: GameData, spell_id: str) -> Spell:
 
 
 def learn(entry: ClassEntry, cls: CharClass, data: GameData, ruleset: RuleSet,
-          spell_id: str) -> ClassEntry:
+          spell_id: str, int_score: int | None = None) -> ClassEntry:
     """Add a spell/power to a caster's known set.
 
     mental: power on the class list, not already known, under the powers-known cap.
     arcane: spell on a class list and at an accessible level; not already known;
-    and (standard rules) the per-level spellbook cap."""
+    and (standard rules) the per-level spellbook cap. Under advanced rules only
+    while the book is short of its beginning spells (``int_score`` required;
+    see ``starting_spells_left``)."""
     ctype = caster_type_of(cls, data)
     if ctype == "mental":
         spell = _require_spell(data, spell_id)
@@ -267,12 +290,15 @@ def learn(entry: ClassEntry, cls: CharClass, data: GameData, ruleset: RuleSet,
         return entry.model_copy(update={"spellbook": [*entry.spellbook, spell_id]})
     if ctype != "arcane":
         raise SpellError(f"{cls.id!r} is not an arcane caster; nothing to learn")
-    if ruleset.advanced_spell_books:
+    spell = _require_spell(data, spell_id)
+    if ruleset.advanced_spell_books and (
+            int_score is None
+            or starting_spells_left(entry, cls, data, ruleset, int_score,
+                                    cantrip=spell.level == 0) <= 0):
         raise SpellError(
             "under advanced rules, spells must be copied from a source "
             "(use a spell book or scroll), not learned freely"
         )
-    spell = _require_spell(data, spell_id)
     if not _on_class_lists(spell, cls):
         raise SpellError(f"{spell_id!r} is not on {cls.id!r}'s spell list")
     if spell.level not in accessible_levels(entry, cls, data, ruleset):

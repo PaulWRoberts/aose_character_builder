@@ -1,8 +1,10 @@
 <script>
   // A retainer's own sheaf, laid in place of the PC's (Sheet.svelte owns the
-  // switch). Two sheets: I · the retainer's Record (identity, service,
-  // experience, abilities, saves, combat, arms) and II · their Possessions
-  // (what they carry — theirs, not the PC's; hand things over with Move).
+  // switch). Sheets: I · the retainer's Record (identity, service, experience,
+  // abilities, saves, combat, arms), II · their Possessions (what they carry —
+  // theirs, not the PC's; hand things over with Move) and, for a caster or a
+  // retainer with daily abilities, III · their Grimoire (its drawers and modals
+  // carry a ret-{id}- id prefix so they never collide with the PC's).
   // Every action posts to the PC's /retainer/{id}/… routes; the 303 back to
   // the PC's sheet re-renders this view in place, since the page is unchanged.
   import Sheaf from '../../components/sheaf/Sheaf.svelte';
@@ -10,6 +12,11 @@
   import ScrollArea from '../../components/sheaf/ScrollArea.svelte';
   import InlineEdit from '../../components/sheaf/InlineEdit.svelte';
   import InvPane from './InvPane.svelte';
+  import GrimoireSheet from './GrimoireSheet.svelte';
+  import SpellsDrawer from './SpellsDrawer.svelte';
+  import PowersDrawer from './PowersDrawer.svelte';
+  import SpellModal from './SpellModal.svelte';
+  import InnateModal from './InnateModal.svelte';
   import { signed } from '../../lib/format.js';
   import { toHitRow } from '../../lib/sheaf.js';
 
@@ -23,7 +30,17 @@
   const asc = $derived(rs.use_ascending);
   const attacks = $derived(rs.attacks.filter((a) => !a.unarmed || rs.attacks.length === 1));
   const promoteTo = $derived((pc.retainer_class_options ?? []).filter((c) => c.id !== 'normal_human'));
-  const leaves = [{ id: 'ret-1', label: 'Their Record' }, { id: 'ret-2', label: 'Their Possessions' }];
+  const idp = $derived(`ret-${retainer.id}-`);
+  const spellRows = $derived(rs.spell_lists.flatMap((b) => b.levels.flatMap((l) => l.rows)));
+  const magical = $derived(rs.spell_lists.length > 0 || rs.mental_powers.length > 0 || rs.innate_abilities.length > 0);
+  const unfilled = $derived(rs.spell_lists.reduce(
+    (n, b) => n + b.levels.reduce((m, l) => m + Math.max(0, l.cap - l.used), 0), 0));
+  const leaves = $derived([
+    { id: 'ret-1', label: 'Their Record' },
+    { id: 'ret-2', label: 'Their Possessions' },
+    ...(magical ? [{ id: 'ret-3', label: 'Their Grimoire',
+      dot: unfilled ? `${unfilled} slot${unfilled === 1 ? '' : 's'} unmemorised` : null }] : []),
+  ]);
   const SEGS = 20;
 
   function filled(adv) {
@@ -220,8 +237,22 @@
   </div>
 {/snippet}
 
+{#snippet grimoireHead()}
+  {@render strip('Grimoire')}
+  <p class="hint ret-rest">{retainer.name} rests with {pc.name}: a night's or a day's rest on your sheet refreshes their spells, powers and daily abilities.</p>
+{/snippet}
+
 <Sheaf {leaves} key="retainer-{rid}">
   {#snippet page(leaf)}
-    {#if leaf.id === 'ret-1'}{@render record()}{:else}{@render possessions()}{/if}
+    {#if leaf.id === 'ret-1'}{@render record()}
+    {:else if leaf.id === 'ret-2'}{@render possessions()}
+    {:else}<GrimoireSheet sheet={rs} {base} {group} {idp} head={grimoireHead} innate scribe={false} />{/if}
   {/snippet}
 </Sheaf>
+
+{#if magical}
+  <SpellsDrawer sheet={rs} {base} {idp} />
+  {#if rs.mental_powers.length}<PowersDrawer sheet={rs} {base} {idp} />{/if}
+  {#each spellRows as row (row.modal_id)}<SpellModal {row} {base} {idp} />{/each}
+  {#each rs.innate_abilities as ab (ab.id)}<InnateModal {ab} {base} {idp} />{/each}
+{/if}

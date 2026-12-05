@@ -340,7 +340,11 @@ backstop. (Retainer gear is DM-controlled, so its enchanted view keeps the
   the power-pool ops (`power_pool`/`spend_power`/`restore_power`/`reset_powers`).
 - **Standard vs advanced books** = the `advanced_spell_books` rule. Off: book
   capped at memorizable, free learn-on-level-up. On: INT beginning spells,
-  uncapped book, copy-only (no free adds).
+  uncapped book, copy-only — except that `learn(..., int_score=)` fills a book
+  still short of its beginning spells/cantrips (`starting_spells_left`; the
+  wizard fills a PC's exactly and a hire rolls a retainer's, so in practice this
+  is a retainer hired before random books). `SpellClassView.starting_left` drives
+  the drawer's "Starting spell" pick.
 - `ClassLevelData.allowed_spell_ids` optionally narrows learning, copying and
   memorisation at a class level, without narrowing scroll use. Demon Hunter
   levels 4–7 allow only Detect Magic or Read Magic; level 8 restores the normal
@@ -402,8 +406,15 @@ backstop. (Retainer gear is DM-controlled, so its enchanted view keeps the
     via `_scroll_spell_rows` into the same `SpellRow` model used for class spells
     and innate abilities. `ready` = charge count, `castable`/`block_reason` from
     `scroll_cast_block_reason`. Locked pips + block reason render for non-castable rows.
-- **Rest** (`/rest/night`, `/rest/full-day`) calls `reset_powers` + slot restore;
-  full-day adds 1d3 healing; rest blocked when dead.
+- **Rest** (`/rest/night`, `/rest/full-day`) calls `reset_powers` + slot restore
+  + innate reset (`_rest_spells`) for the PC **and every living retainer**;
+  full-day adds 1d3 healing (the PC's only); rest blocked when dead.
+- **Retainer twins** — every spell, power, innate and spell-source action route
+  (not Scribe's `spell-sources/add`) is also mounted at
+  `/character/{id}/retainer/{rid}/…` (stacked decorators, `_RET` + `_caster` in
+  `routes.py`): the same engine call on the retainer's embedded spec, saved with
+  the PC. A retainer-held book/scroll's modal (`SourceModal owner=`) uses them;
+  Move stays the PC's world-aware route.
 
 ### Mental powers caster type
 
@@ -875,7 +886,8 @@ Illusionist/Magic-user/Thief). New languages: `hephaestan`, `language_of_wolves`
   as `{sides, value}` when sides ∈ {2,3,4,6,8,10,12,20,100}; odd table picks
   (`1d7` rows, weighted `random.choices`) are not dice and are not recorded.
   Roll code must draw through `dice._die`/`dice.record`, not bare `randint`, to be
-  shown. `SpaRedirectMiddleware` opens the tray per app request and adds
+  shown; `dice.unrecorded()` suspends the tray for rolls with no on-screen readout
+  (retainer hire and promotion). `SpaRedirectMiddleware` opens the tray per app request and adds
   `"dice"` to `{"redirect"}`. On the client, `handle()` starts
   `rollDice(dice)` (`lib/dice.svelte.js`) in parallel with GETting the target and
   commits only once the dice settle. The library (`@3d-dice/dice-box-threejs`,
@@ -1369,7 +1381,11 @@ not in the PC's list (nor the Wealth modal's rows).
   two-leaf sheaf (Record: class/race/alignment, role and loyalty inline edits, XP
   bar, Grant (½) → `retainer/{rid}/xp`, Level up → `…/levelup` when `can_level`,
   Promote for a normal human, abilities, saves, AC, HP stepper, weapons, movement;
-  Possessions: their `InvPane` group, give/take guidance, Dismiss). Retainer routes
+  Possessions: their `InvPane` group, give/take guidance, Dismiss; and a third
+  leaf, Grimoire, for a caster or a retainer with daily abilities — the PC's
+  `GrimoireSheet` with `base` = `retainer/{rid}`, their group's books, innate
+  list, and its `SpellsDrawer`/`PowersDrawer`/`SpellModal`/`InnateModal` beside the
+  sheaf under a `ret-{rid}-` overlay-id prefix (`idp`)). Retainer routes
   303 to the PC's sheet; the re-render keeps `pageKey`, so the view survives its
   own posts. Opening pushes a same-URL history entry (`{aoseRetainer: id}`) so
   Back returns to the PC (on Possessions, via `Sheaf`'s `start` prop); same-URL
@@ -1411,12 +1427,16 @@ real class at L1 (keeping accumulated XP).
   flag for half-orc). Race-as-class double-counting is prevented in `_features_with`.
 - `generate_retainer(...)` — rolls baseline-10 abilities, applies racial mods (in
   Advanced/split mode only; optional human benefits applied when `human_racial_abilities`
-  is on), bumps to class minimums, rolls HP per level, assigns quick-equipment kit.
+  is on), bumps to class minimums, rolls HP per level, assigns quick-equipment kit,
+  and draws a random spell book (`roll_starting_spells`: the wizard spell step's
+  candidates; arcane = one spell per slot at each level, topped up to the INT
+  beginning count under advanced books, plus beginning cantrips; mental = powers
+  known; divine unchanged). All of it inside `dice.unrecorded()` — no dice tray.
   Retainers are always single-class regardless of the `multiclassing` rule.
 - `grant_retainer_xp(retainer, data, amount)` — halves positive XP (−50% rule)
   then delegates to `leveling.grant_xp`.
 - `promote_normal_human(retainer, new_class_id, data)` — replaces the normal_human
-  ClassEntry in-place, re-rolls HP, reassigns kit.
+  ClassEntry in-place, re-rolls HP (unrecorded), rolls a starting spell book.
 - Giving and taking is `storage.move_thing` (`/inventory/move`) to/from
   `StorageLocation(kind="retainer", id=rid)`; there are no retainer-specific
   transfer helpers. **Worlds:** a retainer's things live in `retainer.spec` at

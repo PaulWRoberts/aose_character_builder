@@ -1,14 +1,14 @@
 <script>
-  // Spell / scroll / innate modal (was spell_modal).
+  // Spell / scroll / innate modal (was spell_modal). base: the PC's or a
+  // retainer's action prefix; idp: overlay-id prefix (a retainer's own).
   import Overlay from '../../components/Overlay.svelte';
   import DetailCard from '../../components/DetailCard.svelte';
   import { md } from '../../lib/format.js';
 
-  let { row, characterId } = $props();
-  const base = $derived(`/character/${characterId}`);
+  let { row, base, idp = '' } = $props();
 </script>
 
-<Overlay id={row.modal_id} label={row.display_name}>
+<Overlay id={idp + row.modal_id} label={row.display_name}>
   <div class="ov-head">
     <h3>{row.display_name}{#if row.source_kind !== 'class'} <span style="font-weight:400;font-size:.75em;color:var(--faint)">{row.source_label}</span>{/if}</h3>
     <button class="x" data-close>×</button>
@@ -41,7 +41,7 @@
         </div>
       {:else}
         <p class="hint" style="margin:0">Memorise this spell from the
-          <button class="btn" data-drawer="drawer-spells" style="font-size:10px;padding:3px 7px;">Manage Spells</button> drawer.</p>
+          <button class="btn" data-drawer="{idp}drawer-spells" style="font-size:10px;padding:3px 7px;">Manage Spells</button> drawer.</p>
       {/if}
     {:else if row.source_kind === 'scroll'}
       {#if row.castable}

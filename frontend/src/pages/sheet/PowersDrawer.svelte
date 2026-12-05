@@ -3,11 +3,10 @@
   import Overlay from '../../components/Overlay.svelte';
   import DetailCard from '../../components/DetailCard.svelte';
 
-  let { sheet, characterId } = $props();
-  const base = $derived(`/character/${characterId}`);
+  let { sheet, base, idp = '' } = $props();
 </script>
 
-<Overlay id="drawer-powers" kind="drawer" tag="aside" label="Manage mental powers">
+<Overlay id="{idp}drawer-powers" kind="drawer" tag="aside" label="Manage mental powers">
   <div class="ov-head"><h3>Mental Powers</h3><button class="x" data-close>×</button></div>
   <div class="ov-body">
     {#each sheet.mental_powers as block (block.class_id)}

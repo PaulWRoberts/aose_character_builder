@@ -1,14 +1,16 @@
 <script>
   // Sheet IV · Grimoire: spells (slot grid, memorised, known), mental powers,
   // and the carried books & scrolls (a cross-reference to Possessions).
+  // Also a retainer's own grimoire: ``base`` is then their action prefix, ``idp``
+  // prefixes their drawer/modal ids, ``group`` is their inventory group, ``head``
+  // replaces the strip, and ``innate`` lists their daily abilities here (a PC's
+  // live on Particulars). ``scribe`` offers the PC's Market for new documents.
   import { title } from '../../lib/format.js';
   import ScrollArea from '../../components/sheaf/ScrollArea.svelte';
   import Ribbon from '../../components/sheaf/Ribbon.svelte';
   import SpellRow from './SpellRow.svelte';
 
-  let { data } = $props();
-  const sheet = $derived(data.sheet);
-  const base = $derived(`/character/${data.character_id}`);
+  let { sheet, base, group = null, idp = '', head = null, innate = false, scribe = true } = $props();
   const spells = $derived(sheet.spell_lists);
   const powers = $derived(sheet.mental_powers);
   // the caster level beside each caster type in the header (multiclass: the
@@ -33,11 +35,11 @@
   const ord = (n) => (n === 0 ? 'Cantrips' : `${n}${['th', 'st', 'nd', 'rd'][n] ?? 'th'}`);
 
   // carried spell sources: loose on the person or in a carried container
-  const carried = $derived(sheet.inventory_groups.find((g) => g.kind === 'carried'));
-  const books = $derived(carried ? [
-    ...carried.spell_sources,
-    ...carried.containers.flatMap((c) => c.stowed_spell_sources.map((s) => ({ ...s, inside: c.name }))),
+  const books = $derived(group ? [
+    ...group.spell_sources,
+    ...group.containers.flatMap((c) => c.stowed_spell_sources.map((s) => ({ ...s, inside: c.name }))),
   ] : []);
+  const daily = $derived(innate ? sheet.innate_abilities : []);
   const describe = (s) => {
     if (s.kind === 'scroll') return s.caster_type === 'arcane' && !s.unlocked ? 'undeciphered' : `${s.entries.length} spell${s.entries.length === 1 ? '' : 's'}`;
     return `${s.entries.length} spell${s.entries.length === 1 ? '' : 's'}`;
@@ -47,8 +49,8 @@
 {#snippet spellList()}
   <Ribbon text="Spells">
     {#snippet tools()}
-      <button type="button" class="mini" data-drawer="drawer-spells"><span class="gem"></span>Memorise</button>
-      <button type="button" class="mini" data-drawer="drawer-spells"><span class="gem"></span>Manage</button>
+      <button type="button" class="mini" data-drawer="{idp}drawer-spells"><span class="gem"></span>Memorise</button>
+      <button type="button" class="mini" data-drawer="{idp}drawer-spells"><span class="gem"></span>Manage</button>
     {/snippet}
   </Ribbon>
   {#each spells as block, bi (bi)}
@@ -71,14 +73,14 @@
         {#if t.cap === 0}
           <li class="empty">no spell slots yet at this level</li>
         {:else if t.used === 0}
-          <li class="empty" data-drawer="drawer-spells">the slate is clean — Memorise ☞</li>
+          <li class="empty" data-drawer="{idp}drawer-spells">the slate is clean — Memorise ☞</li>
         {:else if book}
-          <li class="memo" data-drawer="drawer-spells"><i>{t.names.join(', ')}</i></li>
+          <li class="memo" data-drawer="{idp}drawer-spells"><i>{t.names.join(', ')}</i></li>
         {/if}
         {#each block.levels as lvl (lvl.level)}
           <li class="grp"><span class="cap">{pre}{book ? 'In the spell book · ' : ''}{lvl.level === 0 ? 'Cantrips' : `${ord(lvl.level)} circle`}</span>
             <span class="w">{#if lvl.cap}{lvl.used} of {lvl.cap} memorised{/if}</span></li>
-          {#each lvl.rows as row (row.modal_id)}<li class="row"><SpellRow {row} {base} showLabels={block.show_labels} free={row.class_id ? freeAt(row.class_id, row.level) : 0} /></li>
+          {#each lvl.rows as row (row.modal_id)}<li class="row"><SpellRow {row} {base} {idp} showLabels={block.show_labels} free={row.class_id ? freeAt(row.class_id, row.level) : 0} /></li>
           {:else}<li class="empty">{book ? 'none in the book at this circle' : 'none memorised at this circle'}</li>{/each}
         {/each}
       {/each}
@@ -89,7 +91,7 @@
 {#snippet powerList(rows)}
   {#each powers as block (block.class_id)}
     <Ribbon text="Mental Powers">
-      {#snippet tools()}<button type="button" class="mini" data-drawer="drawer-powers"><span class="gem"></span>Manage</button>{/snippet}
+      {#snippet tools()}<button type="button" class="mini" data-drawer="{idp}drawer-powers"><span class="gem"></span>Manage</button>{/snippet}
     </Ribbon>
     <div class="powers-uses">
       <span class="pips">{#each { length: block.uses_remaining } as _, i (i)}<i class="pip on"></i>{/each}{#each { length: block.uses_used } as _, i (i)}<i class="pip"></i>{/each}</span>
@@ -110,7 +112,7 @@
 
 {#snippet bookList()}
   <Ribbon text="Books & Scrolls" style="margin-top:6px">
-    {#snippet tools()}<button type="button" class="mini" data-drawer="drawer-equip"><span class="gem"></span>Scribe</button>{/snippet}
+    {#snippet tools()}{#if scribe}<button type="button" class="mini" data-drawer="drawer-equip"><span class="gem"></span>Scribe</button>{/if}{/snippet}
   </Ribbon>
   <ScrollArea style="flex:1" label="Carried books and scrolls">
     <ul class="lines">
@@ -126,14 +128,32 @@
   </ScrollArea>
 {/snippet}
 
+{#snippet dailyList()}
+  <Ribbon text="Innate · Daily" style="margin-top:6px" />
+  <ScrollArea style="flex:none;height:{Math.min(daily.length, 3) * 31 + 2}px" fill={false} label="Innate abilities">
+    <ul class="lines innate-list">
+      {#each daily as ab (ab.id)}
+        <li data-modal="{idp}modal-innate-{ab.id}" class={ab.remaining === 0 ? 'spent' : undefined}>
+          <span class="pips">{#each { length: ab.remaining } as _, i (i)}<i class="pip on"></i>{/each}{#each { length: ab.used } as _, i (i)}<i class="pip"></i>{/each}</span>
+          {ab.name} <em>{ab.source.toLowerCase()} · {ab.max_uses}/day</em>
+          <span class={['tag', ab.remaining > 0 && 'r']}>{ab.remaining > 0 ? 'READY' : 'SPENT'}</span>
+        </li>
+      {/each}
+    </ul>
+  </ScrollArea>
+{/snippet}
+
+{#if head}{@render head()}{:else}
 <div class="strip"><h1>Grimoire</h1><span class="of">of <b>{sheet.name}</b></span>
   <span class="r"><span class="hint">{[...spells.map((b) => casterNote(b.caster_type)), ...powers.map((p) => `${p.class_name} powers`)].join(' · ')}</span></span></div>
+{/if}
 <div class="cols2">
   <div class="fcol">
-    {#if spells.length}{@render spellList()}{:else}{@render powerList(0)}{/if}
+    {#if spells.length}{@render spellList()}{:else if powers.length}{@render powerList(0)}{:else}{@render dailyList()}{/if}
   </div>
   <div class="fcol">
     {#if spells.length && powers.length}{@render powerList(6)}{/if}
+    {#if daily.length && (spells.length || powers.length)}{@render dailyList()}{/if}
     {@render bookList()}
   </div>
 </div>

@@ -3,6 +3,7 @@
   import Overlay from '../../components/Overlay.svelte';
   import DetailCard from '../../components/DetailCard.svelte';
   import SpellModal from './SpellModal.svelte';
+  import InnateModal from './InnateModal.svelte';
   import { overlay } from '../../lib/overlay.svelte.js';
   import { md, signed } from '../../lib/format.js';
 
@@ -137,33 +138,9 @@
   </Overlay>
 {/each}
 
-{#each spellRows as row (row.modal_id)}<SpellModal {row} characterId={cid} />{/each}
+{#each spellRows as row (row.modal_id)}<SpellModal {row} {base} />{/each}
 
-{#each sheet.innate_abilities as ab (ab.id)}
-  <Overlay id="modal-innate-{ab.id}" label={ab.name}>
-    <div class="ov-head"><h3>{ab.name}</h3><button class="x" data-close>×</button></div>
-    <div class="ov-body">
-      <div class="prose">{@html md(ab.text)}</div>
-      {#if ab.spell_detail}
-        <details style="margin-top:10px">
-          <summary>Spell details</summary>
-          <div style="margin-top:6px"><DetailCard card={ab.spell_detail} /></div>
-        </details>
-      {/if}
-      <p class="hint" style="margin:10px 0 0">{ab.remaining} / {ab.max_uses} uses remaining today · resets on rest.</p>
-      <div class="row-actions">
-        <form method="post" action="{base}/innate/spend" style="display:inline">
-          <input type="hidden" name="ability_id" value={ab.id}>
-          <button class="btn solid" type="submit" data-close disabled={ab.remaining === 0}>Use</button>
-        </form>
-        <form method="post" action="{base}/innate/restore" style="display:inline">
-          <input type="hidden" name="ability_id" value={ab.id}>
-          <button class="btn" type="submit" data-close disabled={ab.used === 0}>Restore</button>
-        </form>
-      </div>
-    </div>
-  </Overlay>
-{/each}
+{#each sheet.innate_abilities as ab (ab.id)}<InnateModal {ab} {base} />{/each}
 
 <Overlay id="modal-drain" label="Energy Drain">
   <div class="ov-head"><h3>Energy Drain</h3><button class="x" data-close>×</button></div>

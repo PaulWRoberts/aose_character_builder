@@ -308,10 +308,26 @@ def test_learnable_hidden_under_advanced_rule():
     from aose.data.loader import GameData
     from aose.sheet.view import spells_view
     data = GameData.load(DATA_DIR)
-    spec = _spec("magic_user", spellbook=["magic_user_magic_missile"], advanced=True)
+    # INT 13 → 3 beginning spells; a full beginning book gets no free pick
+    spec = _spec("magic_user", advanced=True, spellbook=[
+        "magic_user_magic_missile", "magic_user_sleep", "magic_user_light"])
     block = spells_view(spec, data)[0]
     assert block.can_learn is True          # forget still available
     assert block.learnable == []            # no free pick under advanced
+    assert block.starting_left == 0
+
+
+def test_short_beginning_book_offers_the_rest_under_advanced_rule():
+    # A book made outside the wizard (a hired retainer's) fills to its beginning
+    # count on the sheet; the copying rules govern everything after.
+    from aose.data.loader import GameData
+    from aose.sheet.view import spells_view
+    data = GameData.load(DATA_DIR)
+    spec = _spec("magic_user", spellbook=["magic_user_magic_missile"], advanced=True)
+    block = spells_view(spec, data)[0]
+    assert block.starting_left == 2
+    ids = {s.id for s in block.learnable}
+    assert "magic_user_sleep" in ids and "magic_user_magic_missile" not in ids
 
 
 def test_spell_sources_view_cast_and_copy_flags():

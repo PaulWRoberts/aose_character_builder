@@ -99,8 +99,9 @@
 {/each}
 
 {#each groups as group (`${group.kind}:${group.id ?? ''}`)}
-  {#each group.spell_sources as src (src.instance_id)}<SourceModal {src} locKind={group.kind} locId={group.id || ''} characterId={cid} />{/each}
+  {@const owner = group.kind === 'retainer' ? group.id : ''}
+  {#each group.spell_sources as src (src.instance_id)}<SourceModal {src} locKind={group.kind} locId={group.id || ''} characterId={cid} {owner} />{/each}
   {#each group.containers as c (c.instance_id)}
-    {#each c.stowed_spell_sources as src (src.instance_id)}<SourceModal {src} locKind="container" locId={c.instance_id} characterId={cid} />{/each}
+    {#each c.stowed_spell_sources as src (src.instance_id)}<SourceModal {src} locKind="container" locId={c.instance_id} characterId={cid} {owner} />{/each}
   {/each}
 {/each}

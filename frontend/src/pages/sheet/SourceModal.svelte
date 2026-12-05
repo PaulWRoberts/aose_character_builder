@@ -1,10 +1,13 @@
 <script>
-  // Spell book / scroll modal: decipher, cast, copy, Move, Drop.
+  // Spell book / scroll modal: decipher, cast, copy, Move, Drop. ``owner``: the
+  // retainer holding it, whose own routes decipher/cast/copy/drop; Move is the
+  // PC's (world-aware) route either way.
   import Overlay from '../../components/Overlay.svelte';
   import ActMove from './ActMove.svelte';
 
-  let { src, locKind, locId = '', characterId } = $props();
-  const base = $derived(`/character/${characterId}`);
+  let { src, locKind, locId = '', characterId, owner = '' } = $props();
+  const charBase = $derived(`/character/${characterId}`);
+  const base = $derived(owner ? `${charBase}/retainer/${owner}` : charBase);
 </script>
 
 <Overlay id="modal-source-{src.instance_id}" label={src.name}>
@@ -50,7 +53,7 @@
       </ul>
     {/if}
     <div class="row-actions" style="margin-top:8px">
-      <ActMove url="{base}/inventory/move" ref={{ category: 'source', id: src.instance_id }} curKind={locKind} curId={locId} />
+      <ActMove url="{charBase}/inventory/move" ref={{ category: 'source', id: src.instance_id }} curKind={locKind} curId={locId} />
       <form method="post" action="{base}/spell-sources/remove" class="inline-form">
         <input type="hidden" name="instance_id" value={src.instance_id}>
         <button type="submit" class="btn btn-inline danger">Drop</button>

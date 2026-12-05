@@ -478,6 +478,7 @@
 .sheaf .ret-note{font-size:15.5px;line-height:1.45}
 .sheaf .ret-note p{margin:0 0 8px}
 .sheaf .ret-note form{margin-top:6px}
+.sheaf .ret-rest{margin:-4px 0 8px}
 
 /* Possessions: an animal's or vehicle's header opens its companion card */
 .sheaf .inv-pane-head .inv-pane-card{background:none;border:0;padding:0 2px;cursor:pointer;pointer-events:auto;

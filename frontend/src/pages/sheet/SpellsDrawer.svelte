@@ -5,8 +5,7 @@
   import DetailCard from '../../components/DetailCard.svelte';
   import { title } from '../../lib/format.js';
 
-  let { sheet, characterId } = $props();
-  const base = $derived(`/character/${characterId}`);
+  let { sheet, base, idp = '' } = $props();
 
   const expanded = new SvelteSet();
   function toggle(event, uid) {
@@ -17,7 +16,7 @@
 
 {#snippet hidden(name, value)}<input type="hidden" {name} {value}>{/snippet}
 
-<Overlay id="drawer-spells" kind="drawer" tag="aside" label="Manage spells">
+<Overlay id="{idp}drawer-spells" kind="drawer" tag="aside" label="Manage spells">
   <div class="ov-head"><h3>Spells</h3><button class="x" data-close>×</button></div>
   <div class="ov-body">
     {#if sheet.spells.length}
@@ -98,7 +97,7 @@
               {#if block.can_learn && learnable.length}
                 <form method="post" action="{base}/spells/learn" style="margin-top:6px">
                   {@render hidden('class_id', block.class_id)}
-                  <label class="f"><span class="lab">Learn a spell</span>
+                  <label class="f"><span class="lab">{block.starting_left ? `Starting spell · ${block.starting_left} left to choose` : 'Learn a spell'}</span>
                     <select name="spell_id">
                       {#each learnable as s (s.id)}<option value={s.id}>{s.name}</option>{/each}
                     </select>

@@ -975,15 +975,34 @@ def _find_class_entry(spec, class_id: str) -> int:
     raise HTTPException(400, f"Character has no class {class_id!r}")
 
 
+# Each spell / power / innate / spell-source route below also answers under
+# /character/{id}/retainer/{rid}/…: the same action on that retainer's own spec
+# (embedded in the PC's), saved with the PC and redirected to the PC's sheet.
+_RET = "/character/{character_id}/retainer/{retainer_id}"
+
+
+def _caster(spec, retainer_id: str | None):
+    """The spec a spell action acts on: the PC's, or one of their retainers'."""
+    if retainer_id is None:
+        return spec
+    for r in spec.retainers:
+        if r.id == retainer_id:
+            return r.spec
+    raise HTTPException(404, "No such retainer")
+
+
 @router.post("/character/{character_id}/spells/learn")
-async def sheet_spell_learn(request: Request, character_id: str,
+@router.post(_RET + "/spells/learn")
+async def sheet_spell_learn(request: Request, character_id: str, retainer_id: str | None = None,
                             class_id: str = Form(...), spell_id: str = Form(...)):
     spec = _load_spec_or_404(request, character_id)
+    who = _caster(spec, retainer_id)
     data = request.app.state.game_data
-    idx = _find_class_entry(spec, class_id)
+    idx = _find_class_entry(who, class_id)
     try:
-        spec.classes[idx] = spell_engine.learn(
-            spec.classes[idx], data.classes[class_id], data, spec.ruleset, spell_id,
+        who.classes[idx] = spell_engine.learn(
+            who.classes[idx], data.classes[class_id], data, who.ruleset, spell_id,
+            int_score=int(effective_abilities(who, data)[Ability.INT]),
         )
     except ValueError as e:
         raise HTTPException(400, str(e))
@@ -992,12 +1011,14 @@ async def sheet_spell_learn(request: Request, character_id: str,
 
 
 @router.post("/character/{character_id}/spells/forget")
-async def sheet_spell_forget(request: Request, character_id: str,
+@router.post(_RET + "/spells/forget")
+async def sheet_spell_forget(request: Request, character_id: str, retainer_id: str | None = None,
                              class_id: str = Form(...), spell_id: str = Form(...)):
     spec = _load_spec_or_404(request, character_id)
-    idx = _find_class_entry(spec, class_id)
+    who = _caster(spec, retainer_id)
+    idx = _find_class_entry(who, class_id)
     try:
-        spec.classes[idx] = spell_engine.forget(spec.classes[idx], spell_id)
+        who.classes[idx] = spell_engine.forget(who.classes[idx], spell_id)
     except ValueError as e:
         raise HTTPException(400, str(e))
     save_character(character_id, spec, request.state.characters_dir)
@@ -1005,17 +1026,19 @@ async def sheet_spell_forget(request: Request, character_id: str,
 
 
 @router.post("/character/{character_id}/spells/assign")
-async def sheet_spell_assign(request: Request, character_id: str,
+@router.post(_RET + "/spells/assign")
+async def sheet_spell_assign(request: Request, character_id: str, retainer_id: str | None = None,
                              class_id: str = Form(...), level: int = Form(...),
                              spell_id: str = Form(...), reversed: str = Form("false")):
     spec = _load_spec_or_404(request, character_id)
+    who = _caster(spec, retainer_id)
     data = request.app.state.game_data
-    idx = _find_class_entry(spec, class_id)
+    idx = _find_class_entry(who, class_id)
     rev = reversed.lower() in ("true", "1", "on", "yes")
     try:
-        spec.classes[idx] = spell_engine.assign_slot(
-            spec.classes[idx], data.classes[class_id], data, level, spell_id, rev,
-            ruleset=spec.ruleset,
+        who.classes[idx] = spell_engine.assign_slot(
+            who.classes[idx], data.classes[class_id], data, level, spell_id, rev,
+            ruleset=who.ruleset,
         )
     except ValueError as e:
         raise HTTPException(400, str(e))
@@ -1024,12 +1047,14 @@ async def sheet_spell_assign(request: Request, character_id: str,
 
 
 @router.post("/character/{character_id}/spells/cast")
-async def sheet_spell_cast(request: Request, character_id: str,
+@router.post(_RET + "/spells/cast")
+async def sheet_spell_cast(request: Request, character_id: str, retainer_id: str | None = None,
                            class_id: str = Form(...), slot_index: int = Form(...)):
     spec = _load_spec_or_404(request, character_id)
-    idx = _find_class_entry(spec, class_id)
+    who = _caster(spec, retainer_id)
+    idx = _find_class_entry(who, class_id)
     try:
-        spec.classes[idx] = spell_engine.cast_slot(spec.classes[idx], slot_index)
+        who.classes[idx] = spell_engine.cast_slot(who.classes[idx], slot_index)
     except ValueError as e:
         raise HTTPException(400, str(e))
     save_character(character_id, spec, request.state.characters_dir)
@@ -1037,12 +1062,14 @@ async def sheet_spell_cast(request: Request, character_id: str,
 
 
 @router.post("/character/{character_id}/spells/restore")
-async def sheet_spell_restore(request: Request, character_id: str,
+@router.post(_RET + "/spells/restore")
+async def sheet_spell_restore(request: Request, character_id: str, retainer_id: str | None = None,
                               class_id: str = Form(...), slot_index: int = Form(...)):
     spec = _load_spec_or_404(request, character_id)
-    idx = _find_class_entry(spec, class_id)
+    who = _caster(spec, retainer_id)
+    idx = _find_class_entry(who, class_id)
     try:
-        spec.classes[idx] = spell_engine.restore_slot(spec.classes[idx], slot_index)
+        who.classes[idx] = spell_engine.restore_slot(who.classes[idx], slot_index)
     except ValueError as e:
         raise HTTPException(400, str(e))
     save_character(character_id, spec, request.state.characters_dir)
@@ -1050,12 +1077,14 @@ async def sheet_spell_restore(request: Request, character_id: str,
 
 
 @router.post("/character/{character_id}/spells/clear")
-async def sheet_spell_clear(request: Request, character_id: str,
+@router.post(_RET + "/spells/clear")
+async def sheet_spell_clear(request: Request, character_id: str, retainer_id: str | None = None,
                             class_id: str = Form(...), slot_index: int = Form(...)):
     spec = _load_spec_or_404(request, character_id)
-    idx = _find_class_entry(spec, class_id)
+    who = _caster(spec, retainer_id)
+    idx = _find_class_entry(who, class_id)
     try:
-        spec.classes[idx] = spell_engine.clear_slot(spec.classes[idx], slot_index)
+        who.classes[idx] = spell_engine.clear_slot(who.classes[idx], slot_index)
     except ValueError as e:
         raise HTTPException(400, str(e))
     save_character(character_id, spec, request.state.characters_dir)
@@ -1065,14 +1094,16 @@ async def sheet_spell_clear(request: Request, character_id: str,
 # ── Mental powers on the live sheet ────────────────────────────────────────
 
 @router.post("/character/{character_id}/powers/learn")
-async def sheet_power_learn(request: Request, character_id: str,
+@router.post(_RET + "/powers/learn")
+async def sheet_power_learn(request: Request, character_id: str, retainer_id: str | None = None,
                             class_id: str = Form(...), power_id: str = Form(...)):
     spec = _load_spec_or_404(request, character_id)
+    who = _caster(spec, retainer_id)
     data = request.app.state.game_data
-    idx = _find_class_entry(spec, class_id)
+    idx = _find_class_entry(who, class_id)
     try:
-        spec.classes[idx] = spell_engine.learn(
-            spec.classes[idx], data.classes[class_id], data, spec.ruleset, power_id)
+        who.classes[idx] = spell_engine.learn(
+            who.classes[idx], data.classes[class_id], data, who.ruleset, power_id)
     except ValueError as e:
         raise HTTPException(400, str(e))
     save_character(character_id, spec, request.state.characters_dir)
@@ -1080,23 +1111,26 @@ async def sheet_power_learn(request: Request, character_id: str,
 
 
 @router.post("/character/{character_id}/powers/forget")
-async def sheet_power_forget(request: Request, character_id: str,
+@router.post(_RET + "/powers/forget")
+async def sheet_power_forget(request: Request, character_id: str, retainer_id: str | None = None,
                              class_id: str = Form(...), power_id: str = Form(...)):
     spec = _load_spec_or_404(request, character_id)
-    idx = _find_class_entry(spec, class_id)
+    who = _caster(spec, retainer_id)
+    idx = _find_class_entry(who, class_id)
     try:
-        spec.classes[idx] = spell_engine.forget(spec.classes[idx], power_id)
+        who.classes[idx] = spell_engine.forget(who.classes[idx], power_id)
     except ValueError as e:
         raise HTTPException(400, str(e))
     save_character(character_id, spec, request.state.characters_dir)
     return RedirectResponse(f"/character/{character_id}", status_code=303)
 
 
-def _power_pool_op(request: Request, character_id: str, class_id: str, op):
+def _power_pool_op(request: Request, character_id: str, retainer_id, class_id: str, op):
     spec = _load_spec_or_404(request, character_id)
-    idx = _find_class_entry(spec, class_id)
+    who = _caster(spec, retainer_id)
+    idx = _find_class_entry(who, class_id)
     try:
-        spec.classes[idx] = op(spec.classes[idx])
+        who.classes[idx] = op(who.classes[idx])
     except ValueError as e:
         raise HTTPException(400, str(e))
     save_character(character_id, spec, request.state.characters_dir)
@@ -1104,31 +1138,36 @@ def _power_pool_op(request: Request, character_id: str, class_id: str, op):
 
 
 @router.post("/character/{character_id}/powers/spend")
-async def sheet_power_spend(request: Request, character_id: str,
+@router.post(_RET + "/powers/spend")
+async def sheet_power_spend(request: Request, character_id: str, retainer_id: str | None = None,
                             class_id: str = Form(...)):
-    return _power_pool_op(request, character_id, class_id, spell_engine.spend_power)
+    return _power_pool_op(request, character_id, retainer_id, class_id, spell_engine.spend_power)
 
 
 @router.post("/character/{character_id}/powers/restore")
-async def sheet_power_restore(request: Request, character_id: str,
+@router.post(_RET + "/powers/restore")
+async def sheet_power_restore(request: Request, character_id: str, retainer_id: str | None = None,
                               class_id: str = Form(...)):
-    return _power_pool_op(request, character_id, class_id, spell_engine.restore_power)
+    return _power_pool_op(request, character_id, retainer_id, class_id, spell_engine.restore_power)
 
 
 @router.post("/character/{character_id}/powers/reset")
-async def sheet_power_reset(request: Request, character_id: str,
+@router.post(_RET + "/powers/reset")
+async def sheet_power_reset(request: Request, character_id: str, retainer_id: str | None = None,
                             class_id: str = Form(...)):
-    return _power_pool_op(request, character_id, class_id, spell_engine.reset_powers)
+    return _power_pool_op(request, character_id, retainer_id, class_id, spell_engine.reset_powers)
 
 
 # ── Innate daily-use abilities ─────────────────────────────────────────────
 
 @router.post("/character/{character_id}/innate/spend")
-async def sheet_innate_spend(request: Request, character_id: str,
+@router.post(_RET + "/innate/spend")
+async def sheet_innate_spend(request: Request, character_id: str, retainer_id: str | None = None,
                              ability_id: str = Form(...)):
     spec = _load_spec_or_404(request, character_id)
+    who = _caster(spec, retainer_id)
     try:
-        spec = spend_innate(spec, ability_id, request.app.state.game_data)
+        who.innate_uses = spend_innate(who, ability_id, request.app.state.game_data).innate_uses
     except InnateError as e:
         raise HTTPException(400, str(e))
     save_character(character_id, spec, request.state.characters_dir)
@@ -1136,18 +1175,22 @@ async def sheet_innate_spend(request: Request, character_id: str,
 
 
 @router.post("/character/{character_id}/innate/restore")
-async def sheet_innate_restore(request: Request, character_id: str,
+@router.post(_RET + "/innate/restore")
+async def sheet_innate_restore(request: Request, character_id: str, retainer_id: str | None = None,
                                ability_id: str = Form(...)):
     spec = _load_spec_or_404(request, character_id)
-    spec = restore_innate(spec, ability_id)
+    who = _caster(spec, retainer_id)
+    who.innate_uses = restore_innate(who, ability_id).innate_uses
     save_character(character_id, spec, request.state.characters_dir)
     return RedirectResponse(f"/character/{character_id}", status_code=303)
 
 
 @router.post("/character/{character_id}/innate/reset")
-async def sheet_innate_reset(request: Request, character_id: str):
+@router.post(_RET + "/innate/reset")
+async def sheet_innate_reset(request: Request, character_id: str, retainer_id: str | None = None):
     spec = _load_spec_or_404(request, character_id)
-    spec = reset_innate(spec)
+    who = _caster(spec, retainer_id)
+    who.innate_uses = reset_innate(who).innate_uses
     save_character(character_id, spec, request.state.characters_dir)
     return RedirectResponse(f"/character/{character_id}", status_code=303)
 
@@ -1180,12 +1223,14 @@ async def sheet_spell_source_add(request: Request, character_id: str):
 
 
 @router.post("/character/{character_id}/spell-sources/remove")
-async def sheet_spell_source_remove(request: Request, character_id: str,
+@router.post(_RET + "/spell-sources/remove")
+async def sheet_spell_source_remove(request: Request, character_id: str, retainer_id: str | None = None,
                                     instance_id: str = Form(...)):
     spec = _load_spec_or_404(request, character_id)
+    who = _caster(spec, retainer_id)
     try:
-        spec.spell_sources = spell_source_engine.remove_spell_source(
-            spec.spell_sources, instance_id)
+        who.spell_sources = spell_source_engine.remove_spell_source(
+            who.spell_sources, instance_id)
     except SpellSourceError as e:
         raise HTTPException(400, str(e))
     save_character(character_id, spec, request.state.characters_dir)
@@ -1193,19 +1238,21 @@ async def sheet_spell_source_remove(request: Request, character_id: str,
 
 
 @router.post("/character/{character_id}/spell-sources/cast")
-async def sheet_spell_source_cast(request: Request, character_id: str,
+@router.post(_RET + "/spell-sources/cast")
+async def sheet_spell_source_cast(request: Request, character_id: str, retainer_id: str | None = None,
                                   instance_id: str = Form(...),
                                   spell_id: str = Form(...)):
     spec = _load_spec_or_404(request, character_id)
+    who = _caster(spec, retainer_id)
     data = request.app.state.game_data
-    source = next((s for s in spec.spell_sources if s.instance_id == instance_id), None)
+    source = next((s for s in who.spell_sources if s.instance_id == instance_id), None)
     if source is None:
         raise HTTPException(400, f"No spell document with id {instance_id!r}")
-    if not spell_source_engine.can_cast_scroll(source, spec, data):
+    if not spell_source_engine.can_cast_scroll(source, who, data):
         raise HTTPException(400, "This character cannot cast from that scroll")
     try:
-        spec.spell_sources = spell_source_engine.cast_from_scroll(
-            spec.spell_sources, instance_id, spell_id)
+        who.spell_sources = spell_source_engine.cast_from_scroll(
+            who.spell_sources, instance_id, spell_id)
     except SpellSourceError as e:
         raise HTTPException(400, str(e))
     save_character(character_id, spec, request.state.characters_dir)
@@ -1213,38 +1260,42 @@ async def sheet_spell_source_cast(request: Request, character_id: str,
 
 
 @router.post("/character/{character_id}/spell-sources/copy")
-async def sheet_spell_source_copy(request: Request, character_id: str,
+@router.post(_RET + "/spell-sources/copy")
+async def sheet_spell_source_copy(request: Request, character_id: str, retainer_id: str | None = None,
                                   instance_id: str = Form(...),
                                   class_id: str = Form(...),
                                   spell_id: str = Form(...)):
     spec = _load_spec_or_404(request, character_id)
+    who = _caster(spec, retainer_id)
     data = request.app.state.game_data
-    idx = _find_class_entry(spec, class_id)
-    eff_int = effective_abilities(spec, data)[Ability.INT]
+    idx = _find_class_entry(who, class_id)
+    eff_int = effective_abilities(who, data)[Ability.INT]
     try:
         entry, sources, _success = spell_source_engine.copy_spell(
-            spec.classes[idx], data.classes[class_id], data, spec.ruleset,
-            eff_int, spec.spell_sources, instance_id, spell_id,
+            who.classes[idx], data.classes[class_id], data, who.ruleset,
+            eff_int, who.spell_sources, instance_id, spell_id,
         )
     except SpellSourceError as e:
         raise HTTPException(400, str(e))
-    spec.classes[idx] = entry
-    spec.spell_sources = sources
+    who.classes[idx] = entry
+    who.spell_sources = sources
     save_character(character_id, spec, request.state.characters_dir)
     return RedirectResponse(f"/character/{character_id}", status_code=303)
 
 
 @router.post("/character/{character_id}/spell-sources/read")
-async def sheet_spell_source_read(request: Request, character_id: str,
+@router.post(_RET + "/spell-sources/read")
+async def sheet_spell_source_read(request: Request, character_id: str, retainer_id: str | None = None,
                                   instance_id: str = Form(...)):
     spec = _load_spec_or_404(request, character_id)
+    who = _caster(spec, retainer_id)
     data = request.app.state.game_data
     try:
-        classes, sources = spell_source_engine.decipher_source(spec, data, instance_id)
+        classes, sources = spell_source_engine.decipher_source(who, data, instance_id)
     except SpellSourceError as e:
         raise HTTPException(400, str(e))
-    spec.classes = classes
-    spec.spell_sources = sources
+    who.classes = classes
+    who.spell_sources = sources
     save_character(character_id, spec, request.state.characters_dir)
     return RedirectResponse(f"/character/{character_id}", status_code=303)
 
@@ -1264,14 +1315,26 @@ def _apply_rest_mode(entry, mode: str):
     raise HTTPException(400, f"Unknown rest mode {mode!r}")
 
 
+def _rest_spells(spec, data, mode: str):
+    """A new day's spells, powers and innate uses for the PC and every living
+    retainer (the company rests together). Healing stays the PC's own: a
+    retainer's hit points are kept by hand on their sheet."""
+    spec.classes = [_apply_rest_mode(e, mode) for e in spec.classes]
+    spec = reset_innate(spec)
+    for r in spec.retainers:
+        if not hp.is_dead(r.spec, data):
+            r.spec.classes = [_apply_rest_mode(e, mode) for e in r.spec.classes]
+            r.spec.innate_uses = {}
+    return spec
+
+
 @router.post("/character/{character_id}/rest/night")
 async def rest_night(request: Request, character_id: str, mode: str = Form("restore")):
     spec = _load_spec_or_404(request, character_id)
     data = request.app.state.game_data
     if hp.is_dead(spec, data):
         raise HTTPException(400, "A dead character cannot rest")
-    spec.classes = [_apply_rest_mode(e, mode) for e in spec.classes]
-    spec = reset_innate(spec)
+    spec = _rest_spells(spec, data, mode)
     save_character(character_id, spec, request.state.characters_dir)
     return RedirectResponse(f"/character/{character_id}", status_code=303)
 
@@ -1297,8 +1360,7 @@ async def rest_full_day(request: Request, character_id: str,
         raise HTTPException(400, "A dead character cannot rest")
     if spec.pending_rest_heal is None:
         raise HTTPException(400, "Roll the healing die first")
-    spec.classes = [_apply_rest_mode(e, mode) for e in spec.classes]
-    spec = reset_innate(spec)
+    spec = _rest_spells(spec, data, mode)
     try:
         spec.damage_taken = hp.apply_healing(spec, data, spec.pending_rest_heal)
     except ValueError as e:

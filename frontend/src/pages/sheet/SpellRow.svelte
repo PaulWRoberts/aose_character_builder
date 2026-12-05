@@ -6,7 +6,8 @@
   // opens the spell's modal (cast / restore / detail). The circle sits outside
   // the modal trigger: the overlay listener would otherwise swallow its submit.
   import { range } from '../../lib/format.js';
-  let { row, showLabels = false, base = '', free = 0 } = $props();
+  // idp: overlay-id prefix, so a retainer's grimoire opens its own drawer/modals
+  let { row, showLabels = false, base = '', free = 0, idp = '' } = $props();
   const uses = $derived(row.ready + row.spent);
   const tag = $derived(row.source_kind !== 'class' ? null
     : row.ready > 0 ? 'READY' : row.spent > 0 ? 'SPENT' : row.known ? 'KNOWN' : null);
@@ -22,11 +23,11 @@
       <button type="submit" class="mem" title="Memorise {row.display_name}" aria-label="Memorise {row.display_name}"></button>
     </form>
   {:else}
-    <button type="button" class="mem" data-drawer="drawer-spells" title="No free slot at this circle — manage spells" aria-label="Memorise {row.display_name} (no free slot: opens the spell drawer)"></button>
+    <button type="button" class="mem" data-drawer="{idp}drawer-spells" title="No free slot at this circle — manage spells" aria-label="Memorise {row.display_name} (no free slot: opens the spell drawer)"></button>
   {/if}
 {/if}
 <div class={['spell', row.ready === 0 && row.spent > 0 && 'allspent', !row.castable && 'locked']}
-     data-modal={row.modal_id}>
+     data-modal={idp + row.modal_id}>
   {#if uses > 0}
     <span class="pips lead" title={row.block_reason || `${row.ready} ready · ${row.spent} spent`}>
       {#each range(row.ready) as i (i)}<i class={row.castable ? 'mem on' : 'mem on locked-pip'}></i>{/each}

@@ -12,10 +12,11 @@ from typing import Optional
 
 from aose.data.loader import GameData
 from aose.engine import ability_mods, leveling, quick_equipment
+from aose.engine import spells as spell_engine
 from aose.engine.ability_mods import apply_racial_modifiers
-from aose.engine.dice import roll_hp
-from aose.engine.sources import class_available
-from aose.models import Ability, CharacterSpec, ClassEntry, Retainer
+from aose.engine.dice import roll_hp, unrecorded
+from aose.engine.sources import class_available, content_enabled
+from aose.models import Ability, CharacterSpec, ClassEntry, Retainer, RuleSet
 
 
 def _features_with(spec: CharacterSpec, data: GameData, key: str):
@@ -46,11 +47,61 @@ def _features_with(spec: CharacterSpec, data: GameData, key: str):
 _ABILITIES = ["STR", "INT", "WIS", "DEX", "CON", "CHA"]
 
 
+def roll_starting_spells(entry: ClassEntry, data: GameData, ruleset: RuleSet,
+                         int_score: int, rng: random.Random) -> ClassEntry:
+    """A generated caster's known spells, drawn at random — the retainer's
+    stand-in for the wizard's spell step (same candidates: the class's enabled
+    lists, accessible levels, the Read Magic Cantrip swap).
+
+    arcane: enough spells to fill each level's slots (the standard book), topped
+    up to the INT beginning count under the advanced rule, plus the beginning
+    cantrips under the Cantrips rule. mental: the powers known at the level.
+    divine (whole list known) and non-casters are returned unchanged."""
+    cls = data.classes[entry.class_id]
+    ctype = spell_engine.caster_type_of(cls, data)
+    if ctype not in ("arcane", "mental"):
+        return entry
+    enabled = {lid for lid in cls.spell_lists if lid in data.spell_lists
+               and content_enabled(data.spell_lists[lid].source, "classes", ruleset)}
+    pool = [s for s in spell_engine.learnable_spells(entry, cls, data, ruleset)
+            if set(s.spell_lists) & enabled]
+
+    def pick(cands, n):
+        return [s.id for s in rng.sample(cands, min(n, len(cands)))]
+
+    if ctype == "mental":
+        book = pick(pool, spell_engine.powers_known_cap(entry, cls))
+    else:
+        book = []
+        slots = spell_engine.memorizable_slots(entry, cls, data, ruleset)
+        for level in sorted(lv for lv in slots if lv > 0):
+            book += pick([s for s in pool if s.level == level], slots[level])
+        if ruleset.advanced_spell_books:
+            short = spell_engine.beginning_spell_count(entry, cls, int_score, ruleset) - len(book)
+            if short > 0:
+                book += pick([s for s in pool if s.level > 0 and s.id not in book], short)
+        book += pick([s for s in pool if s.level == 0],
+                     spell_engine.beginning_cantrip_count(entry, cls, data, ruleset))
+    return entry.model_copy(update={"spellbook": book})
+
+
 def generate_retainer(*, name: str, class_ids: list[str], level: int,
                       race_id: str, alignment: str,
                       hiring_spec: CharacterSpec, data: GameData,
                       rng: Optional[random.Random] = None) -> Retainer:
-    rng = rng or random.Random()
+    # Hit dice, kit and spells roll out of sight: the hire shows no readout of
+    # them, so the dice tray stays empty.
+    with unrecorded():
+        return _generate_retainer(
+            name=name, class_ids=class_ids, level=level, race_id=race_id,
+            alignment=alignment, hiring_spec=hiring_spec, data=data,
+            rng=rng or random.Random())
+
+
+def _generate_retainer(*, name: str, class_ids: list[str], level: int,
+                       race_id: str, alignment: str,
+                       hiring_spec: CharacterSpec, data: GameData,
+                       rng: random.Random) -> Retainer:
     primary = data.classes[class_ids[0]]
 
     # 1. baseline 10s
@@ -84,9 +135,11 @@ def generate_retainer(*, name: str, class_ids: list[str], level: int,
         xp = cls.progression[level].xp_required if level in cls.progression else 0
         entries.append(ClassEntry(class_id=cid, level=level, hp_rolls=rolls, xp=xp))
 
+    ruleset = hiring_spec.ruleset.model_copy(deep=True)
+    entries = [roll_starting_spells(e, data, ruleset, abilities["INT"], rng) for e in entries]
     spec = CharacterSpec(
         name=name, abilities=abilities, race_id=race_id, classes=entries,
-        alignment=alignment, ruleset=hiring_spec.ruleset.model_copy(deep=True))
+        alignment=alignment, ruleset=ruleset)
 
     # 5. quick-equipment kit
     kit = quick_equipment.roll_kit(class_ids[0], data, rng=rng)
@@ -171,9 +224,12 @@ def promote_normal_human(retainer: Retainer, new_class_id: str, data: GameData,
         raise ValueError("Only a normal human can be promoted")
     cls = data.classes[new_class_id]
     kept_xp = entry.xp
-    retainer.spec.classes[0] = ClassEntry(
-        class_id=new_class_id, level=1,
-        hp_rolls=[roll_hp(cls.hit_die, rng)], xp=kept_xp)
+    spec = retainer.spec
+    with unrecorded():          # like a hire: no readout of the new hit die
+        hp_roll = roll_hp(cls.hit_die, rng)
     for ab, req in cls.ability_requirements.items():
-        if retainer.spec.abilities.get(ab, 0) < req:
-            retainer.spec.abilities[ab] = req
+        if spec.abilities.get(ab, 0) < req:
+            spec.abilities[ab] = req
+    spec.classes[0] = roll_starting_spells(
+        ClassEntry(class_id=new_class_id, level=1, hp_rolls=[hp_roll], xp=kept_xp),
+        data, spec.ruleset, spec.abilities.get(Ability.INT, 10), rng)

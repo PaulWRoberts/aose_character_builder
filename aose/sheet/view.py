@@ -288,6 +288,9 @@ class SpellClassView(BaseModel):
     known: list[SpellEntryView]
     slot_groups: list[SpellLevelGroup]
     learnable: list[SpellEntryView]
+    # Advanced spell books: beginning spells (+ cantrips) the book may still take
+    # freely — a hired retainer's empty book. 0 under the standard rules.
+    starting_left: int = 0
 
 
 class SpellSourceEntryView(BaseModel):
@@ -903,6 +906,7 @@ def spells_view(spec: CharacterSpec, data: GameData) -> list[SpellClassView]:
     whole accessible list.  Memorized spells are grouped into per-level slot
     rows (filled slots + free count)."""
     out: list[SpellClassView] = []
+    int_score = int(effective_abilities(spec, data)[Ability.INT])
     for entry in spec.classes:
         cls = data.classes[entry.class_id]
         ctype = spell_engine.caster_type_of(cls, data)
@@ -934,6 +938,14 @@ def spells_view(spec: CharacterSpec, data: GameData) -> list[SpellClassView]:
                 free=caps[level] - len(filled), slots=filled,
             ))
         is_arcane = ctype == "arcane"
+        learnable = spell_engine.learnable_spells(entry, cls, data, spec.ruleset)
+        starting_left = 0
+        if spec.ruleset.advanced_spell_books:
+            left = {cantrip: spell_engine.starting_spells_left(
+                        entry, cls, data, spec.ruleset, int_score, cantrip=cantrip)
+                    for cantrip in (False, True)}
+            starting_left = left[False] + left[True]
+            learnable = [s for s in learnable if left[s.level == 0] > 0]
         out.append(SpellClassView(
             class_id=entry.class_id,
             class_name=cls.name,
@@ -946,10 +958,8 @@ def spells_view(spec: CharacterSpec, data: GameData) -> list[SpellClassView]:
             ),
             known=[_spell_entry(s) for s in known],
             slot_groups=groups,
-            learnable=(
-                [] if spec.ruleset.advanced_spell_books
-                else [_spell_entry(s) for s in spell_engine.learnable_spells(entry, cls, data, spec.ruleset)]
-            ),
+            learnable=[_spell_entry(s) for s in learnable],
+            starting_left=starting_left,
         ))
     return out
 

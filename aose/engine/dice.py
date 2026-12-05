@@ -27,6 +27,18 @@ def tray() -> Generator[list[dict], None, None]:
         _TRAY.reset(token)
 
 
+@contextmanager
+def unrecorded() -> Generator[None, None, None]:
+    """Roll inside the block without putting dice in the open tray: background
+    generation (a hired retainer's hit dice, kit and spells) the player gets no
+    readout for, so 3D dice landing would only puzzle them."""
+    token = _TRAY.set(None)
+    try:
+        yield
+    finally:
+        _TRAY.reset(token)
+
+
 def record(sides: int, value: int) -> None:
     """Put one rolled die in the open tray (no-op without one)."""
     rolled = _TRAY.get()

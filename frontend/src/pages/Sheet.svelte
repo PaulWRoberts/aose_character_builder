@@ -105,7 +105,7 @@
       {#if leaf.id === 'sheet-1'}<RecordSheet {data} />
       {:else if leaf.id === 'sheet-2'}<ParticularsSheet {data} />
       {:else if leaf.id === 'sheet-3'}<PossessionsSheet {data} />
-      {:else}<GrimoireSheet {data} />{/if}
+      {:else}<GrimoireSheet {sheet} {base} group={sheet.inventory_groups.find((g) => g.kind === 'carried')} />{/if}
     {/snippet}
   </Sheaf>
 {/if}
@@ -174,8 +174,8 @@
   </Overlay>
 {/if}
 
-<SpellsDrawer {sheet} characterId={cid} />
-{#if sheet.mental_powers.length}<PowersDrawer {sheet} characterId={cid} />{/if}
+<SpellsDrawer {sheet} {base} />
+{#if sheet.mental_powers.length}<PowersDrawer {sheet} {base} />{/if}
 <SheetModals {data} />
 <InventoryModals {data} />
 {#if sheet.companions}<CompanionSheets {sheet} characterId={cid} />{/if}
