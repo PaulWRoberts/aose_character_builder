@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<!-- MOCKUP 2026-12-05 · Library option B, "the stack": an eye-level scene. The books lie on their sides
+     in a stack on a tabletop, spines toward you, lit by a candle; the Carcass Crawler issues are tied in
+     a twine bundle near the top. It opens from the rules sheet as its own place.
+     Static; loads the real sheaf stylesheets from the checkout. Not wired to the app. -->
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mockup B · The stack — Rules of the Table</title>
+<link rel="stylesheet" href="../../../aose/web/static/sheaf/components.css">
+<link rel="stylesheet" href="../../../aose/web/static/sheaf/tokens.css">
+<link rel="stylesheet" href="../../../aose/web/static/sheaf/chrome.css">
+<link rel="stylesheet" href="../../../aose/web/static/sheaf/parts.css">
+<link rel="stylesheet" href="../../../aose/web/static/sheaf/pages.css">
+<style>
+/* ── mockup plumbing: re-point the sheaf's absolute /static/ assets so this opens from the checkout ── */
+@font-face{font-family:'Uncial Antiqua';font-weight:400;src:url('../../../aose/web/static/fonts/uncial-antiqua-400.woff2') format('woff2')}
+@font-face{font-family:'IM Fell English';font-style:normal;font-weight:400;src:url('../../../aose/web/static/fonts/im-fell-english-400.woff2') format('woff2')}
+@font-face{font-family:'IM Fell English';font-style:italic;font-weight:400;src:url('../../../aose/web/static/fonts/im-fell-english-400italic.woff2') format('woff2')}
+@font-face{font-family:'IM Fell English SC';font-weight:400;src:url('../../../aose/web/static/fonts/im-fell-english-sc-400.woff2') format('woff2')}
+@font-face{font-family:'Alegreya';font-weight:400 900;src:url('../../../aose/web/static/fonts/alegreya-variable.woff2') format('woff2')}
+@font-face{font-family:'Alegreya Sans SC';font-weight:500;src:url('../../../aose/web/static/fonts/alegreya-sans-sc-500.woff2') format('woff2')}
+@font-face{font-family:'Alegreya Sans SC';font-weight:700;src:url('../../../aose/web/static/fonts/alegreya-sans-sc-700.woff2') format('woff2')}
+@font-face{font-family:'Alegreya Sans SC';font-weight:800;src:url('../../../aose/web/static/fonts/alegreya-sans-sc-800.woff2') format('woff2')}
+@font-face{font-family:'IM Fell English';font-style:normal;font-weight:400;src:url('../../../aose/web/static/fonts/alegreya-variable.woff2') format('woff2');unicode-range:U+0030-0039,U+2032,U+2212}
+@font-face{font-family:'IM Fell English';font-style:italic;font-weight:400;src:url('../../../aose/web/static/fonts/alegreya-variable.woff2') format('woff2');unicode-range:U+0030-0039,U+2032,U+2212}
+@font-face{font-family:'IM Fell English SC';font-weight:400;src:url('../../../aose/web/static/fonts/alegreya-variable.woff2') format('woff2');unicode-range:U+0030-0039,U+2032,U+2212}
+body{background:
+    radial-gradient(ellipse 1100px 800px at 50% 30%,rgba(255,170,70,.18),transparent 65%),
+    radial-gradient(ellipse at 50% 50%,transparent 45%,rgba(0,0,0,.6) 100%),
+    linear-gradient(rgba(28,14,6,.45),rgba(28,14,6,.6)),
+    url('../../../aose/web/static/img/desk-wood.jpg') 0 0/820px repeat,#2b170b;background-attachment:fixed}
+.ribbon{border-image:url('../../../aose/web/static/img/banderole.svg') 0 64 fill / 0 46px stretch}
+
+/* ── proposed tokens (would join tokens.css; bindings are gradients, like gems and seals) ── */
+:root{
+  --gilt:#e3c47e;                 /* tooled gold on leather */
+  --leather-core:#5e1a10;         /* oxblood: core rulebooks */
+  --leather-supp:#251912;         /* black calf: supplements */
+  --cloth:#7a5c35;                /* buckram: a bound volume of zine issues */
+}
+
+
+/* bookmarks: silk ribbons out of the book's head. Each is a real content checkbox. */
+.marks{position:relative;z-index:1;display:flex;flex-direction:column;gap:3px;margin-left:-16px;padding:2px 0}
+.mark{position:relative;display:flex;align-items:center;gap:9px;height:23px;padding:0 24px 0 26px;width:max-content;cursor:pointer;
+  clip-path:polygon(0 0,100% 0,calc(100% - 10px) 50%,100% 100%,0 100%);transform-origin:0 50%;
+  background:linear-gradient(180deg,#c8301f,var(--rubric) 45%,var(--rubric-dk));color:var(--paper-hi);
+  font-family:var(--sc);font-size:15px;line-height:1;transition:translate .15s,background .15s,color .15s}
+.mark:nth-child(1){rotate:-1.6deg} .mark:nth-child(2){rotate:.4deg} .mark:nth-child(3){rotate:1.8deg}
+
+.mark .n{font-family:var(--num);font-size:12.5px;font-weight:700;opacity:.78}
+.mark:hover{translate:4px 0}
+.mark:has(input:focus-visible){outline:2px solid #f6c56a;outline-offset:-2px}
+.mark:has(input:not(:checked)){background:linear-gradient(180deg,var(--paper-hi),var(--paper-lo));color:var(--mute);translate:-12px 0}
+.mark:has(input:not(:checked)) .lbl{text-decoration:line-through;text-decoration-color:rgba(94,68,40,.6)}
+.mark:has(input:disabled){cursor:default}
+.mark:has(input:disabled):hover{translate:0 0}
+
+:is(.leafpage,.desk-library,.scene) .mark input[type=checkbox],
+:is(.leafpage,.desk-library,.scene) .mark input[type=checkbox]:disabled{position:absolute;opacity:0;width:1px;height:1px;margin:0}
+
+/* ink checkboxes off the parchment too (the sheaf only styles them under .leafpage) */
+:is(.desk-library,.scene) input[type=checkbox]{appearance:none;-webkit-appearance:none;width:18px;height:18px;flex:none;margin:0;
+  border:1.5px solid var(--ink);background:rgba(255,250,230,.45);display:inline-grid;place-content:center;cursor:pointer}
+:is(.desk-library,.scene) input[type=checkbox]::before{content:"✓";font-family:var(--num);font-weight:800;font-size:16px;line-height:1;color:var(--rubric);transform:scale(0) rotate(-8deg);transition:transform .12s}
+:is(.desk-library,.scene) input[type=checkbox]:checked::before{transform:scale(1) rotate(-8deg)}
+:is(.desk-library,.scene,.leafpage) input[type=checkbox]:indeterminate::before{content:"–";transform:scale(1)}
+:is(.desk-library,.scene) input[type=checkbox]:disabled{opacity:.55;cursor:default}
+
+/* the save slip: a paper slip laid on the desk, only while something differs from what's saved */
+.save-slip{position:fixed;right:max(24px,calc(50vw - 600px));bottom:18px;z-index:20;display:flex;align-items:center;gap:20px;
+  padding:10px 18px 10px 20px;background:linear-gradient(var(--paper-hi),var(--paper));border:1.5px solid var(--ink);color:var(--ink);
+  box-shadow:0 8px 14px rgba(0,0,0,.5);rotate:-.6deg}
+.save-slip[hidden]{display:none}
+.save-slip .what{font-style:italic;white-space:nowrap}
+.save-slip .what .num{font-style:normal;font-weight:800;color:var(--rubric-dk)}
+@media (max-width:900px){
+  .save-slip{left:10px;right:10px;flex-wrap:wrap;gap:6px 18px;justify-content:flex-end}
+  .save-slip .what{flex-basis:100%}
+}
+/* gem actions lettered on the dark desk */
+:is(.desk-library,.scene) .mini{color:#ead2a0;text-shadow:0 1px 3px #000}
+:is(.desk-library,.scene) .mini:hover{color:#fff1cf}
+
+/* ── the room: a dark wall, a candle, a table seen at eye level ── */
+.scene{position:relative;overflow:hidden;padding-bottom:70px;
+  background:
+    radial-gradient(ellipse 520px 420px at 78% 62%,rgba(255,170,70,.20),transparent 70%),
+    radial-gradient(ellipse 1200px 700px at 40% 40%,rgba(120,70,30,.35),transparent 75%),
+    linear-gradient(180deg,#140a05,#21120a 55%,#0d0603)}
+.scene-in{position:relative;max-width:1180px;margin:0 auto;padding:14px 26px 0}
+.scene .desk-head{margin:6px 0 2px;padding:0}
+.scene .desk-head .tools{margin-left:auto;display:flex;gap:18px;flex-wrap:wrap}
+.scene .desk-note{padding:0;margin:0 0 4px;max-width:70ch}
+.rules-summary{font-family:var(--sc);font-size:15px;color:#ead2a0;text-shadow:0 1px 3px #000;margin:0 0 6px}
+.rules-summary b{font-weight:400;color:#ffb38a}
+.room{position:relative;display:grid;grid-template-columns:minmax(0,1fr) 170px;align-items:end;margin-top:26px}
+
+/* the stack: heaviest at the bottom, Classic Fantasy the literal foundation */
+.stack{list-style:none;margin:0 0 -96px;padding:0 0 0 26px;display:flex;flex-direction:column;gap:2px;position:relative;z-index:3}
+.book{position:relative;display:grid;grid-template-columns:minmax(0,var(--w,600px)) auto;align-items:center;translate:var(--x,0) 0;transition:translate .2s,opacity .2s}
+.spine{position:relative;z-index:2;display:flex;align-items:center;gap:13px;min-height:var(--h,58px);padding:7px 24px 7px 20px;
+  border-radius:5px 10px 10px 5px / 16px 20px 20px 16px;color:var(--gilt);cursor:pointer;
+  background:
+    linear-gradient(90deg,transparent 8px,rgba(0,0,0,.42) 8px 10px,rgba(255,220,160,.22) 10px 12px,transparent 12px),
+    linear-gradient(270deg,transparent 8px,rgba(0,0,0,.42) 8px 10px,rgba(255,220,160,.22) 10px 12px,transparent 12px),
+    linear-gradient(180deg,rgba(255,225,175,.30),transparent 26%,transparent 60%,rgba(0,0,0,.5)),
+    var(--binding,var(--leather-core));
+  box-shadow:0 4px 5px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,230,180,.2)}
+.spine::before{content:"";position:absolute;inset:6px 16px;border-top:1px solid rgba(227,196,126,.55);border-bottom:1px solid rgba(227,196,126,.55);pointer-events:none}
+.book.supplement .spine{--binding:var(--leather-supp)}
+.spine .ttl{display:flex;flex-direction:column;line-height:1.08;min-width:0}
+.spine .line{font-family:var(--cap);font-weight:700;font-size:10.5px;letter-spacing:.14em;opacity:.78}
+.spine .name{font-family:var(--sc);font-size:22px;text-shadow:0 1px 0 rgba(0,0,0,.55)}
+.spine .ctt{font-style:italic;font-size:13.5px;opacity:.82;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.spine .kind{margin-left:auto;font-family:var(--cap);font-weight:700;font-size:10.5px;letter-spacing:.14em;opacity:.72;white-space:nowrap}
+.spine .seal{width:26px;height:26px}
+.scene .spine input[type=checkbox]{border-color:var(--gilt);background:rgba(0,0,0,.25)}
+.scene .spine input[type=checkbox]::before{color:var(--gilt)}
+.spine:has(input:focus-visible){outline:2px solid #f6c56a;outline-offset:2px}
+.book.locked .spine{cursor:default}
+.book .marks{margin-left:-16px}
+.book .aside{display:none;font-style:italic;color:#ead2a0;text-shadow:0 1px 3px #000;margin-left:16px}
+/* a closed-off book is slid half out of the stack and falls into shadow */
+.book.off{--x:120px !important}
+.book.off .spine{filter:brightness(.45) saturate(.4)}
+.book.off .marks{display:none} .book.off .aside{display:inline}
+
+/* the bundle: thin stapled issues tied with twine, a paper tag on top */
+.bundle{position:relative;margin-bottom:2px;translate:var(--x,0) 0}
+.btag{display:flex;align-items:center;gap:10px;width:max-content;margin:0 0 -2px 300px;padding:6px 16px 6px 26px;cursor:pointer;position:relative;z-index:4;
+  background:linear-gradient(var(--paper-hi),var(--paper));color:var(--ink);rotate:-2.5deg;transform-origin:100% 100%;
+  clip-path:polygon(14px 0,100% 0,100% 100%,14px 100%,0 50%);box-shadow:0 3px 5px rgba(0,0,0,.5)}
+.btag::before{content:"";position:absolute;left:10px;top:50%;width:7px;height:7px;margin-top:-3.5px;border-radius:50%;background:#2a1a0e}
+.btag .nm{font-family:var(--sc);font-size:18px}
+.btag .tally{font-style:italic;font-size:14.5px;color:var(--mute)}
+.btag .tally .num{font-style:normal;font-weight:800;color:var(--rubric-dk)}
+.btag:has(input:focus-visible){outline:2px solid #f6c56a;outline-offset:2px}
+.issues{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:1px;position:relative}
+.issues::after{content:"";position:absolute;z-index:3;left:462px;top:-10px;bottom:-3px;width:7px;pointer-events:none;border-radius:2px;
+  background:repeating-linear-gradient(165deg,#c39a5e 0 3px,#8d6a3a 3px 6px);box-shadow:1px 0 2px rgba(0,0,0,.6)}
+.book.issue{--w:520px}
+.book.issue .spine{--h:34px;padding:3px 76px 3px 30px;color:var(--ink);border-radius:2px 3px 3px 2px;
+  background:
+    linear-gradient(90deg,transparent 11px,#5d564e 11px 13px,transparent 13px) 0 0/100% 100% no-repeat,
+    linear-gradient(180deg,rgba(255,250,230,.55),transparent 35%,transparent 68%,rgba(90,60,20,.32)),
+    var(--paper-lo);
+  box-shadow:0 2px 3px rgba(0,0,0,.5)}
+.book.issue .spine::before{display:none}
+.book.issue .ttl{flex-direction:row;align-items:baseline;gap:10px}
+.book.issue .line{opacity:1;color:var(--ink);font-size:10px;white-space:nowrap;flex:none}
+.book.issue .name{font-size:16px;text-shadow:none;white-space:nowrap}
+.book.issue .ctt{opacity:1;color:var(--ink-2);font-size:13px}
+.scene .book.issue .spine input[type=checkbox]{width:16px;height:16px;border-color:var(--ink);background:rgba(255,250,230,.5)}
+.scene .book.issue .spine input[type=checkbox]::before{color:var(--rubric);font-size:14px}
+.book.issue .mark{height:21px;font-size:14px}
+.issues .book.issue{--x:0px}
+.issues .book.issue:nth-child(2){--x:7px} .issues .book.issue:nth-child(4){--x:-4px}
+.issues .book.issue.off{--x:60px !important}
+
+/* the table at eye level: a wood top in perspective and its front apron */
+.table{grid-column:1/-1;position:relative;z-index:1}
+.table .top{height:150px;margin:0 -60px -40px;transform:perspective(600px) rotateX(58deg);transform-origin:50% 100%;
+  background:
+    radial-gradient(ellipse 45% 90% at 78% 70%,rgba(255,180,90,.35),transparent 70%),
+    linear-gradient(180deg,rgba(10,5,2,.65),rgba(10,5,2,.1) 45%,rgba(255,200,130,.12)),
+    url('../../../aose/web/static/img/desk-wood.jpg') 0 0/360px repeat,#5a3419;
+  filter:brightness(1.35)}
+.table .apron{position:relative;height:74px;margin:0 -60px;border-top:2px solid rgba(255,206,140,.35);
+  background:linear-gradient(180deg,rgba(0,0,0,.25),rgba(0,0,0,.7)),url('../../../aose/web/static/img/desk-wood.jpg') 0 0/600px repeat,#2b170b;box-shadow:0 18px 30px rgba(0,0,0,.7)}
+.table .apron .plate{position:absolute;left:50%;top:18px;translate:-50% 0;padding:5px 26px;font-family:var(--sc);font-size:17px;color:#2a1a0e;
+  background:linear-gradient(180deg,#f3d98f,#c9a24f 55%,#8c6a2a);border-radius:2px;box-shadow:0 2px 4px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.5)}
+
+/* the candle */
+.candle{position:relative;z-index:2;justify-self:center;width:60px;height:250px;margin-bottom:-86px}
+.candle .body{position:absolute;bottom:22px;left:16px;width:28px;height:150px;border-radius:3px 3px 0 0;
+  background:linear-gradient(90deg,#b9a27a,#f3e6c4 35%,#fff5dc 50%,#d9c69c 80%,#9c8660)}
+.candle .body::before{content:"";position:absolute;top:-4px;left:0;right:0;height:9px;border-radius:50%;background:radial-gradient(ellipse at 50% 40%,#fff6df,#d8c398)}
+.candle .wick{position:absolute;bottom:170px;left:29px;width:2px;height:10px;background:#1a0f08}
+.candle .flame{position:absolute;bottom:176px;left:21px;width:18px;height:40px;border-radius:50% 50% 45% 45% / 70% 70% 30% 30%;
+  background:radial-gradient(ellipse 40% 55% at 50% 72%,#fffbe8 0,#ffe08a 35%,#ff9a2e 70%,rgba(255,120,30,0) 100%);
+  box-shadow:0 0 40px 18px rgba(255,170,60,.22);transform-origin:50% 90%;animation:sway 2.6s infinite alternate ease-in-out}
+@keyframes sway{0%{rotate:-2deg;scale:1 1}50%{rotate:1.5deg;scale:.96 1.04}100%{rotate:-1deg;scale:1.02 .98}}
+@media (prefers-reduced-motion:reduce){.candle .flame{animation:none}}
+.candle .dish{position:absolute;bottom:4px;left:-6px;width:72px;height:24px;border-radius:50%;
+  background:radial-gradient(ellipse at 45% 35%,#f1cf7e,#a77a2e 55%,#4f3510)}
+
+.save-slip{bottom:24px}
+.mock-notes{position:relative;z-index:1;max-width:1180px;margin:30px auto 90px;padding:0 18px}
+.mock-notes .slip{display:block;padding:16px 22px}
+.mock-notes h2{font-family:var(--unc);font-weight:400;font-size:21px;margin:0 0 6px}
+.mock-notes li{margin:2px 0}
+
+@media (max-width:900px){
+  .room{grid-template-columns:minmax(0,1fr)}
+  .candle{display:none}
+  .stack{padding:0;margin-bottom:-80px}
+  .book,.book.issue{grid-template-columns:minmax(0,1fr);--x:0px !important}
+  .book.off{--x:24px !important}
+  .marks{flex-direction:row;flex-wrap:wrap;gap:4px 2px;margin:-3px 0 0 14px}
+  .mark:nth-child(n){rotate:0deg}
+  .spine .kind{display:none} .spine .seal{margin-left:auto}
+  .spine .ctt{white-space:normal}
+  .book.issue .ttl{flex-direction:column;gap:0}
+  .book.issue .spine{--h:46px}
+  .issues::after{left:auto;right:26px}
+  .btag{margin:0 0 6px auto}
+  .bundle{--x:0px !important}
+  .issues .book.issue,.issues .book.issue.off{--x:0px !important}
+  .issues .book.issue.off{opacity:.8}
+  .table .top{margin:0 -30px -48px}
+}
+</style>
+</head>
+<body>
+<div id="app">
+<div class="glow" aria-hidden="true"></div> <header class="plaque"><a class="brass" href="/">AOSE Character Builder</a> <nav><a href="/">Characters</a> <!----> <a href="/settings" class="on">Settings</a> <!----><!----> <button type="button" class="dice-toggle sound" title="Dice: rolling with sound (click to mute)" aria-label="Dice: rolling with sound (click to mute)"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="4.5" class="body"></rect><circle cx="8.3" cy="8.3" r="1.6"></circle><circle cx="15.7" cy="8.3" r="1.6"></circle><circle cx="12" cy="12" r="1.6"></circle><circle cx="8.3" cy="15.7" r="1.6"></circle><circle cx="15.7" cy="15.7" r="1.6"></circle><!----></svg> <!----></button><!----> <details class="menu"><summary aria-label="Menu"><span class="burger" aria-hidden="true"></span></summary> <div class="menu-list parch"><a href="/">Characters</a> <!----> <a href="/settings" class="on">Settings</a> <!----><!----></div></details></nav></header>
+<form class="scene" method="post" action="/settings" onsubmit="return false">
+  <div class="scene-in">
+    <div class="desk-head">
+      <h1>The Library</h1><span class="of">Rules of the Table</span>
+      <span class="tools">
+        <a href="#" class="mini"><span class="gem"></span>Back to the rules</a>
+        <button type="button" class="mini" data-preset="all"><span class="gem"></span>Every book</button>
+        <button type="button" class="mini" data-preset="core"><span class="gem"></span>Core only</button>
+      </span>
+    </div>
+    <p class="rules-summary" id="summary"></p>
+    <p class="desk-note">The books in the stack supply classes, races and gear. Slide a book out to set it aside, or pull one bookmark to leave just that part out. Classic Fantasy is the foundation and stays put.</p>
+    <div class="room">
+      <ul class="stack" id="stack"></ul>
+      <div class="candle" aria-hidden="true"><span class="flame"></span><span class="wick"></span><span class="body"></span><span class="dish"></span></div>
+      <div class="table" aria-hidden="true"><div class="top"></div><div class="apron"><span class="plate">The Library</span></div></div>
+    </div>
+  </div>
+  <div class="save-slip" id="save-slip" hidden>
+    <span class="what"><span class="num" id="dirty-n">0</span> <span id="dirty-w">changes</span> not yet saved</span>
+    <button type="button" class="mini" id="revert" style="color:var(--ink);text-shadow:none"><span class="gem"></span>Revert</button>
+    <button type="submit" class="gbtn"><span class="gem"></span>Save Rules</button>
+  </div>
+</form>
+<div class="mock-notes"><div class="slip-wrap" style="max-width:none;rotate:-.2deg"><div class="parch slip">
+  <h2>Option B · the stack</h2>
+  <ul>
+    <li><b>A second camera, on purpose.</b> The rules sheet stays on the desk; "The Library" opens this eye-level room as its own place (a page or a full-screen overlay), the way the CD-ROM's bookstack was a place. Coming back to the rules is one click.</li>
+    <li><b>The stack reads bottom-up:</b> Classic Fantasy is the foundation, then Advanced, then supplements, with the zines tied in a twine bundle on top. A book that's off slides half out of the stack into shadow.</li>
+    <li><b>Bookmarks are the real content fields</b>; spines and the bundle tag are derived. The bundle is presentation only; issues keep their own keys.</li>
+  </ul>
+</div></div></div>
+<footer class="credits">Fonts: Uncial Antiqua, IM Fell English, Alegreya (SIL OFL) · Icons: <a href="https://game-icons.net">game-icons.net</a> by Lorc &amp; Delapouite (CC BY 3.0) · Desk: Poly Haven (CC0) · Illustration: Howard Pyle, 1903 (public domain)</footer>
+</div>
+<script>
+// Shared by both Library mockups. BOOKS is shaped like the proposed sources.yaml
+// metadata (kind / series / issue / line / title / short); counts and contents are
+// today's real data. Each bookmark is one existing content_{source}:{category} field.
+const SERIES = { carcass_crawler: { name: 'Carcass Crawler', kind: 'zine' } };
+const BOOKS = [
+  { id: 'ose_classic_fantasy', line: 'Old-School Essentials', title: 'Classic Fantasy', short: 'OSE Classic', kind: 'core', locked: true,
+    marks: [['classes', 'Classes', '8'], ['equipment', 'Equipment', '82'], ['magic_items', 'Magic Items', '100']] },
+  { id: 'ose_advanced_fantasy', line: 'Old-School Essentials', title: 'Advanced Fantasy', short: 'OSE Adv', kind: 'core',
+    marks: [['classes', 'Classes & Races', '15 / 9'], ['magic_items', 'Magic Items', '114']] },
+  { id: 'ose_demonic_grimoire', line: 'Old-School Essentials', title: 'Demonic Grimoire', short: 'Grimoire', kind: 'supplement',
+    contents: 'Chaos Knight, Cultist, Demon Hunter, Tiefling',
+    marks: [['classes', 'Classes & Races', '4 / 1'], ['equipment', 'Equipment', '3'], ['magic_items', 'Magic Items', '48']] },
+  { id: 'carcass_crawler_1', title: 'Issue 1', short: 'CC1', series: 'carcass_crawler', issue: 1, kind: 'zine',
+    contents: 'Acolyte, Gargantua, Goblin, Hephaestan, Kineticist, Mage', marks: [['classes', 'Classes & Races', '6 / 3']] },
+  { id: 'carcass_crawler_2', title: 'Issue 2', short: 'CC2', series: 'carcass_crawler', issue: 2, kind: 'zine',
+    contents: 'Wood Elf', marks: [['classes', 'Classes & Races', '1 / 1']] },
+  { id: 'carcass_crawler_3', title: 'Issue 3', short: 'CC3', series: 'carcass_crawler', issue: 3, kind: 'zine',
+    contents: 'Beast Master, Dragonborn, Mutoid, Mycelian, Tiefling',
+    marks: [['classes', 'Classes & Races', '5 / 4'], ['equipment', 'Equipment', '53']] },
+  { id: 'carcass_crawler_4', title: 'Issue 4', short: 'CC4', series: 'carcass_crawler', issue: 4, kind: 'zine',
+    contents: 'Arcane Bard, Halfling Hearthsinger, Halfling Reeve', marks: [['classes', 'Classes', '3']] },
+  { id: 'carcass_crawler_5', title: 'Issue 5', short: 'CC5', series: 'carcass_crawler', issue: 5, kind: 'zine',
+    contents: 'Changeling, Ratling', marks: [['classes', 'Classes & Races', '2 / 2']] },
+];
+const KIND_ORDER = { core: 0, supplement: 1, zine: 2 };
+const KIND_LABEL = { core: 'Core', supplement: 'Supplement', zine: 'Zine' };
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const $$ = (sel, el = document) => [...el.querySelectorAll(sel)];
+
+/** Sources in display order, with each series collapsed into one group entry. */
+function grouped() {
+  const sorted = [...BOOKS].sort((a, b) => KIND_ORDER[a.kind] - KIND_ORDER[b.kind] || (a.issue ?? 0) - (b.issue ?? 0));
+  const out = [], seen = new Set();
+  for (const b of sorted) {
+    if (!b.series) out.push({ book: b });
+    else if (!seen.has(b.series)) {
+      seen.add(b.series);
+      out.push({ series: b.series, ...SERIES[b.series], issues: sorted.filter((x) => x.series === b.series) });
+    }
+  }
+  return out;
+}
+
+function markHtml(b, [cat, label, n]) {
+  const k = `${b.id}:${cat}`, split = n.split(' / ');
+  const tip = split.length === 2 ? `${label}: ${split[0]} classes, ${split[1]} races` : `${label}: ${n}`;
+  return `<label class="mark" title="${esc(tip)}">
+    <input type="checkbox" name="content_${k}" data-track data-key="${k}" data-kind="${b.kind}" checked ${b.locked ? 'disabled' : ''}>
+    <span class="lbl">${esc(label)}</span><span class="n">${esc(n)}</span></label>`;
+}
+const marksHtml = (b) => `<span class="marks">${b.marks.map((m) => markHtml(b, m)).join('')}</span>`;
+/** The whole-book (or whole-series) checkbox: derived from the bookmarks, never posted. */
+const wholeHtml = (id, label, locked = false) =>
+  `<input type="checkbox" class="whole" data-whole-for="${id}" aria-label="${esc(label)}" ${locked ? 'checked disabled' : ''}>`;
+
+let initial = null;
+function snapshot() {
+  const snap = {};
+  for (const el of $$('input[data-track]')) snap[el.type === 'radio' ? el.name : el.name] =
+    el.type === 'radio' ? ($$(`input[name="${el.name}"]:checked`)[0]?.value ?? '') : el.checked;
+  return snap;
+}
+
+function sync() {
+  for (const unit of $$('[data-unit]')) {
+    const ms = $$('.mark input', unit), on = ms.filter((m) => m.checked).length;
+    const whole = document.querySelector(`[data-whole-for="${unit.dataset.unit}"]`);
+    if (whole) { whole.checked = on === ms.length; whole.indeterminate = on > 0 && on < ms.length; }
+    unit.classList.toggle('off', on === 0);
+  }
+  for (const t of $$('[data-tally]')) {
+    const issues = $$(`[data-series-of="${t.dataset.tally}"]`);
+    t.textContent = issues.filter((i) => !i.classList.contains('off')).length;
+  }
+  for (const row of $$('[data-parent]')) {
+    const parent = document.querySelector(`input[name="${row.dataset.parent}"]`);
+    const parentRow = parent.closest('.rrow');
+    row.hidden = !parent.checked || (parentRow && parentRow.hidden);
+  }
+  const now = snapshot();
+  const diff = Object.keys(now).filter((k) => now[k] !== initial[k]).length;
+  const slip = document.getElementById('save-slip');
+  slip.hidden = diff === 0;
+  document.getElementById('dirty-n').textContent = diff;
+  document.getElementById('dirty-w').textContent = diff === 1 ? 'change' : 'changes';
+  const books = $$('[data-unit]:not([data-series-of]):not([data-series])'), issues = $$('[data-series-of]');
+  const openB = books.filter((b) => !b.classList.contains('off')).length;
+  const openI = issues.filter((b) => !b.classList.contains('off')).length;
+  const rules = (window.ruleSummary ? window.ruleSummary() : ['Strict Mode', 'Advanced (race & class apart)', 'Basic encumbrance']).map(esc);
+  document.getElementById('summary').innerHTML =
+    [...rules, `<b>${openB} of ${books.length}</b> books`, `<b>${openI} of ${issues.length}</b> issues`].join(' · ');
+}
+
+function wire() {
+  document.addEventListener('change', (e) => {
+    const forId = e.target.dataset?.wholeFor;
+    if (forId) for (const m of $$(`[data-unit="${forId}"] .mark input`)) if (!m.disabled) m.checked = e.target.checked;
+    sync();
+  });
+  document.addEventListener('click', (e) => {
+    const p = e.target.closest('[data-preset]');
+    if (p) {
+      for (const m of $$('.mark input')) if (!m.disabled) m.checked = p.dataset.preset === 'all' || m.dataset.kind === 'core';
+      sync();
+    }
+    if (e.target.closest('#revert')) {
+      for (const el of $$('input[data-track]')) el.checked = el.type === 'radio' ? initial[el.name] === el.value : initial[el.name];
+      sync();
+    }
+  });
+  initial = snapshot();
+  sync();
+}
+
+// Top of the stack first: zines, supplements, then core books with Classic at the bottom.
+const order = grouped().reverse();
+const W = { ose_classic_fantasy: 660, ose_advanced_fantasy: 630, ose_demonic_grimoire: 590 };
+const X = { ose_classic_fantasy: 0, ose_advanced_fantasy: 18, ose_demonic_grimoire: 6 };
+const spine = (b, cls = '') => `
+  <li class="book ${b.kind} ${cls} ${b.locked ? 'locked' : ''}" data-unit="${b.id}" ${b.series ? `data-series-of="${b.series}"` : ''}
+      style="--w:${W[b.id] ?? 520}px${b.series ? '' : `;--x:${X[b.id] ?? 0}px;--h:${Math.max(58, b.marks.length * 26 + 8)}px`}">
+    <label class="spine">${wholeHtml(b.id, b.series ? `${SERIES[b.series].name} ${b.title}` : `${b.title}: whole book`, b.locked)}
+      <span class="ttl">${b.series ? `<span class="line">${esc(SERIES[b.series].name.toUpperCase())}</span><span class="name">No. ${b.issue}</span>`
+        : `<span class="line">${esc(b.line)}</span><span class="name">${esc(b.title)}</span>`}${b.contents ? `<span class="ctt">${esc(b.contents)}</span>` : ''}</span>
+      ${b.series ? '' : `<span class="kind">${KIND_LABEL[b.kind]}</span>`}
+      ${b.locked ? '<span class="seal" title="The foundation: always in the stack"></span>' : ''}
+    </label>${marksHtml(b)}<span class="aside">— set aside</span>
+  </li>`;
+document.getElementById('stack').innerHTML = order.map((g) => g.book ? spine(g.book) : `
+  <li class="bundle" data-unit="${g.series}" data-series="${g.series}" style="--x:30px">
+    <label class="btag">${wholeHtml(g.series, `${g.name}: every issue`)}
+      <span class="nm">${esc(g.name)}</span><span class="tally"><span class="num" data-tally="${g.series}">0</span> of ${g.issues.length}</span></label>
+    <ol class="issues">${[...g.issues].reverse().map((b) => spine(b, 'issue')).join('')}</ol>
+  </li>`).join('');
+wire();
+</script>
+</body>
+</html>

@@ -1,0 +1,445 @@
+<!DOCTYPE html>
+<!-- MOCKUP 2026-12-05 · Library option A, "on the desk": Rules of the Table as a desk seen from above.
+     The rules sheet (leaf I) lies on the left; the books lie closed, cover up, on the desk to its right.
+     Static; loads the real sheaf stylesheets from the checkout. Not wired to the app. -->
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mockup A · On the desk — Rules of the Table</title>
+<link rel="stylesheet" href="../../../aose/web/static/sheaf/components.css">
+<link rel="stylesheet" href="../../../aose/web/static/sheaf/tokens.css">
+<link rel="stylesheet" href="../../../aose/web/static/sheaf/chrome.css">
+<link rel="stylesheet" href="../../../aose/web/static/sheaf/parts.css">
+<link rel="stylesheet" href="../../../aose/web/static/sheaf/pages.css">
+<style>
+/* ── mockup plumbing: re-point the sheaf's absolute /static/ assets so this opens from the checkout ── */
+@font-face{font-family:'Uncial Antiqua';font-weight:400;src:url('../../../aose/web/static/fonts/uncial-antiqua-400.woff2') format('woff2')}
+@font-face{font-family:'IM Fell English';font-style:normal;font-weight:400;src:url('../../../aose/web/static/fonts/im-fell-english-400.woff2') format('woff2')}
+@font-face{font-family:'IM Fell English';font-style:italic;font-weight:400;src:url('../../../aose/web/static/fonts/im-fell-english-400italic.woff2') format('woff2')}
+@font-face{font-family:'IM Fell English SC';font-weight:400;src:url('../../../aose/web/static/fonts/im-fell-english-sc-400.woff2') format('woff2')}
+@font-face{font-family:'Alegreya';font-weight:400 900;src:url('../../../aose/web/static/fonts/alegreya-variable.woff2') format('woff2')}
+@font-face{font-family:'Alegreya Sans SC';font-weight:500;src:url('../../../aose/web/static/fonts/alegreya-sans-sc-500.woff2') format('woff2')}
+@font-face{font-family:'Alegreya Sans SC';font-weight:700;src:url('../../../aose/web/static/fonts/alegreya-sans-sc-700.woff2') format('woff2')}
+@font-face{font-family:'Alegreya Sans SC';font-weight:800;src:url('../../../aose/web/static/fonts/alegreya-sans-sc-800.woff2') format('woff2')}
+@font-face{font-family:'IM Fell English';font-style:normal;font-weight:400;src:url('../../../aose/web/static/fonts/alegreya-variable.woff2') format('woff2');unicode-range:U+0030-0039,U+2032,U+2212}
+@font-face{font-family:'IM Fell English';font-style:italic;font-weight:400;src:url('../../../aose/web/static/fonts/alegreya-variable.woff2') format('woff2');unicode-range:U+0030-0039,U+2032,U+2212}
+@font-face{font-family:'IM Fell English SC';font-weight:400;src:url('../../../aose/web/static/fonts/alegreya-variable.woff2') format('woff2');unicode-range:U+0030-0039,U+2032,U+2212}
+body{background:
+    radial-gradient(ellipse 1100px 800px at 50% 30%,rgba(255,170,70,.18),transparent 65%),
+    radial-gradient(ellipse at 50% 50%,transparent 45%,rgba(0,0,0,.6) 100%),
+    linear-gradient(rgba(28,14,6,.45),rgba(28,14,6,.6)),
+    url('../../../aose/web/static/img/desk-wood.jpg') 0 0/820px repeat,#2b170b;background-attachment:fixed}
+.ribbon{border-image:url('../../../aose/web/static/img/banderole.svg') 0 64 fill / 0 46px stretch}
+
+/* ── proposed tokens (would join tokens.css; bindings are gradients, like gems and seals) ── */
+:root{
+  --gilt:#e3c47e;                 /* tooled gold on leather */
+  --leather-core:#5e1a10;         /* oxblood: core rulebooks */
+  --leather-supp:#251912;         /* black calf: supplements */
+  --cloth:#7a5c35;                /* buckram: a bound volume of zine issues */
+}
+
+
+/* bookmarks: silk ribbons out of the book's head. Each is a real content checkbox. */
+.marks{position:relative;z-index:1;display:flex;flex-direction:column;gap:3px;margin-left:-16px;padding:2px 0}
+.mark{position:relative;display:flex;align-items:center;gap:9px;height:23px;padding:0 24px 0 26px;width:max-content;cursor:pointer;
+  clip-path:polygon(0 0,100% 0,calc(100% - 10px) 50%,100% 100%,0 100%);transform-origin:0 50%;
+  background:linear-gradient(180deg,#c8301f,var(--rubric) 45%,var(--rubric-dk));color:var(--paper-hi);
+  font-family:var(--sc);font-size:15px;line-height:1;transition:translate .15s,background .15s,color .15s}
+.mark:nth-child(1){rotate:-1.6deg} .mark:nth-child(2){rotate:.4deg} .mark:nth-child(3){rotate:1.8deg}
+
+.mark .n{font-family:var(--num);font-size:12.5px;font-weight:700;opacity:.78}
+.mark:hover{translate:4px 0}
+.mark:has(input:focus-visible){outline:2px solid #f6c56a;outline-offset:-2px}
+.mark:has(input:not(:checked)){background:linear-gradient(180deg,var(--paper-hi),var(--paper-lo));color:var(--mute);translate:-12px 0}
+.mark:has(input:not(:checked)) .lbl{text-decoration:line-through;text-decoration-color:rgba(94,68,40,.6)}
+.mark:has(input:disabled){cursor:default}
+.mark:has(input:disabled):hover{translate:0 0}
+
+:is(.leafpage,.desk-library,.scene) .mark input[type=checkbox],
+:is(.leafpage,.desk-library,.scene) .mark input[type=checkbox]:disabled{position:absolute;opacity:0;width:1px;height:1px;margin:0}
+
+/* ink checkboxes off the parchment too (the sheaf only styles them under .leafpage) */
+:is(.desk-library,.scene) input[type=checkbox]{appearance:none;-webkit-appearance:none;width:18px;height:18px;flex:none;margin:0;
+  border:1.5px solid var(--ink);background:rgba(255,250,230,.45);display:inline-grid;place-content:center;cursor:pointer}
+:is(.desk-library,.scene) input[type=checkbox]::before{content:"✓";font-family:var(--num);font-weight:800;font-size:16px;line-height:1;color:var(--rubric);transform:scale(0) rotate(-8deg);transition:transform .12s}
+:is(.desk-library,.scene) input[type=checkbox]:checked::before{transform:scale(1) rotate(-8deg)}
+:is(.desk-library,.scene,.leafpage) input[type=checkbox]:indeterminate::before{content:"–";transform:scale(1)}
+:is(.desk-library,.scene) input[type=checkbox]:disabled{opacity:.55;cursor:default}
+
+/* the save slip: a paper slip laid on the desk, only while something differs from what's saved */
+.save-slip{position:fixed;right:max(24px,calc(50vw - 600px));bottom:18px;z-index:20;display:flex;align-items:center;gap:20px;
+  padding:10px 18px 10px 20px;background:linear-gradient(var(--paper-hi),var(--paper));border:1.5px solid var(--ink);color:var(--ink);
+  box-shadow:0 8px 14px rgba(0,0,0,.5);rotate:-.6deg}
+.save-slip[hidden]{display:none}
+.save-slip .what{font-style:italic;white-space:nowrap}
+.save-slip .what .num{font-style:normal;font-weight:800;color:var(--rubric-dk)}
+@media (max-width:900px){
+  .save-slip{left:10px;right:10px;flex-wrap:wrap;gap:6px 18px;justify-content:flex-end}
+  .save-slip .what{flex-basis:100%}
+}
+/* gem actions lettered on the dark desk */
+:is(.desk-library,.scene) .mini{color:#ead2a0;text-shadow:0 1px 3px #000}
+:is(.desk-library,.scene) .mini:hover{color:#fff1cf}
+
+/* ── the table: rules sheet left, books right ── */
+.rt-lay{position:relative;display:grid;grid-template-columns:minmax(0,640px) minmax(0,1fr);gap:30px;max-width:1260px;margin:6px auto 90px;padding:0 18px;align-items:start}
+.rt-leaf.page-lay{margin:0;max-width:none;rotate:-.25deg}
+.rt-leaf main.page{padding:34px 40px 30px 46px;min-height:0}
+
+/* ── leaf I: the rules, grouped by topic ── */
+.rules-summary{font-family:var(--sc);font-size:15px;color:var(--ink-2);margin:-6px 0 6px}
+.rules-summary b{font-weight:400;color:var(--rubric-dk)}
+.leafpage .rib-row{margin:16px 0 4px}
+.rrow{display:grid;grid-template-columns:22px minmax(0,1fr) auto;column-gap:10px;align-items:start;padding:7px 0 6px;border-bottom:1px dotted rgba(42,26,14,.45);cursor:pointer}
+.rrow[hidden]{display:none}
+.rrow.d1{margin-left:24px;padding-left:12px;border-left:1.5px solid var(--ink-2)}
+.rrow.d2{margin-left:48px;padding-left:12px;border-left:1.5px solid var(--ink-2)}
+.rrow .rtxt{display:flex;flex-direction:column;line-height:1.2}
+.rrow .rl-name{font-family:var(--sc);font-size:17px}
+.rrow .rsum{font-style:italic;font-size:14.5px;color:var(--mute)}
+.rrow:hover .rl-name{color:var(--rubric-dk)}
+.rtag{font-family:var(--cap);font-weight:700;font-size:11px;letter-spacing:.08em;color:var(--rubric-dk);border:1.5px solid var(--rubric-dk);padding:0 6px;rotate:-2deg;white-space:nowrap;margin-top:3px;opacity:.85}
+.rrow.choice{cursor:default;grid-template-columns:minmax(0,1fr) auto;row-gap:8px}
+.seg{grid-column:1/-1;display:flex;border:1.5px solid var(--ink);width:max-content;max-width:100%}
+.seg label{display:flex;align-items:center;gap:6px;padding:4px 14px;font-family:var(--sc);font-size:16px;cursor:pointer;border-left:1.5px solid var(--ink)}
+.seg label:first-child{border-left:0}
+.leafpage .seg input[type=radio]{position:absolute;opacity:0;width:1px;height:1px}
+.seg label:has(input:checked){background:var(--ink);color:var(--paper-hi)}
+.seg label:has(input:focus-visible){outline:2px solid var(--rubric);outline-offset:-4px}
+
+/* ── the Library: closed books lying cover-up on the desk ── */
+.desk-library{padding-top:4px}
+.desk-library .desk-head{margin:6px 0 4px;padding:0}
+.desk-library .desk-head .tools{margin-left:auto;display:flex;gap:16px}
+.desk-library .desk-note{padding:0;margin:0 0 18px;max-width:46ch}
+.tomes{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:22px}
+.tome{display:flex;align-items:center;rotate:var(--r,0deg);translate:var(--x,0) 0;transition:translate .2s,rotate .2s}
+.cover{position:relative;z-index:2;flex:none;width:188px;height:236px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;
+  padding:18px 16px 18px 30px;text-align:center;color:var(--gilt);cursor:pointer;border-radius:3px 6px 6px 3px;
+  background:
+    linear-gradient(90deg,rgba(0,0,0,.5) 0 3px,rgba(255,220,160,.16) 3px 5px,rgba(0,0,0,.28) 5px 15px,rgba(255,220,160,.14) 15px 16px,transparent 16px),
+    radial-gradient(ellipse 60% 40% at 70% 25%,rgba(255,225,175,.13),transparent 70%),
+    radial-gradient(ellipse 50% 60% at 30% 80%,rgba(0,0,0,.18),transparent 70%),
+    var(--binding,var(--leather-core));
+  box-shadow:4px 4px 0 -1px var(--paper-hi),4px 4px 0 0 rgba(60,40,20,.55),9px 13px 16px rgba(0,0,0,.6),inset 0 0 14px rgba(0,0,0,.35)}
+.cover::before,.cover::after{content:"";position:absolute;pointer-events:none;border:1px solid rgba(227,196,126,.7)}
+.cover::before{inset:11px 11px 11px 25px} .cover::after{inset:15px 15px 15px 29px;opacity:.55}
+.tome.supplement .cover{--binding:var(--leather-supp)}
+.cover .line{font-family:var(--cap);font-weight:700;font-size:10px;letter-spacing:.14em;opacity:.8}
+.cover .orn{font-size:20px;line-height:1;opacity:.85}
+.cover .name{font-family:var(--sc);font-size:23px;line-height:1.05;text-shadow:0 1px 0 rgba(0,0,0,.6)}
+.cover .kind{font-family:var(--cap);font-weight:700;font-size:10px;letter-spacing:.16em;opacity:.7;margin-top:4px}
+.cover .ctt{font-style:italic;font-size:12.5px;line-height:1.2;opacity:.85;margin-top:4px}
+.cover .whole{position:absolute;top:20px;right:20px;border-color:var(--gilt) !important;background:rgba(0,0,0,.25) !important}
+.cover .whole::before{color:var(--gilt) !important}
+.cover .seal{position:absolute;bottom:20px;left:calc(50% + 7px);translate:-50% 0;width:28px;height:28px}
+.tome.locked .cover{cursor:default}
+.cover:has(input:focus-visible){outline:2px solid #f6c56a;outline-offset:3px}
+.tome .marks{margin-left:-12px}
+.tome .aside,.booklet .aside{display:none;font-style:italic;color:#ead2a0;text-shadow:0 1px 3px #000;margin-left:18px}
+.tome.off{--x:28px;--r:3deg !important}
+.tome.off .cover{filter:grayscale(.55) brightness(.62)}
+.tome.off .marks{display:none} .tome.off .aside{display:inline}
+
+/* the Carcass Crawler issues: a fanned pile of stapled booklets */
+.pile{margin-top:6px}
+.pile-head{display:flex;align-items:center;gap:12px;margin:0 0 10px;color:#ead2a0;text-shadow:0 1px 3px #000;cursor:pointer;width:max-content}
+.pile-head .nm{font-family:var(--sc);font-size:21px}
+.pile-head .tally{font-style:italic}
+.pile-head .tally .num{font-style:normal;font-weight:800}
+.pile-head .whole{border-color:#ead2a0 !important;background:rgba(0,0,0,.25) !important}
+.pile-head .whole::before{color:#ead2a0 !important}
+.booklets{list-style:none;margin:0;padding:0}
+.booklet{position:relative;display:flex;align-items:flex-start;rotate:var(--r,0deg);translate:var(--x,0) 0;margin-top:-26px;transition:translate .2s}
+.booklet:first-child{margin-top:0}
+.bcover{position:relative;z-index:2;flex:none;width:350px;height:100px;display:grid;grid-template-columns:auto 1fr;grid-template-rows:auto 1fr;column-gap:10px;
+  padding:0 12px 0 20px;cursor:pointer;color:var(--ink);
+  background:
+    linear-gradient(180deg,transparent 30%,#55504a 30% 33%,transparent 33% 70%,#55504a 70% 73%,transparent 73%) 7px 0/3px 100% no-repeat,
+    linear-gradient(180deg,rgba(255,250,230,.4),transparent 40%,rgba(90,60,20,.18)),
+    var(--paper-lo);
+  box-shadow:0 5px 9px rgba(0,0,0,.55)}
+.bcover .mast{grid-column:1/-1;display:flex;justify-content:space-between;align-items:baseline;margin:6px 0 4px;padding:2px 8px;background:var(--ink);color:var(--paper-hi);
+  font-family:var(--cap);font-weight:800;font-size:12px;letter-spacing:.2em}
+.bcover .mast .no{font-family:var(--num);letter-spacing:0;font-size:13px}
+.bcover .whole{margin-top:2px}
+.bcover .ctt{font-style:italic;font-size:13.5px;line-height:1.2}
+.booklet .marks{margin:12px 0 0 -12px}
+.booklet:nth-child(odd){--x:6px} .booklet:nth-child(3n){--r:-.8deg} .booklet:nth-child(3n+1){--r:.6deg}
+.booklet.off{--x:34px}
+.booklet.off .bcover{filter:brightness(.6) saturate(.5)}
+.booklet.off .marks{display:none}
+.booklet.off .aside{display:inline;margin-top:12px}
+.bcover:has(input:focus-visible){outline:2px solid #f6c56a;outline-offset:2px}
+
+.mock-notes{position:relative;z-index:1;max-width:1180px;margin:0 auto 90px;padding:0 18px}
+.mock-notes .slip{display:block;padding:16px 22px}
+.mock-notes h2{font-family:var(--unc);font-weight:400;font-size:21px;margin:0 0 6px}
+.mock-notes li{margin:2px 0}
+
+@media (max-width:1060px){
+  .rt-lay{grid-template-columns:minmax(0,1fr);gap:26px}
+  .rt-leaf main.page{padding:22px 20px}
+}
+@media (max-width:560px){
+  .cover{width:150px;height:196px;padding:14px 10px 14px 26px}
+  .cover .name{font-size:19px}
+  .cover .ctt{display:none}
+  .tome{flex-wrap:wrap;--x:0px !important}
+  .tome .marks{flex-basis:100%;flex-direction:row;flex-wrap:wrap;gap:4px 2px;margin:-10px 0 0 14px;position:relative;z-index:3}
+  .tome .mark:nth-child(n),.booklet .mark:nth-child(n){rotate:0deg}
+  .booklet{flex-wrap:wrap;--x:0px !important}
+  .booklet .marks{flex-basis:100%;flex-direction:row;flex-wrap:wrap;margin:-14px 0 0 14px;position:relative;z-index:3}
+  .bcover{width:236px;height:104px}
+  .booklet,.booklet:first-child{margin-top:8px}
+  .bcover{height:auto;min-height:72px;padding-bottom:12px}
+  .booklet.off .aside{flex-basis:100%;margin:2px 0 0 14px}
+  .rrow .rtag{grid-column:2;justify-self:start;margin:4px 0 0}
+  .rrow{grid-template-columns:22px minmax(0,1fr)}
+}
+</style>
+</head>
+<body>
+<div id="app">
+<div class="glow" aria-hidden="true"></div> <header class="plaque"><a class="brass" href="/">AOSE Character Builder</a> <nav><a href="/">Characters</a> <!----> <a href="/settings" class="on">Settings</a> <!----><!----> <button type="button" class="dice-toggle sound" title="Dice: rolling with sound (click to mute)" aria-label="Dice: rolling with sound (click to mute)"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="4.5" class="body"></rect><circle cx="8.3" cy="8.3" r="1.6"></circle><circle cx="15.7" cy="8.3" r="1.6"></circle><circle cx="12" cy="12" r="1.6"></circle><circle cx="8.3" cy="15.7" r="1.6"></circle><circle cx="15.7" cy="15.7" r="1.6"></circle><!----></svg> <!----></button><!----> <details class="menu"><summary aria-label="Menu"><span class="burger" aria-hidden="true"></span></summary> <div class="menu-list parch"><a href="/">Characters</a> <!----> <a href="/settings" class="on">Settings</a> <!----><!----></div></details></nav></header>
+<form class="rt-lay" method="post" action="/settings" onsubmit="return false">
+  <div class="page-lay rt-leaf">
+    <div class="page-paper lay" aria-hidden="true"><div class="parch" style="clip-path: polygon(0% 6.6px, 1.11% 6.8px, 2.22% 7.7px, 3.33% 4.7px, 4.44% 5.7px, 5.56% 5px, 6.67% 5.9px, 7.78% 3.3px, 8.89% 2.6px, 10% 4.3px, 11.11% 8px, 12.22% 4.4px, 13.33% 1.3px, 14.44% 5.3px, 15.56% 6.3px, 16.67% 4.4px, 17.78% 3.8px, 18.89% 5.9px, 20% 3.9px, 21.11% 6.6px, 22.22% 1.1px, 23.33% 7.4px, 24.44% 5.3px, 25.56% 3.6px, 26.67% 2.8px, 27.78% 2.4px, 28.89% 5.5px, 30% 11px, 31.11% 2.5px, 32.22% 2.8px, 33.33% 3.5px, 34.44% 3px, 35.56% 5.9px, 36.67% 4.6px, 37.78% 5.4px, 38.89% 7.2px, 40% 3.9px, 41.11% 1.7px, 42.22% 1.5px, 43.33% 6.1px, 44.44% 1.1px, 45.56% 8.2px, 46.67% 7.8px, 47.78% 7px, 48.89% 5.9px, 50% 7.5px, 51.11% 5.1px, 52.22% 3.8px, 53.33% 7.3px, 54.44% 3.7px, 55.56% 3.8px, 56.67% 2.9px, 57.78% 1.8px, 58.89% 7.9px, 60% 2.2px, 61.11% 7.6px, 62.22% 6.7px, 63.33% 5.2px, 64.44% 2.2px, 65.56% 3.6px, 66.67% 4.1px, 67.78% 4.8px, 68.89% 6px, 70% 2.4px, 71.11% 7.4px, 72.22% 6.4px, 73.33% 7.6px, 74.44% 4.8px, 75.56% 11.8px, 76.67% 1.1px, 77.78% 3.3px, 78.89% 1.5px, 80% 5.4px, 81.11% 2.9px, 82.22% 4.4px, 83.33% 1.7px, 84.44% 6.4px, 85.56% 5.5px, 86.67% 6.1px, 87.78% 6.1px, 88.89% 5.4px, 90% 5.9px, 91.11% 3.9px, 92.22% 18.1px, 93.33% 6.8px, 94.44% 7.8px, 95.56% 2.9px, 96.67% 5.9px, 97.78% 6px, 98.89% 1.2px, 100% 3.3px, calc(100% - 7.7px) 0%, calc(100% - 5.9px) 1.11%, calc(100% - 1.2px) 2.22%, calc(100% - 2.1px) 3.33%, calc(100% - 7px) 4.44%, calc(100% - 2.1px) 5.56%, calc(100% - 7.5px) 6.67%, calc(100% - 5.7px) 7.78%, calc(100% - 1.2px) 8.89%, calc(100% - 3.2px) 10%, calc(100% - 1.6px) 11.11%, calc(100% - 2.3px) 12.22%, calc(100% - 2.6px) 13.33%, calc(100% - 4.3px) 14.44%, calc(100% - 3.8px) 15.56%, calc(100% - 7.2px) 16.67%, calc(100% - 4.4px) 17.78%, calc(100% - 7.3px) 18.89%, calc(100% - 2.3px) 20%, calc(100% - 5.2px) 21.11%, calc(100% - 5.2px) 22.22%, calc(100% - 6.1px) 23.33%, calc(100% - 3.8px) 24.44%, calc(100% - 2.4px) 25.56%, calc(100% - 4.4px) 26.67%, calc(100% - 14.7px) 27.78%, calc(100% - 5.7px) 28.89%, calc(100% - 7.2px) 30%, calc(100% - 2px) 31.11%, calc(100% - 2.2px) 32.22%, calc(100% - 4.7px) 33.33%, calc(100% - 6.3px) 34.44%, calc(100% - 3.3px) 35.56%, calc(100% - 2.1px) 36.67%, calc(100% - 5.6px) 37.78%, calc(100% - 6.9px) 38.89%, calc(100% - 5.8px) 40%, calc(100% - 4.4px) 41.11%, calc(100% - 7.7px) 42.22%, calc(100% - 3.6px) 43.33%, calc(100% - 4.1px) 44.44%, calc(100% - 5px) 45.56%, calc(100% - 5.6px) 46.67%, calc(100% - 5.5px) 47.78%, calc(100% - 6.1px) 48.89%, calc(100% - 4.9px) 50%, calc(100% - 3.5px) 51.11%, calc(100% - 1.2px) 52.22%, calc(100% - 7.1px) 53.33%, calc(100% - 4.8px) 54.44%, calc(100% - 4.3px) 55.56%, calc(100% - 4.5px) 56.67%, calc(100% - 5.4px) 57.78%, calc(100% - 5.1px) 58.89%, calc(100% - 5px) 60%, calc(100% - 5.6px) 61.11%, calc(100% - 2.6px) 62.22%, calc(100% - 2.8px) 63.33%, calc(100% - 4.3px) 64.44%, calc(100% - 4.3px) 65.56%, calc(100% - 5.4px) 66.67%, calc(100% - 1.9px) 67.78%, calc(100% - 3.2px) 68.89%, calc(100% - 2.8px) 70%, calc(100% - 3.6px) 71.11%, calc(100% - 7px) 72.22%, calc(100% - 6.8px) 73.33%, calc(100% - 5.1px) 74.44%, calc(100% - 1.5px) 75.56%, calc(100% - 7.1px) 76.67%, calc(100% - 1.9px) 77.78%, calc(100% - 7.4px) 78.89%, calc(100% - 6.9px) 80%, calc(100% - 4px) 81.11%, calc(100% - 13.3px) 82.22%, calc(100% - 4.9px) 83.33%, calc(100% - 1.6px) 84.44%, calc(100% - 2.9px) 85.56%, calc(100% - 8px) 86.67%, calc(100% - 4.9px) 87.78%, calc(100% - 6.3px) 88.89%, calc(100% - 5.4px) 90%, calc(100% - 3.9px) 91.11%, calc(100% - 2.4px) 92.22%, calc(100% - 2.2px) 93.33%, calc(100% - 6px) 94.44%, calc(100% - 6.4px) 95.56%, calc(100% - 3.2px) 96.67%, calc(100% - 3.1px) 97.78%, calc(100% - 7.3px) 98.89%, calc(100% - 1.9px) 100%, 100% calc(100% - 4.7px), 98.89% calc(100% - 2.3px), 97.78% calc(100% - 3.3px), 96.67% calc(100% - 6.7px), 95.56% calc(100% - 4.2px), 94.44% calc(100% - 4.8px), 93.33% calc(100% - 3.2px), 92.22% calc(100% - 6.4px), 91.11% calc(100% - 3.3px), 90% calc(100% - 1px), 88.89% calc(100% - 7.6px), 87.78% calc(100% - 4.2px), 86.67% calc(100% - 7.4px), 85.56% calc(100% - 6.1px), 84.44% calc(100% - 7.5px), 83.33% calc(100% - 3.1px), 82.22% calc(100% - 4.7px), 81.11% calc(100% - 2.3px), 80% calc(100% - 18.2px), 78.89% calc(100% - 5.7px), 77.78% calc(100% - 4px), 76.67% calc(100% - 7.3px), 75.56% calc(100% - 1.8px), 74.44% calc(100% - 1.6px), 73.33% calc(100% - 3px), 72.22% calc(100% - 1.4px), 71.11% calc(100% - 7.1px), 70% calc(100% - 6px), 68.89% calc(100% - 3.4px), 67.78% calc(100% - 1.6px), 66.67% calc(100% - 4px), 65.56% calc(100% - 7.3px), 64.44% calc(100% - 1.9px), 63.33% calc(100% - 4.9px), 62.22% calc(100% - 4.2px), 61.11% calc(100% - 2.8px), 60% calc(100% - 7.6px), 58.89% calc(100% - 6px), 57.78% calc(100% - 4.9px), 56.67% calc(100% - 3.7px), 55.56% calc(100% - 3.5px), 54.44% calc(100% - 3.3px), 53.33% calc(100% - 3.8px), 52.22% calc(100% - 3.5px), 51.11% calc(100% - 3px), 50% calc(100% - 7.3px), 48.89% calc(100% - 9.4px), 47.78% calc(100% - 3.9px), 46.67% calc(100% - 4.4px), 45.56% calc(100% - 2.7px), 44.44% calc(100% - 2.6px), 43.33% calc(100% - 3.8px), 42.22% calc(100% - 2.6px), 41.11% calc(100% - 1.9px), 40% calc(100% - 7.8px), 38.89% calc(100% - 7.6px), 37.78% calc(100% - 6.7px), 36.67% calc(100% - 2.5px), 35.56% calc(100% - 1.6px), 34.44% calc(100% - 2.5px), 33.33% calc(100% - 3.6px), 32.22% calc(100% - 3.8px), 31.11% calc(100% - 6.3px), 30% calc(100% - 3.4px), 28.89% calc(100% - 5.3px), 27.78% calc(100% - 4.6px), 26.67% calc(100% - 6.3px), 25.56% calc(100% - 5.6px), 24.44% calc(100% - 7.4px), 23.33% calc(100% - 5.3px), 22.22% calc(100% - 6.9px), 21.11% calc(100% - 7.6px), 20% calc(100% - 4.3px), 18.89% calc(100% - 7.2px), 17.78% calc(100% - 5.1px), 16.67% calc(100% - 3.8px), 15.56% calc(100% - 1.3px), 14.44% calc(100% - 4.8px), 13.33% calc(100% - 1.1px), 12.22% calc(100% - 5px), 11.11% calc(100% - 3.9px), 10% calc(100% - 3.5px), 8.89% calc(100% - 4.3px), 7.78% calc(100% - 4.4px), 6.67% calc(100% - 7.1px), 5.56% calc(100% - 1.3px), 4.44% calc(100% - 1.7px), 3.33% calc(100% - 4.6px), 2.22% calc(100% - 2.2px), 1.11% calc(100% - 5.1px), 0% calc(100% - 6px), 6.4px 100%, 5.9px 98.89%, 1.5px 97.78%, 3.4px 96.67%, 13.8px 95.56%, 3.5px 94.44%, 2.9px 93.33%, 3.6px 92.22%, 1.8px 91.11%, 5.9px 90%, 5.6px 88.89%, 6.7px 87.78%, 2.5px 86.67%, 3.1px 85.56%, 6px 84.44%, 7.4px 83.33%, 7.3px 82.22%, 13.6px 81.11%, 4.6px 80%, 4.4px 78.89%, 3.2px 77.78%, 6.1px 76.67%, 3.6px 75.56%, 2.6px 74.44%, 4.7px 73.33%, 4px 72.22%, 5.3px 71.11%, 3.7px 70%, 3.5px 68.89%, 6.2px 67.78%, 2.9px 66.67%, 3.4px 65.56%, 1.2px 64.44%, 5.3px 63.33%, 2.2px 62.22%, 4.1px 61.11%, 1.5px 60%, 3.5px 58.89%, 7.9px 57.78%, 6.1px 56.67%, 7.3px 55.56%, 4px 54.44%, 7.6px 53.33%, 1.7px 52.22%, 2.4px 51.11%, 6.8px 50%, 16.1px 48.89%, 4.1px 47.78%, 3.5px 46.67%, 6px 45.56%, 3.2px 44.44%, 3px 43.33%, 6.5px 42.22%, 3.7px 41.11%, 2.3px 40%, 6.4px 38.89%, 7.1px 37.78%, 4.5px 36.67%, 4.6px 35.56%, 1.5px 34.44%, 1.8px 33.33%, 4.7px 32.22%, 7.6px 31.11%, 3.4px 30%, 1.8px 28.89%, 3.8px 27.78%, 7px 26.67%, 3.9px 25.56%, 5.1px 24.44%, 5.3px 23.33%, 3.4px 22.22%, 1.5px 21.11%, 6.4px 20%, 5.6px 18.89%, 6.5px 17.78%, 3.5px 16.67%, 3.8px 15.56%, 3.1px 14.44%, 5.3px 13.33%, 3.6px 12.22%, 8px 11.11%, 3.9px 10%, 7.2px 8.89%, 5.7px 7.78%, 6.5px 6.67%, 7.9px 5.56%, 17px 4.44%, 1.1px 3.33%, 3.2px 2.22%, 3.2px 1.11%, 2.1px 0%);"></div></div>
+    <main class="page"><section class="leafpage rules-page">
+      <div class="strip">
+        <h1>Rules of the Table</h1>
+        <span class="r"><a href="#" class="mini"><span class="gem"></span>Back</a></span>
+      </div>
+      <p class="rules-summary" id="summary"></p>
+      <p class="hint">Defaults for new independent characters and new campaigns. Campaign characters follow their GM's rules.</p>
+      <div id="rules"></div>
+    </section></main>
+  </div>
+
+  <section class="desk-library" aria-label="The Library">
+    <div class="desk-head">
+      <h1>The Library</h1><span class="of">books on the table</span>
+      <span class="tools">
+        <button type="button" class="mini" data-preset="all"><span class="gem"></span>Every book</button>
+        <button type="button" class="mini" data-preset="core"><span class="gem"></span>Core only</button>
+      </span>
+    </div>
+    <p class="desk-note">The books on the table supply classes, races and gear. Close a book to set it aside, or pull one bookmark to leave just that part out.</p>
+    <ul class="tomes" id="tomes"></ul>
+  </section>
+
+  <div class="save-slip" id="save-slip" hidden>
+    <span class="what"><span class="num" id="dirty-n">0</span> <span id="dirty-w">changes</span> not yet saved</span>
+    <button type="button" class="mini" id="revert"><span class="gem"></span>Revert</button>
+    <button type="submit" class="gbtn"><span class="gem"></span>Save Rules</button>
+  </div>
+</form>
+<div class="mock-notes"><div class="slip-wrap" style="max-width:none;rotate:-.2deg"><div class="parch slip">
+  <h2>Option A · on the desk</h2>
+  <ul>
+    <li><b>One camera.</b> Everything is seen from above, like the rest of the app: the rules sheet is parchment, and the books lie closed, cover-up, on the wood beside it, the way the roster's sheaves do. No tabs: both halves are always in view, and one save slip covers both.</li>
+    <li><b>Leaf I is regrouped by topic</b> with the source as a stamp (<code>short</code>). A child rule appears only while its parent is on. The full rule text would open in the existing detail modal.</li>
+    <li><b>Bookmarks are the real content fields</b>; the cover's checkbox is derived. The Carcass Crawler pile is presentation only; issues keep their own keys.</li>
+  </ul>
+</div></div></div>
+<footer class="credits">Fonts: Uncial Antiqua, IM Fell English, Alegreya (SIL OFL) · Icons: <a href="https://game-icons.net">game-icons.net</a> by Lorc &amp; Delapouite (CC BY 3.0) · Desk: Poly Haven (CC0) · Illustration: Howard Pyle, 1903 (public domain)</footer>
+</div>
+<script>
+// Shared by both Library mockups. BOOKS is shaped like the proposed sources.yaml
+// metadata (kind / series / issue / line / title / short); counts and contents are
+// today's real data. Each bookmark is one existing content_{source}:{category} field.
+const SERIES = { carcass_crawler: { name: 'Carcass Crawler', kind: 'zine' } };
+const BOOKS = [
+  { id: 'ose_classic_fantasy', line: 'Old-School Essentials', title: 'Classic Fantasy', short: 'OSE Classic', kind: 'core', locked: true,
+    marks: [['classes', 'Classes', '8'], ['equipment', 'Equipment', '82'], ['magic_items', 'Magic Items', '100']] },
+  { id: 'ose_advanced_fantasy', line: 'Old-School Essentials', title: 'Advanced Fantasy', short: 'OSE Adv', kind: 'core',
+    marks: [['classes', 'Classes & Races', '15 / 9'], ['magic_items', 'Magic Items', '114']] },
+  { id: 'ose_demonic_grimoire', line: 'Old-School Essentials', title: 'Demonic Grimoire', short: 'Grimoire', kind: 'supplement',
+    contents: 'Chaos Knight, Cultist, Demon Hunter, Tiefling',
+    marks: [['classes', 'Classes & Races', '4 / 1'], ['equipment', 'Equipment', '3'], ['magic_items', 'Magic Items', '48']] },
+  { id: 'carcass_crawler_1', title: 'Issue 1', short: 'CC1', series: 'carcass_crawler', issue: 1, kind: 'zine',
+    contents: 'Acolyte, Gargantua, Goblin, Hephaestan, Kineticist, Mage', marks: [['classes', 'Classes & Races', '6 / 3']] },
+  { id: 'carcass_crawler_2', title: 'Issue 2', short: 'CC2', series: 'carcass_crawler', issue: 2, kind: 'zine',
+    contents: 'Wood Elf', marks: [['classes', 'Classes & Races', '1 / 1']] },
+  { id: 'carcass_crawler_3', title: 'Issue 3', short: 'CC3', series: 'carcass_crawler', issue: 3, kind: 'zine',
+    contents: 'Beast Master, Dragonborn, Mutoid, Mycelian, Tiefling',
+    marks: [['classes', 'Classes & Races', '5 / 4'], ['equipment', 'Equipment', '53']] },
+  { id: 'carcass_crawler_4', title: 'Issue 4', short: 'CC4', series: 'carcass_crawler', issue: 4, kind: 'zine',
+    contents: 'Arcane Bard, Halfling Hearthsinger, Halfling Reeve', marks: [['classes', 'Classes', '3']] },
+  { id: 'carcass_crawler_5', title: 'Issue 5', short: 'CC5', series: 'carcass_crawler', issue: 5, kind: 'zine',
+    contents: 'Changeling, Ratling', marks: [['classes', 'Classes & Races', '2 / 2']] },
+];
+const KIND_ORDER = { core: 0, supplement: 1, zine: 2 };
+const KIND_LABEL = { core: 'Core', supplement: 'Supplement', zine: 'Zine' };
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const $$ = (sel, el = document) => [...el.querySelectorAll(sel)];
+
+/** Sources in display order, with each series collapsed into one group entry. */
+function grouped() {
+  const sorted = [...BOOKS].sort((a, b) => KIND_ORDER[a.kind] - KIND_ORDER[b.kind] || (a.issue ?? 0) - (b.issue ?? 0));
+  const out = [], seen = new Set();
+  for (const b of sorted) {
+    if (!b.series) out.push({ book: b });
+    else if (!seen.has(b.series)) {
+      seen.add(b.series);
+      out.push({ series: b.series, ...SERIES[b.series], issues: sorted.filter((x) => x.series === b.series) });
+    }
+  }
+  return out;
+}
+
+function markHtml(b, [cat, label, n]) {
+  const k = `${b.id}:${cat}`, split = n.split(' / ');
+  const tip = split.length === 2 ? `${label}: ${split[0]} classes, ${split[1]} races` : `${label}: ${n}`;
+  return `<label class="mark" title="${esc(tip)}">
+    <input type="checkbox" name="content_${k}" data-track data-key="${k}" data-kind="${b.kind}" checked ${b.locked ? 'disabled' : ''}>
+    <span class="lbl">${esc(label)}</span><span class="n">${esc(n)}</span></label>`;
+}
+const marksHtml = (b) => `<span class="marks">${b.marks.map((m) => markHtml(b, m)).join('')}</span>`;
+/** The whole-book (or whole-series) checkbox: derived from the bookmarks, never posted. */
+const wholeHtml = (id, label, locked = false) =>
+  `<input type="checkbox" class="whole" data-whole-for="${id}" aria-label="${esc(label)}" ${locked ? 'checked disabled' : ''}>`;
+
+let initial = null;
+function snapshot() {
+  const snap = {};
+  for (const el of $$('input[data-track]')) snap[el.type === 'radio' ? el.name : el.name] =
+    el.type === 'radio' ? ($$(`input[name="${el.name}"]:checked`)[0]?.value ?? '') : el.checked;
+  return snap;
+}
+
+function sync() {
+  for (const unit of $$('[data-unit]')) {
+    const ms = $$('.mark input', unit), on = ms.filter((m) => m.checked).length;
+    const whole = document.querySelector(`[data-whole-for="${unit.dataset.unit}"]`);
+    if (whole) { whole.checked = on === ms.length; whole.indeterminate = on > 0 && on < ms.length; }
+    unit.classList.toggle('off', on === 0);
+  }
+  for (const t of $$('[data-tally]')) {
+    const issues = $$(`[data-series-of="${t.dataset.tally}"]`);
+    t.textContent = issues.filter((i) => !i.classList.contains('off')).length;
+  }
+  for (const row of $$('[data-parent]')) {
+    const parent = document.querySelector(`input[name="${row.dataset.parent}"]`);
+    const parentRow = parent.closest('.rrow');
+    row.hidden = !parent.checked || (parentRow && parentRow.hidden);
+  }
+  const now = snapshot();
+  const diff = Object.keys(now).filter((k) => now[k] !== initial[k]).length;
+  const slip = document.getElementById('save-slip');
+  slip.hidden = diff === 0;
+  document.getElementById('dirty-n').textContent = diff;
+  document.getElementById('dirty-w').textContent = diff === 1 ? 'change' : 'changes';
+  const books = $$('[data-unit]:not([data-series-of]):not([data-series])'), issues = $$('[data-series-of]');
+  const openB = books.filter((b) => !b.classList.contains('off')).length;
+  const openI = issues.filter((b) => !b.classList.contains('off')).length;
+  const rules = (window.ruleSummary ? window.ruleSummary() : ['Strict Mode', 'Advanced (race & class apart)', 'Basic encumbrance']).map(esc);
+  document.getElementById('summary').innerHTML =
+    [...rules, `<b>${openB} of ${books.length}</b> books`, `<b>${openI} of ${issues.length}</b> issues`].join(' · ');
+}
+
+function wire() {
+  document.addEventListener('change', (e) => {
+    const forId = e.target.dataset?.wholeFor;
+    if (forId) for (const m of $$(`[data-unit="${forId}"] .mark input`)) if (!m.disabled) m.checked = e.target.checked;
+    sync();
+  });
+  document.addEventListener('click', (e) => {
+    const p = e.target.closest('[data-preset]');
+    if (p) {
+      for (const m of $$('.mark input')) if (!m.disabled) m.checked = p.dataset.preset === 'all' || m.dataset.kind === 'core';
+      sync();
+    }
+    if (e.target.closest('#revert')) {
+      for (const el of $$('input[data-track]')) el.checked = el.type === 'radio' ? initial[el.name] === el.value : initial[el.name];
+      sync();
+    }
+  });
+  initial = snapshot();
+  sync();
+}
+
+// Leaf I: optional rules grouped by topic. `short` tags come from the owning source's metadata.
+const TOPICS = [
+  ['Making Characters', [
+    ['strict_mode', 'Strict Mode', 'Abilities, hit points and gold are locked after one roll.', 'Builder', true],
+    ['separate_race_class', 'Separate Race & Class', 'Choose race and class apart (Advanced), not race-as-class.', 'OSE Adv', true, null, [
+      ['lift_demihuman_restrictions', 'Lift Demihuman Restrictions', 'No class limits or level caps for demihumans.', 'OSE Adv', false, null, [
+        ['human_racial_abilities', 'Human Racial Abilities', '+1 CHA, +1 CON, and Blessed hit points.', 'OSE Adv', false]]],
+      ['multiclassing', 'Multiclassing', 'Demihumans may follow two or three classes at once.', 'OSE Adv', false]]],
+    ['reroll_1s_2s_hp_l1', 'Reroll 1s & 2s for HP at L1', 'Re-roll a first-level hit die of 1 or 2.', 'OSE Classic', false],
+    ['secondary_skills', 'Secondary Skills', 'Each character has a trade outside adventuring.', 'OSE Adv', false],
+  ]],
+  ['Combat', [
+    ['ascending_ac', 'Ascending AC', 'AC counts up from 10 with an attack bonus, not THAC0.', 'OSE Classic', true],
+    ['variable_weapon_damage', 'Variable Weapon Damage', 'Each weapon rolls its own die, not a flat 1d6.', 'OSE Classic', true],
+    ['individual_initiative', 'Individual Initiative', 'Each combatant rolls, modified by DEX.', 'OSE Classic', false],
+    ['weapon_proficiency', 'Weapon Proficiency', 'Unfamiliar weapons attack at −2.', 'OSE Adv', false],
+    ['two_weapon_fighting', 'Attacking with Two Weapons', 'A small off-hand weapon: −2 main, −4 off-hand.', 'OSE Adv', false],
+    ['combat_talents', 'Combat Talents', 'Fighters pick a talent at 1st, 5th and 10th level.', 'CC1', false],
+  ]],
+  ['Magic', [
+    ['advanced_spell_books', 'Advanced Spell Books', 'Unlimited books; starting spells set by INT.', 'OSE Adv', false],
+    ['optional_staves', 'Spellcasters and Staves', 'Magic-users and illusionists may fight with a staff.', 'OSE Adv', false],
+    ['cantrips', 'Cantrips', 'Arcane casters know level-0 spells.', 'CC5', false, null, [
+      ['read_magic_cantrip', 'Read Magic Cantrip', 'Read magic becomes a cantrip every caster knows.', 'CC5', false]]],
+  ]],
+  ['Gear', [], true],
+];
+function ruleRows(rows, depth = 0, parent = null) {
+  return rows.map(([f, name, sum, tag, on, _x, kids = []]) => `
+    <label class="rrow d${depth}" ${parent ? `data-parent="${parent}"` : ''}>
+      <input type="checkbox" name="${f}" data-track ${on ? 'checked' : ''}>
+      <span class="rtxt"><span class="rl-name">${esc(name)}</span><span class="rsum">${esc(sum)}</span></span>
+      <span class="rtag">${esc(tag)}</span>
+    </label>${ruleRows(kids, depth + 1, f)}`).join('');
+}
+const ENC = `<div class="rrow choice">
+  <span class="rtxt"><span class="rl-name">Encumbrance</span><span class="rsum">How much carried weight slows a character.</span></span>
+  <span class="rtag">OSE Classic</span>
+  <div class="seg" role="radiogroup" aria-label="Encumbrance">
+    <label><input type="radio" name="encumbrance" value="none" data-track>None</label>
+    <label><input type="radio" name="encumbrance" value="basic" data-track checked>Basic</label>
+    <label><input type="radio" name="encumbrance" value="detailed" data-track>Detailed</label>
+  </div></div>`;
+document.getElementById('rules').innerHTML = TOPICS.map(([t, rows, enc], i) => `
+  <div class="rib-row"><h2 class="ribbon" style="rotate:${[-0.2, 0.3, -0.1, 0.2][i]}deg">${esc(t)}</h2></div>
+  ${ruleRows(rows)}${enc ? ENC : ''}`).join('');
+window.ruleSummary = () => {
+  const on = (f) => document.querySelector(`input[name="${f}"]`).checked;
+  const n = $$('#rules input[type=checkbox]').filter((i) => i.checked && !['strict_mode', 'separate_race_class'].includes(i.name)
+    && !i.closest('.rrow').hidden).length;
+  const enc = document.querySelector('input[name="encumbrance"]:checked').value;
+  return [on('strict_mode') ? 'Strict Mode' : 'Free re-rolls', on('separate_race_class') ? 'Advanced' : 'Basic (race as class)',
+    `${n} optional rule${n === 1 ? '' : 's'}`, `${enc[0].toUpperCase()}${enc.slice(1)} encumbrance`];
+};
+
+// The Library: covers, then each series as a pile of booklets.
+const tilt = (i) => [-1.4, 0.9, -0.5, 1.2][i % 4];
+document.getElementById('tomes').innerHTML = grouped().map((g, i) => g.book ? `
+  <li class="tome ${g.book.kind} ${g.book.locked ? 'locked' : ''}" data-unit="${g.book.id}" style="--r:${tilt(i)}deg;--x:${[0, 22, 8, 0][i % 4]}px">
+    <label class="cover">${wholeHtml(g.book.id, `${g.book.title}: whole book`, g.book.locked)}
+      <span class="line">${esc(g.book.line)}</span><span class="orn" aria-hidden="true">❦</span>
+      <span class="name">${esc(g.book.title)}</span>
+      ${g.book.contents ? `<span class="ctt">${esc(g.book.contents)}</span>` : `<span class="kind">${KIND_LABEL[g.book.kind]}</span>`}
+      ${g.book.locked ? '<span class="seal" title="The baseline: always on the table"></span>' : ''}
+    </label>${marksHtml(g.book)}<span class="aside">— set aside</span>
+  </li>` : `
+  <li class="pile" data-unit="${g.series}" data-series="${g.series}">
+    <label class="pile-head">${wholeHtml(g.series, `${g.name}: every issue`)}
+      <span class="nm">${esc(g.name)}</span>
+      <span class="tally"><span class="num" data-tally="${g.series}">0</span> of ${g.issues.length} issues on the table</span></label>
+    <ol class="booklets">${g.issues.map((b) => `
+      <li class="booklet" data-unit="${b.id}" data-series-of="${g.series}">
+        <label class="bcover">
+          <span class="mast">${esc(g.name.toUpperCase())}<span class="no">No. ${b.issue}</span></span>
+          ${wholeHtml(b.id, `${g.name} ${b.title}`)}<span class="ctt">${esc(b.contents)}</span>
+        </label>${marksHtml(b)}<span class="aside">— set aside</span>
+      </li>`).join('')}</ol>
+  </li>`).join('');
+wire();
+</script>
+</body>
+</html>
